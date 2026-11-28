@@ -133,6 +133,7 @@ fun App(
                             onEdit = { navController.navigate(EditChallengeRoute(id)) },
                             onOpenTimeStats = { navController.navigate(TimeStatsRoute(id)) },
                             onShareDay = { pid, date -> navController.navigate(shareRoute(pid, date)) },
+                            onShareJourney = { pid -> navController.navigate(shareRoute(pid, container.clock.today(), journey = true)) },
                         )
                     }
                     composable<TimeStatsRoute> { entry ->
