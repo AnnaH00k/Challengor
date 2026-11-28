@@ -69,6 +69,9 @@ import tech.hookin.challengor.ui.components.StatusBadge
 import tech.hookin.challengor.ui.components.TopicTag
 import tech.hookin.challengor.ui.components.rememberAdGate
 import tech.hookin.challengor.ui.components.rewardedAdsAvailable
+import tech.hookin.challengor.ui.components.diary.DayDiaryRow
+import tech.hookin.challengor.ui.components.diary.DiaryActions
+import tech.hookin.challengor.ui.components.diary.DiaryDayCard
 import tech.hookin.challengor.ui.screens.today.DayChecklist
 import tech.hookin.challengor.ui.screens.today.DayTaskList
 import tech.hookin.challengor.ui.screens.today.TimerActions
@@ -202,6 +205,8 @@ fun ChallengeDetailScreen(
                         onToggle = viewModel::setDone,
                         onLogAmount = viewModel::logAmount,
                         timer = viewModel.timerActions(checklist),
+                        diary = viewModel.diaryActions(checklist),
+                        isToday = checklist.date == state.today,
                     )
                 }
                 if (state.hasTimedTasks) {
@@ -211,6 +216,13 @@ fun ChallengeDetailScreen(
                             Text("Time statistics", modifier = Modifier.padding(start = 8.dp))
                         }
                     }
+                }
+                item { SectionTitle("Diary") }
+                if (state.diary.isEmpty()) {
+                    item { EmptyState("Write a line or add a photo to a day – your diary starts here.") }
+                }
+                state.diary.forEach { day ->
+                    item(key = "diary-${day.date}") { DiaryDayCard(day, onDeletePhoto = { viewModel.deletePhoto(it.id) }) }
                 }
                 item {
                     OutlinedButton(onClick = { confirmLeave = true }, modifier = Modifier.fillMaxWidth()) {
@@ -415,6 +427,8 @@ private fun DayChecklistCard(
     onToggle: (taskId: String, done: Boolean) -> Unit,
     onLogAmount: (taskId: String, amount: Int) -> Unit,
     timer: TimerActions? = null,
+    diary: DiaryActions? = null,
+    isToday: Boolean = false,
 ) {
     OnCard {
         Card(
@@ -436,6 +450,12 @@ private fun DayChecklistCard(
                 }
                 if (checklist.tasks.isEmpty()) Text("Rest day – nothing to do.", modifier = Modifier.padding(top = 8.dp))
                 DayTaskList(checklist.tasks, checklist.editable, onToggle, onLogAmount, timer)
+                DayDiaryRow(
+                    note = checklist.note,
+                    photos = checklist.photos,
+                    actions = diary,
+                    placeholder = if (isToday) "How did today go?" else "How did this day go?",
+                )
             }
         }
     }

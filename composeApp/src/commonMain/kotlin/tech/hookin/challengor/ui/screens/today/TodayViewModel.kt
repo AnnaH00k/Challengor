@@ -1,16 +1,21 @@
 package tech.hookin.challengor.ui.screens.today
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.LocalState
+import tech.hookin.challengor.data.PhotoError
 import tech.hookin.challengor.data.catchUpPlanOf
 import tech.hookin.challengor.data.challenge
+import tech.hookin.challengor.data.noteOf
+import tech.hookin.challengor.data.photosOf
 import tech.hookin.challengor.data.progressOf
 import tech.hookin.challengor.data.timeEntriesOf
 import tech.hookin.challengor.data.tasksOf
@@ -23,9 +28,12 @@ import tech.hookin.challengor.domain.tasksForDay
 import tech.hookin.challengor.domain.window
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.Participation
+import tech.hookin.challengor.model.ProgressPhoto
 import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.model.TimeEntry
 import tech.hookin.challengor.model.completionId
+import tech.hookin.challengor.ui.components.diary.DiaryActions
+import tech.hookin.challengor.ui.components.diary.diaryActionsFor
 import tech.hookin.challengor.ui.uiStateOf
 
 /**
@@ -56,6 +64,10 @@ data class DayChecklist(
     val date: LocalDate,
     val tasks: List<DayTask>,
     val editable: Boolean,
+    /** The day's diary line, empty if none. */
+    val note: String = "",
+    /** The day's progress photos, oldest first. */
+    val photos: List<ProgressPhoto> = emptyList(),
 ) {
     val allDone: Boolean get() = tasks.isNotEmpty() && tasks.all { it.isComplete }
 
@@ -141,6 +153,8 @@ fun LocalState.checklistFor(participation: Participation, date: LocalDate, today
             )
         },
         editable = editable,
+        note = noteOf(participation.id, date)?.text.orEmpty(),
+        photos = photosOf(participation.id, date),
     )
 }
 
@@ -183,6 +197,21 @@ class TodayViewModel(
 
     fun timerActions(participationId: String, date: LocalDate) =
         timerActionsFor(container, userId, participationId, date)
+
+    fun setNote(participationId: String, date: LocalDate, text: String) {
+        container.diary.setNote(participationId, date, text)
+    }
+
+    /** Stores the photo in the background; [onError] says why it couldn't be added. */
+    fun addPhoto(participationId: String, date: LocalDate, bytes: ByteArray, onError: (PhotoError) -> Unit = {}) =
+        diaryActions(participationId, date).addPhoto(bytes, onError)
+
+    fun deletePhoto(photoId: String) {
+        viewModelScope.launch { container.diary.deletePhoto(photoId) }
+    }
+
+    fun diaryActions(participationId: String, date: LocalDate): DiaryActions =
+        diaryActionsFor(container, viewModelScope, participationId, date)
 }
 
 /** Starting, stopping and editing the time entries of timed tasks of one participation and day. */
