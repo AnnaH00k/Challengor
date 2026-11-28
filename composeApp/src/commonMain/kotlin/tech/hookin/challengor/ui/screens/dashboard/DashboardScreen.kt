@@ -26,6 +26,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,13 +50,15 @@ import com.adamglin.phosphoricons.regular.UserCircle
 import com.adamglin.phosphoricons.regular.Users
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-import tech.hookin.challengor.ui.components.gamification.BadgeCelebrationHost
 import tech.hookin.challengor.data.ChallengeImport
+import tech.hookin.challengor.data.FileKind
 import tech.hookin.challengor.model.UserProfile
 import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.components.DashboardTopBar
 import tech.hookin.challengor.ui.components.RewardedPlacement
+import tech.hookin.challengor.ui.components.gamification.BadgeCelebrationHost
 import tech.hookin.challengor.ui.components.rememberAdGate
+import tech.hookin.challengor.ui.navigation.AppLinks
 import tech.hookin.challengor.ui.screens.explore.ExploreScreen
 import tech.hookin.challengor.ui.screens.explore.ExploreViewModel
 import tech.hookin.challengor.ui.screens.mychallenges.MyChallengesScreen
@@ -69,7 +72,11 @@ import tech.hookin.challengor.ui.screens.today.TodayScreen
 import tech.hookin.challengor.ui.screens.today.TodayViewModel
 import tech.hookin.challengor.ui.theme.LocalAppTheme
 import tech.hookin.challengor.ui.theme.bottomBarShadow
+import tech.hookin.challengor.ui.utils.OpenedFile
+import tech.hookin.challengor.ui.utils.WrongFileKindDialog
 import tech.hookin.challengor.ui.utils.isWideScreen
+import tech.hookin.challengor.ui.utils.message
+import tech.hookin.challengor.ui.utils.problem
 import tech.hookin.challengor.ui.utils.rememberFileOpener
 
 enum class DashboardSection(val label: String, val shortLabel: String, val icon: ImageVector) {
@@ -103,22 +110,50 @@ fun DashboardScreen(
     val container = LocalAppContainer.current
     // Shared by the top bar's day navigation and the Today tab.
     val todayViewModel = viewModel { TodayViewModel(container, user.id) }
+    // A tapped notification brings the user to today's tasks.
+    LaunchedEffect(Unit) {
+        AppLinks.openToday.collect {
+            section = DashboardSection.TODAY
+            todayViewModel.goToToday()
+        }
+    }
     val appTheme = LocalAppTheme.current
     val importGate = rememberAdGate(RewardedPlacement.FILE_IMPORT)
     val snackbar = remember { SnackbarHostState() }
     var choosingNew by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     // Challenges sent as a file by someone else (see "Send as file" on a challenge).
-    val importChallenge = rememberFileOpener { text ->
-        when (val result = text?.let(container.transfer::importChallenge) ?: ChallengeImport.Invalid) {
+    // A backup picked here by mistake is offered as a restore instead.
+    var backupPickedForChallenge by remember { mutableStateOf<String?>(null) }
+    val importChallenge = rememberFileOpener { file ->
+        val text = (file as? OpenedFile.Text)?.text
+        if (text == null) {
+            scope.launch { snackbar.showSnackbar(file.problem.orEmpty()) }
+            return@rememberFileOpener
+        }
+        when (val result = container.transfer.importChallenge(text)) {
             is ChallengeImport.Imported -> onOpenChallenge(result.challengeId)
             // Nothing was saved; say so instead of silently opening it.
             is ChallengeImport.AlreadyThere -> scope.launch {
-                val choice = snackbar.showSnackbar("You already have this challenge.", actionLabel = "Open")
+                val choice = snackbar.showSnackbar(result.message, actionLabel = "Open")
                 if (choice == SnackbarResult.ActionPerformed) onOpenChallenge(result.challengeId)
             }
-            ChallengeImport.Invalid -> scope.launch { snackbar.showSnackbar("This is not a Challengor challenge file.") }
+            is ChallengeImport.WrongKind ->
+                if (result.detected == FileKind.BACKUP) backupPickedForChallenge = text
+                else scope.launch { snackbar.showSnackbar(result.message) }
+            is ChallengeImport.TooNew, is ChallengeImport.Invalid -> scope.launch { snackbar.showSnackbar(result.message) }
         }
+    }
+    backupPickedForChallenge?.let { backup ->
+        WrongFileKindDialog(
+            detected = FileKind.BACKUP,
+            onConfirm = {
+                backupPickedForChallenge = null
+                val result = container.importBackup(backup)
+                scope.launch { snackbar.showSnackbar(result.message) }
+            },
+            onDismiss = { backupPickedForChallenge = null },
+        )
     }
 
     if (choosingNew) {

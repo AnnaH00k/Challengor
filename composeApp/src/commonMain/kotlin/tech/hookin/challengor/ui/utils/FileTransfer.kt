@@ -12,7 +12,11 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.readString
+import io.github.vinceglb.filekit.size
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import tech.hookin.challengor.data.ImportLimits
 
 /**
  * Hands a text file to the user: the share sheet on phones, a save dialog on desktop
@@ -21,17 +25,39 @@ import kotlinx.coroutines.launch
 @Composable
 expect fun rememberFileSender(): (fileName: String, content: String) -> Unit
 
+/** A file the user picked in [rememberFileOpener]. */
+sealed interface OpenedFile {
+    data class Text(val text: String) : OpenedFile
+
+    /** Bigger than any Challengor file can be; it wasn't read at all. */
+    data object TooLarge : OpenedFile
+
+    data object Unreadable : OpenedFile
+}
+
 /**
- * Opens a file picker and passes the picked file's text to [onText].
- * [onText] gets `null` if the file couldn't be read; nothing happens if the user cancels.
+ * Opens a file picker and passes the picked file to [onFile]. Files over [maxBytes] aren't read,
+ * so a huge or wrong file can't freeze the app. Nothing happens if the user cancels.
  */
 @Composable
-fun rememberFileOpener(onText: (String?) -> Unit): () -> Unit {
+fun rememberFileOpener(
+    maxBytes: Long = ImportLimits.MAX_FILE_BYTES,
+    onFile: (OpenedFile) -> Unit,
+): () -> Unit {
     val scope = rememberCoroutineScope()
-    val currentOnText by rememberUpdatedState(onText)
+    val currentOnFile by rememberUpdatedState(onFile)
     // No extension filter: files received via messengers often lose their file type.
     val launcher = rememberFilePickerLauncher { file ->
-        if (file != null) scope.launch { currentOnText(runCatching { file.readString() }.getOrNull()) }
+        if (file != null) scope.launch {
+            val size = runCatching { file.size() }.getOrNull()
+            val opened = when {
+                size != null && size > maxBytes -> OpenedFile.TooLarge
+                else -> withContext(Dispatchers.Default) { runCatching { file.readString() }.getOrNull() }
+                    ?.let { OpenedFile.Text(it) }
+                    ?: OpenedFile.Unreadable
+            }
+            currentOnFile(opened)
+        }
     }
     return { launcher.launch() }
 }

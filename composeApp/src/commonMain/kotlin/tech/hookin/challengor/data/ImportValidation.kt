@@ -1,0 +1,203 @@
+package tech.hookin.challengor.data
+
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import tech.hookin.challengor.model.Challenge
+import tech.hookin.challengor.model.MAX_NOTE_LENGTH
+import tech.hookin.challengor.model.MAX_PHOTOS_PER_DAY
+import tech.hookin.challengor.model.ProfileImage
+import tech.hookin.challengor.model.ProgressPhoto
+import tech.hookin.challengor.model.Role
+import tech.hookin.challengor.model.TaskTemplate
+
+/** What kind of Challengor file a text is, judged only by its top-level `format` field. */
+enum class FileKind { CHALLENGE, BACKUP, UNKNOWN }
+
+/** The header every Challengor file starts with. */
+internal data class FileHeader(val kind: FileKind, val version: Int?)
+
+/** Reads only `format` and `version`, without decoding the rest. Never throws. */
+internal fun readHeader(text: String): FileHeader {
+    val obj = runCatching { AppJson.parseToJsonElement(text) as? JsonObject }.getOrNull()
+        ?: return FileHeader(FileKind.UNKNOWN, null)
+    val format = (obj["format"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
+    val version = (obj["version"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
+    val kind = when (format) {
+        ChallengeFile.FORMAT -> FileKind.CHALLENGE
+        BackupFile.FORMAT -> FileKind.BACKUP
+        else -> FileKind.UNKNOWN
+    }
+    return FileHeader(kind, version)
+}
+
+/** Upper bounds for imported files. Generous for real use, small enough to keep a crafted file harmless. */
+object ImportLimits {
+    const val MAX_CHALLENGE_FILE_CHARS = 512 * 1024
+    const val MAX_BACKUP_FILE_CHARS = 20 * 1024 * 1024
+
+    /** Bytes; checked before a picked file is read at all. */
+    const val MAX_FILE_BYTES = MAX_BACKUP_FILE_CHARS.toLong() * 2
+
+    const val MAX_ID_LENGTH = 128
+    const val MAX_NAME_LENGTH = 80
+    const val MAX_TITLE_LENGTH = 120
+    const val MAX_DESCRIPTION_LENGTH = 4000
+    const val MAX_TOPICS = 20
+    const val MAX_TOPIC_LENGTH = 40
+    const val MAX_UNIT_LENGTH = 20
+    const val MAX_TASKS_PER_CHALLENGE = 2000
+
+    const val MAX_ACCOUNTS = 500
+    const val MAX_CHALLENGES = 5_000
+    const val MAX_TASKS = 100_000
+    const val MAX_PARTICIPATIONS = 10_000
+    const val MAX_COMPLETIONS = 1_000_000
+    const val MAX_TIME_ENTRIES = 500_000
+    const val MAX_NOTES = 200_000
+    const val MAX_PHOTOS = 100_000
+}
+
+private val SAFE_ID = Regex("^[A-Za-z0-9_:.-]{1,${ImportLimits.MAX_ID_LENGTH}}$")
+
+/** Ids must be short and made of plain characters, so they can never smuggle in paths or markup. */
+internal fun isSafeId(id: String): Boolean = SAFE_ID.matches(id)
+
+/** Drops control characters (keeps line breaks and tabs) and caps the length. */
+internal fun cleanText(text: String, maxLength: Int): String =
+    text.filter { it == '\n' || it == '\t' || !it.isISOControl() }.take(maxLength)
+
+internal fun Challenge.cleaned(): Challenge = copy(
+    title = cleanText(title, ImportLimits.MAX_TITLE_LENGTH).trim().ifEmpty { "Untitled challenge" },
+    description = cleanText(description, ImportLimits.MAX_DESCRIPTION_LENGTH),
+    topics = topics.map { cleanText(it, ImportLimits.MAX_TOPIC_LENGTH).trim() }
+        .filter { it.isNotEmpty() }
+        .distinct()
+        .take(ImportLimits.MAX_TOPICS),
+)
+
+internal fun TaskTemplate.cleaned(): TaskTemplate = copy(
+    title = cleanText(title, ImportLimits.MAX_TITLE_LENGTH).trim(),
+    unit = unit?.let { cleanText(it, ImportLimits.MAX_UNIT_LENGTH).trim() },
+    target = target?.coerceIn(1, 10_000_000),
+)
+
+/** Problems that make a challenge itself unusable. */
+internal fun Challenge.problems(): List<String> = buildList {
+    if (!isSafeId(id)) add("The challenge id is not valid.")
+    if (!isSafeId(creatorId)) add("The creator id is not valid.")
+}
+
+/** Result of [sanitizeBackupState]: the cleaned state and how many entries were dropped. */
+internal data class SanitizedState(val state: LocalState, val skipped: Int)
+
+/**
+ * Makes an imported backup safe to adopt as this device's state:
+ * - roles are recomputed with [roleFor] instead of trusted from the file;
+ * - entries with unsafe ids or photo file names, and entries pointing at missing parents, are dropped;
+ * - texts are cleaned and capped, at most [MAX_PHOTOS_PER_DAY] photos per day and one timer per user stay;
+ * - [LocalState.currentUserId] must point at an account from the file.
+ *
+ * Returns `null` (with [reasons]) when the backup is too big to be a real one.
+ */
+internal fun sanitizeBackupState(
+    state: LocalState,
+    roleFor: (email: String) -> Role,
+    reasons: MutableList<String>,
+): SanitizedState? {
+    with(ImportLimits) {
+        fun check(size: Int, max: Int, what: String) {
+            if (size > max) reasons += "The backup has too many $what ($size, at most $max)."
+        }
+        check(state.accounts.size, MAX_ACCOUNTS, "accounts")
+        check(state.challenges.size, MAX_CHALLENGES, "challenges")
+        check(state.tasks.size, MAX_TASKS, "tasks")
+        check(state.participations.size, MAX_PARTICIPATIONS, "participations")
+        check(state.completions.size, MAX_COMPLETIONS, "completed tasks")
+        check(state.timeEntries.size, MAX_TIME_ENTRIES, "time entries")
+        check(state.notes.size, MAX_NOTES, "diary notes")
+        check(state.photos.size, MAX_PHOTOS, "photos")
+    }
+    if (reasons.isNotEmpty()) return null
+
+    var skipped = 0
+    fun <T> List<T>.keep(predicate: (T) -> Boolean): List<T> = filter(predicate).also { skipped += size - it.size }
+
+    val accounts = state.accounts
+        .keep { isSafeId(it.id) }
+        .distinctBy { it.id }
+        .map { account ->
+            account.copy(
+                name = cleanText(account.name, ImportLimits.MAX_NAME_LENGTH).trim().ifEmpty { "Unknown" },
+                email = cleanText(account.email, 254).trim(),
+                role = roleFor(account.email),
+                avatar = account.avatar?.takeIf { it.isSafe() },
+            )
+        }
+    val accountIds = accounts.mapTo(HashSet()) { it.id }
+
+    val challenges = state.challenges
+        .keep { it.problems().isEmpty() }
+        .distinctBy { it.id }
+        .map { it.cleaned() }
+    val challengeIds = challenges.mapTo(HashSet()) { it.id }
+
+    val tasks = state.tasks
+        .keep { isSafeId(it.id) && it.challengeId in challengeIds }
+        .distinctBy { it.id }
+        .map { it.cleaned() }
+    val taskIds = tasks.mapTo(HashSet()) { it.id }
+
+    val participations = state.participations
+        .keep { isSafeId(it.id) && it.challengeId in challengeIds && it.userId in accountIds && it.startDate <= it.endDate }
+        .distinctBy { it.id }
+    val participationIds = participations.mapTo(HashSet()) { it.id }
+    val userOfParticipation = participations.associate { it.id to it.userId }
+
+    val completions = state.completions
+        .keep { it.participationId in participationIds && it.taskTemplateId in taskIds }
+        .distinctBy { it.id }
+        .map { it.copy(amount = it.amount?.coerceIn(0, 10_000_000)) }
+    val timeEntries = state.timeEntries
+        .keep { isSafeId(it.id) && it.participationId in participationIds && it.taskTemplateId in taskIds && it.durationMillis >= 0 }
+        .distinctBy { it.id }
+    val notes = state.notes
+        .keep { it.participationId in participationIds }
+        .distinctBy { it.id }
+        .map { it.copy(text = cleanText(it.text, MAX_NOTE_LENGTH)) }
+    val validPhotos = state.photos
+        .keep { isSafeId(it.id) && it.participationId in participationIds && it.filesAreSafe() }
+        .distinctBy { it.id }
+    val photos = validPhotos
+        .groupBy { it.participationId to it.date }
+        .values
+        .flatMap { day -> day.filter { !it.deleted }.take(MAX_PHOTOS_PER_DAY) + day.filter { it.deleted } }
+        .also { skipped += validPhotos.size - it.size }
+    val runningTimers = state.runningTimers
+        .keep { it.participationId in participationIds && it.taskTemplateId in taskIds }
+        .distinctBy { timer -> userOfParticipation[timer.participationId] }
+
+    return SanitizedState(
+        state = state.copy(
+            accounts = accounts,
+            challenges = challenges,
+            tasks = tasks,
+            participations = participations,
+            completions = completions,
+            timeEntries = timeEntries,
+            runningTimers = runningTimers,
+            notes = notes,
+            photos = photos,
+            currentUserId = state.currentUserId?.takeIf { it in accountIds },
+        ),
+        skipped = skipped,
+    )
+}
+
+private fun ProfileImage.isSafe(): Boolean = isSafeId(id) && localFile.isSafeFileOrNull()
+
+private fun ProgressPhoto.filesAreSafe(): Boolean =
+    localFile.isSafeFileOrNull() && thumbnailFile.isSafeFileOrNull()
+
+private fun String?.isSafeFileOrNull(): Boolean = this == null || PhotoFileNames.isSafe(this)

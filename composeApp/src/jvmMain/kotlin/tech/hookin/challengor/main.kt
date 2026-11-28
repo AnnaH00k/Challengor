@@ -20,7 +20,7 @@ fun main() {
 }
 
 private fun runApp() = application {
-    val container = remember { AppContainer() }
+    val container = AppContainer.shared
     val theme by container.preferences.theme.collectAsState()
     Window(
         onCloseRequest = ::exitApplication,

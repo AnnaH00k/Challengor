@@ -65,7 +65,7 @@ import tech.hookin.challengor.ui.utils.ClearFocusOnTapOutside
 @Composable
 fun App(
     initialChallengeId: String? = null,
-    container: AppContainer = remember { AppContainer() },
+    container: AppContainer = AppContainer.shared,
 ) {
     val theme by container.preferences.theme.collectAsStateWithLifecycle()
     PlatformThemeEffect(theme)

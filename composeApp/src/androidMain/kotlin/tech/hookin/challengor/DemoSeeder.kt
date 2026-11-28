@@ -9,16 +9,10 @@ import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
 import kotlinx.datetime.TimeZone
-import tech.hookin.challengor.data.AppPreferences
+import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.DemoData
 import tech.hookin.challengor.data.DemoData.PhotoTheme
-import tech.hookin.challengor.data.LegacyMigration
-import tech.hookin.challengor.data.LocalStore
-import tech.hookin.challengor.data.PasswordHasher
-import tech.hookin.challengor.data.AuthRepository
-import tech.hookin.challengor.data.SystemClock
 import tech.hookin.challengor.data.badgesOf
-import tech.hookin.challengor.data.provideSettings
 import tech.hookin.challengor.data.providePhotoStorage
 import tech.hookin.challengor.model.ProfileImage
 import tech.hookin.challengor.model.ProgressPhoto
@@ -31,9 +25,9 @@ import kotlin.random.Random
  */
 object DemoSeeder {
     suspend fun seed() {
-        val settings = provideSettings()
-        val clock = SystemClock
-        val store = LocalStore(settings, LegacyMigration(PasswordHasher(), clock, AuthRepository::roleFor))
+        val container = AppContainer.shared
+        val clock = container.clock
+        val store = container.store
         val storage = providePhotoStorage()
         val before = store.current
 
@@ -78,7 +72,7 @@ object DemoSeeder {
 
         // Badges earned "over the year" shouldn't all pop up as new celebrations.
         val earned = state.badgesOf(DemoData.USER_ID, today, timeZone).filter { it.earned }.map { it.badge.id }
-        AppPreferences(settings).initSeenBadges(DemoData.USER_ID, earned)
+        container.preferences.initSeenBadges(DemoData.USER_ID, earned)
     }
 
     private fun drawPhoto(theme: PhotoTheme, random: Random, portrait: Boolean): ByteArray {

@@ -28,6 +28,7 @@ private object FileKitPhotoStorage : PhotoStorage {
         get() = (FileKit.filesDir / "photos").also { if (!it.exists()) it.createDirectories() }
 
     override suspend fun save(id: String, bytes: ByteArray): StoredPhoto? = runCatchingNonCancel {
+        require(PhotoFileNames.isSafe("$id.jpg")) { "Unsafe photo id" }
         val full = compress(bytes, FULL_SIZE)
         val thumbnail = compress(bytes, THUMBNAIL_SIZE)
         val image = full.decodeToImageBitmap()
@@ -38,14 +39,19 @@ private object FileKitPhotoStorage : PhotoStorage {
         StoredPhoto(name, thumbnailName, image.width, image.height)
     }.getOrNull()
 
-    override suspend fun read(file: String): ByteArray? =
-        runCatching { (folder / file).takeIf { it.exists() }?.readBytes() }.getOrNull()
+    override suspend fun read(file: String): ByteArray? = inFolder(file)?.let { path ->
+        runCatching { path.takeIf { it.exists() }?.readBytes() }.getOrNull()
+    }
 
-    override suspend fun exists(file: String): Boolean = runCatching { (folder / file).exists() }.getOrDefault(false)
+    override suspend fun exists(file: String): Boolean =
+        inFolder(file)?.let { runCatching { it.exists() }.getOrDefault(false) } ?: false
 
     override suspend fun delete(file: String) {
-        runCatching { (folder / file).delete(mustExist = false) }
+        inFolder(file)?.let { runCatching { it.delete(mustExist = false) } }
     }
+
+    /** The file inside the photo folder, or `null` for names that could point elsewhere (`../`, absolute paths). */
+    private fun inFolder(file: String): PlatformFile? = if (PhotoFileNames.isSafe(file)) folder / file else null
 
     /** Like [runCatching], but lets coroutine cancellation through. */
     private inline fun <T> runCatchingNonCancel(block: () -> T): Result<T> = try {

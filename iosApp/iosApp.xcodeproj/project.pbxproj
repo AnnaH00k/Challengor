@@ -6,11 +6,47 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		A1C0DE00000000000000AA02 /* CountdownWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1C0DE00000000000000AA01 /* CountdownWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A1C0DE00000000000000AA0D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = F908F2E65C53CFB884061F11 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A1C0DE00000000000000AA06;
+			remoteInfo = CountdownWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A1C0DE00000000000000AA0F /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A1C0DE00000000000000AA02 /* CountdownWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		0EF4F167B6CBF3256B226094 /* Challengor.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Challengor.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1C0DE00000000000000AA01 /* CountdownWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = CountdownWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		A1C0DE00000000000000AA04 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = A1C0DE00000000000000AA06 /* CountdownWidget */;
+		};
 		FC50540800841EEAF9BA7532 /* PBXFileSystemSynchronizedBuildFileExceptionSet */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -26,18 +62,46 @@
 			exceptions = (
 				FC50540800841EEAF9BA7532 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
 			);
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
 			path = iosApp;
 			sourceTree = "<group>";
 		};
 		96946801821B7D7B5F2F939B /* Configuration */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {
+			};
+			explicitFolders = (
+			);
 			path = Configuration;
+			sourceTree = "<group>";
+		};
+		A1C0DE00000000000000AA03 /* CountdownWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A1C0DE00000000000000AA04 /* PBXFileSystemSynchronizedBuildFileExceptionSet */,
+			);
+			path = CountdownWidget;
+			sourceTree = "<group>";
+		};
+		A1C0DE00000000000000AA05 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		41846026A895222974FB5FB9 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1C0DE00000000000000AA08 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -52,6 +116,8 @@
 			children = (
 				96946801821B7D7B5F2F939B /* Configuration */,
 				0C02859ED5663AD0CD31B2E6 /* iosApp */,
+				A1C0DE00000000000000AA05 /* Shared */,
+				A1C0DE00000000000000AA03 /* CountdownWidget */,
 				8B6789AC340F77379BDCE9DE /* Products */,
 			);
 			sourceTree = "<group>";
@@ -60,6 +126,7 @@
 			isa = PBXGroup;
 			children = (
 				0EF4F167B6CBF3256B226094 /* Challengor.app */,
+				A1C0DE00000000000000AA01 /* CountdownWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -75,13 +142,16 @@
 				35960DAE5305AB71650C5CC3 /* Sources */,
 				41846026A895222974FB5FB9 /* Frameworks */,
 				1189383F1042F53985716F54 /* Resources */,
+				A1C0DE00000000000000AA0F /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A1C0DE00000000000000AA0E /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				0C02859ED5663AD0CD31B2E6 /* iosApp */,
+				A1C0DE00000000000000AA05 /* Shared */,
 			);
 			name = iosApp;
 			packageProductDependencies = (
@@ -89,6 +159,29 @@
 			productName = iosApp;
 			productReference = 0EF4F167B6CBF3256B226094 /* Challengor.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A1C0DE00000000000000AA06 /* CountdownWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1C0DE00000000000000AA0A /* Build configuration list for PBXNativeTarget "CountdownWidget" */;
+			buildPhases = (
+				A1C0DE00000000000000AA07 /* Sources */,
+				A1C0DE00000000000000AA08 /* Frameworks */,
+				A1C0DE00000000000000AA09 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A1C0DE00000000000000AA03 /* CountdownWidget */,
+				A1C0DE00000000000000AA05 /* Shared */,
+			);
+			name = CountdownWidget;
+			packageProductDependencies = (
+			);
+			productName = CountdownWidget;
+			productReference = A1C0DE00000000000000AA01 /* CountdownWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -102,6 +195,9 @@
 				TargetAttributes = {
 					2D4CB09B58142C14D5B8AF92 = {
 						CreatedOnToolsVersion = 16.2;
+					};
+					A1C0DE00000000000000AA06 = {
+						CreatedOnToolsVersion = 26.3;
 					};
 				};
 			};
@@ -120,12 +216,20 @@
 			projectRoot = "";
 			targets = (
 				2D4CB09B58142C14D5B8AF92 /* iosApp */,
+				A1C0DE00000000000000AA06 /* CountdownWidget */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		1189383F1042F53985716F54 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1C0DE00000000000000AA09 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -164,7 +268,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1C0DE00000000000000AA07 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A1C0DE00000000000000AA0E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1C0DE00000000000000AA06 /* CountdownWidget */;
+			targetProxy = A1C0DE00000000000000AA0D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		01D21959B6B456C945681C5E /* Debug */ = {
@@ -235,9 +354,8 @@
 		0B7171D03AD63D50AE282336 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ARCHS = arm64;
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = AppIconLight;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
@@ -264,14 +382,13 @@
 		B40107C9067860F4AFAA912F /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ARCHS = arm64;
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = AppIconLight;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
-				DEVELOPMENT_TEAM = 45J8M5WMCP;
+				DEVELOPMENT_TEAM = "${TEAM_ID}";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = iosApp/Info.plist;
@@ -348,6 +465,50 @@
 			};
 			name = Release;
 		};
+		A1C0DE00000000000000AA0B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "${TEAM_ID}";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CountdownWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Challengor;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).CountdownWidget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A1C0DE00000000000000AA0C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "${TEAM_ID}";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = CountdownWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Challengor;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_BUNDLE_ID).CountdownWidget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -365,6 +526,15 @@
 			buildConfigurations = (
 				01D21959B6B456C945681C5E /* Debug */,
 				E85DCA93D7ABA74DAE1A4625 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1C0DE00000000000000AA0A /* Build configuration list for PBXNativeTarget "CountdownWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1C0DE00000000000000AA0B /* Debug */,
+				A1C0DE00000000000000AA0C /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

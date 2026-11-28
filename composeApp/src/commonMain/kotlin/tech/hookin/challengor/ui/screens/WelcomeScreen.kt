@@ -13,6 +13,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import org.jetbrains.compose.ui.tooling.preview.Preview
+import tech.hookin.challengor.data.BackupImport
+import tech.hookin.challengor.data.FileKind
 import tech.hookin.challengor.ui.components.CenteredRow
 import tech.hookin.challengor.ui.components.ChallengorHeadline
 import tech.hookin.challengor.ui.components.H2
@@ -22,26 +24,42 @@ import tech.hookin.challengor.ui.components.MainTextInput
 import tech.hookin.challengor.ui.components.RewardedPlacement
 import tech.hookin.challengor.ui.components.rememberAdGate
 import tech.hookin.challengor.ui.theme.ChallengorTheme
+import tech.hookin.challengor.ui.utils.OpenedFile
+import tech.hookin.challengor.ui.utils.message
+import tech.hookin.challengor.ui.utils.problem
 import tech.hookin.challengor.ui.utils.rememberFileOpener
 
 /**
  * First start without an account: asks only for a name, which creates a profile on this device.
  * [onStart] returns `false` if the name can't be used.
- * [onRestoreBackup] brings back the data of another device and returns `false` for a wrong file.
+ * [onRestoreBackup] brings back the data of another device and returns what happened.
  */
 @Composable
 fun WelcomeScreen(
     isNameTaken: (String) -> Boolean,
     onStart: (name: String) -> Boolean,
-    onRestoreBackup: (backup: String) -> Boolean = { false },
+    onRestoreBackup: (backup: String) -> BackupImport = { BackupImport.Invalid() },
 ) {
     var name by remember { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
     val taken = name.isNotBlank() && isNameTaken(name)
     val canStart = name.isNotBlank() && !taken
-    var restoreFailed by remember { mutableStateOf(false) }
+    var restoreProblem by remember { mutableStateOf<String?>(null) }
     val importGate = rememberAdGate(RewardedPlacement.FILE_IMPORT)
-    val openBackup = rememberFileOpener { text -> restoreFailed = text == null || !onRestoreBackup(text) }
+    val openBackup = rememberFileOpener { file ->
+        val text = (file as? OpenedFile.Text)?.text
+        restoreProblem = when (val result = text?.let(onRestoreBackup)) {
+            null -> file.problem
+            is BackupImport.Restored -> null
+            // No profile yet to add a challenge to: point the way instead.
+            is BackupImport.WrongKind -> if (result.detected == FileKind.CHALLENGE) {
+                "This is a challenge file, not a backup. Pick a name first, then import it with the new challenge button."
+            } else {
+                result.message
+            }
+            else -> result.message
+        }
+    }
 
     fun submit() {
         if (!canStart) return
@@ -66,9 +84,9 @@ fun WelcomeScreen(
         CenteredRow {
             TextButton(onClick = { importGate(openBackup) }) { Text("Coming from another device? Restore a backup") }
         }
-        if (restoreFailed) {
+        restoreProblem?.let { problem ->
             CenteredRow {
-                Text("This is not a Challengor backup file.", color = MaterialTheme.colorScheme.error)
+                Text(problem, color = MaterialTheme.colorScheme.error)
             }
         }
     }

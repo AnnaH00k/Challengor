@@ -43,8 +43,8 @@ import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.CaretDown
 import com.adamglin.phosphoricons.regular.ChartBar
 import com.adamglin.phosphoricons.regular.FileArrowUp
-import com.adamglin.phosphoricons.regular.PencilSimple
 import com.adamglin.phosphoricons.regular.ImageSquare
+import com.adamglin.phosphoricons.regular.PencilSimple
 import com.adamglin.phosphoricons.regular.ShareNetwork
 import com.adamglin.phosphoricons.regular.Trash
 import kotlinx.coroutines.launch
@@ -70,13 +70,14 @@ import tech.hookin.challengor.ui.components.SectionTitle
 import tech.hookin.challengor.ui.components.SpreadBadge
 import tech.hookin.challengor.ui.components.StatusBadge
 import tech.hookin.challengor.ui.components.TopicTag
-import tech.hookin.challengor.ui.components.rememberAdGate
-import tech.hookin.challengor.ui.components.rewardedAdsAvailable
 import tech.hookin.challengor.ui.components.diary.DayDiaryRow
 import tech.hookin.challengor.ui.components.diary.DiaryActions
 import tech.hookin.challengor.ui.components.diary.DiaryDayCard
 import tech.hookin.challengor.ui.components.diary.JourneyMosaic
 import tech.hookin.challengor.ui.components.diary.JourneyTitle
+import tech.hookin.challengor.ui.components.notifications.ChallengeRemindersSetting
+import tech.hookin.challengor.ui.components.rememberAdGate
+import tech.hookin.challengor.ui.components.rewardedAdsAvailable
 import tech.hookin.challengor.ui.screens.today.DayChecklist
 import tech.hookin.challengor.ui.screens.today.DayTaskList
 import tech.hookin.challengor.ui.screens.today.TimerActions
@@ -198,6 +199,12 @@ fun ChallengeDetailScreen(
                     }
                 }
                 item { ConsistencyCard(checklist) }
+                item {
+                    ChallengeRemindersSetting(
+                        reminders = checklist.participation.reminders,
+                        onChange = viewModel::setReminders,
+                    )
+                }
                 item {
                     DayStrip(
                         days = checklist.progress.days,

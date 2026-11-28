@@ -11,6 +11,7 @@ import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.MILLIS_PER_MINUTE
 import tech.hookin.challengor.model.CatchUpMode
 import tech.hookin.challengor.model.Participation
+import tech.hookin.challengor.model.ReminderSettings
 import tech.hookin.challengor.model.RunningTimer
 import tech.hookin.challengor.model.TaskCompletion
 import tech.hookin.challengor.model.TaskTemplate
@@ -171,6 +172,18 @@ class ChallengeRepository(
             state.copy(
                 participations = state.participations.map {
                     if (it.id == participationId && !it.left) it.copy(catchUp = mode, updatedAt = clock.nowMillis()) else it
+                },
+            )
+        }
+    }
+
+    /** Sets the participant's own reminders for one challenge. */
+    fun setReminders(participationId: String, reminders: ReminderSettings) {
+        val clean = reminders.normalized()
+        store.update { state ->
+            state.copy(
+                participations = state.participations.map {
+                    if (it.id == participationId && !it.left) it.copy(reminders = clean, updatedAt = clock.nowMillis()) else it
                 },
             )
         }

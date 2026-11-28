@@ -17,13 +17,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -37,52 +37,53 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
-import kotlinx.datetime.LocalDate
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.CheckCircle
 import com.adamglin.phosphoricons.regular.ShareNetwork
 import com.adamglin.phosphoricons.regular.SignOut
 import com.adamglin.phosphoricons.regular.Trash
+import kotlin.math.abs
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.components.AdFormat
 import tech.hookin.challengor.ui.components.AdPlacement
 import tech.hookin.challengor.ui.components.AdSlot
 import tech.hookin.challengor.ui.components.ContentList
 import tech.hookin.challengor.ui.components.EmptyState
 import tech.hookin.challengor.ui.components.RewardedPlacement
-import tech.hookin.challengor.ui.components.rememberAdGate
-import tech.hookin.challengor.ui.components.rewardedAdsAvailable
 import tech.hookin.challengor.ui.components.SectionTitle
 import tech.hookin.challengor.ui.components.diary.DayDiaryRow
+import tech.hookin.challengor.ui.components.diary.DiaryActions
 import tech.hookin.challengor.ui.components.gamification.StreakChip
 import tech.hookin.challengor.ui.components.gamification.StreakWeekStrip
-import tech.hookin.challengor.ui.components.diary.DiaryActions
-import tech.hookin.challengor.ui.LocalAppContainer
+import tech.hookin.challengor.ui.components.notifications.NotificationPermissionHint
+import tech.hookin.challengor.ui.components.rememberAdGate
+import tech.hookin.challengor.ui.components.rewardedAdsAvailable
 import tech.hookin.challengor.ui.screens.challenge.ConfirmDialog
-import tech.hookin.challengor.ui.utils.long
-import tech.hookin.challengor.ui.theme.neumorphic
 import tech.hookin.challengor.ui.theme.OnCard
-import kotlin.math.abs
+import tech.hookin.challengor.ui.theme.neumorphic
+import tech.hookin.challengor.ui.utils.long
 
 @Composable
 fun TodayScreen(
@@ -154,6 +155,7 @@ fun TodayScreen(
     }
 
     pending?.let { (action, item) -> ConfirmCardAction(action, item, viewModel) { pending = null } }
+    DiaryShortcut(uiState, viewModel)
 }
 
 /** The new day slides in from the side swiped towards; the old one drifts away, shrinking and fading. */
@@ -193,6 +195,10 @@ private fun LazyListScope.dayContent(
         return
     }
 
+    if (state.isTodaySelected) {
+        item(key = "notifications") { NotificationPrompt() }
+    }
+
     item(key = "streak") {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -200,7 +206,7 @@ private fun LazyListScope.dayContent(
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         ) {
             StreakChip(state.streak)
-            StreakWeekStrip(state.streak)
+            StreakWeekStrip(state.streak, selected = state.selectedDate, onSelect = viewModel::selectDate)
         }
     }
 
@@ -445,4 +451,14 @@ private fun ChecklistCard(
             }
         }
     }
+}
+
+/** Asks once, on Today, to allow notifications for the good-morning overview and the countdown. */
+@Composable
+private fun NotificationPrompt() {
+    val preferences = LocalAppContainer.current.preferences
+    val dismissed by preferences.notificationPromptDismissed.collectAsStateWithLifecycle()
+    val settings by preferences.notifications.collectAsStateWithLifecycle()
+    if (dismissed || !(settings.morningEnabled || settings.countdownEnabled)) return
+    NotificationPermissionHint(onDismiss = preferences::dismissNotificationPrompt)
 }

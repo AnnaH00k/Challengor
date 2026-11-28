@@ -124,40 +124,13 @@ fun LocalState.todayUiState(
 fun LocalState.checklistFor(participation: Participation, date: LocalDate, today: LocalDate): DayChecklist? {
     val challenge = challenge(participation.challengeId) ?: return null
     val progress = progressOf(participation, today) ?: return null
-    val dayIndex = challenge.timing.planStart(participation).daysUntil(date)
-    val tasks = if (date in participation.window) {
-        tasksForDay(challenge.scheduleMode, tasksOf(challenge.id), dayIndex)
-    } else {
-        emptyList()
-    }
-    val entries = completions
-        .filter { it.participationId == participation.id && it.date == date }
-        .associateBy { it.id }
-    val running = runningTimers.find { it.participationId == participation.id && it.date == date }
-    val editable = canEditDay(participation, date, today)
-    // Catch-up only shows on the actual day: earlier days just show what was due back then.
-    val plan = if (date == today && editable) catchUpPlanOf(participation, today) else CatchUpPlan.NONE
-    // Extra amount of a unit goes onto the first task of that unit today.
-    val extraTaskIds = plan.extraByUnit.mapNotNull { (unit, extra) ->
-        tasks.firstOrNull { it.isMeasurable && normalizeUnit(it.unit) == unit }?.let { it.id to extra }
-    }.toMap()
     return DayChecklist(
         challenge = challenge,
         participation = participation,
         progress = progress,
         date = date,
-        tasks = tasks.map { task ->
-            val entry = entries[completionId(participation.id, task.id, date)]
-            DayTask(
-                task,
-                done = entry?.done == true,
-                amount = entry?.amount,
-                entries = if (task.timed) timeEntriesOf(participation.id, task.id, date) else emptyList(),
-                runningSince = running?.takeIf { it.taskTemplateId == task.id }?.startedAt,
-                catchUp = extraTaskIds[task.id] ?: 0,
-            )
-        },
-        editable = editable,
+        tasks = dayTasksOf(participation, challenge, date, today),
+        editable = canEditDay(participation, date, today),
         note = noteOf(participation.id, date)?.text.orEmpty(),
         photos = photosOf(participation.id, date),
     )
@@ -181,6 +154,10 @@ class TodayViewModel(
     /** Moves the selection [days] days forward (or back, if negative). */
     fun shiftDays(days: Int) {
         selectedDate.value = selectedDate.value.plus(days, DateTimeUnit.DAY)
+    }
+
+    fun selectDate(date: LocalDate) {
+        selectedDate.value = date
     }
 
     fun goToToday() {
@@ -235,3 +212,36 @@ fun timerActionsFor(container: AppContainer, userId: String, participationId: St
     deleteEntry = { container.challenges.deleteTimeEntry(it) },
     now = container.clock::nowMillis,
 )
+
+/**
+ * The tasks of one participant's day with what was done, without the (slower) overall progress
+ * that [checklistFor] adds. Empty outside the participant's window.
+ */
+fun LocalState.dayTasksOf(participation: Participation, challenge: Challenge, date: LocalDate, today: LocalDate): List<DayTask> {
+    if (date !in participation.window) return emptyList()
+    val dayIndex = challenge.timing.planStart(participation).daysUntil(date)
+    val tasks = tasksForDay(challenge.scheduleMode, tasksOf(challenge.id), dayIndex)
+    if (tasks.isEmpty()) return emptyList()
+    val entries = completions
+        .filter { it.participationId == participation.id && it.date == date }
+        .associateBy { it.id }
+    val running = runningTimers.find { it.participationId == participation.id && it.date == date }
+    val editable = canEditDay(participation, date, today)
+    // Catch-up only shows on the actual day: earlier days just show what was due back then.
+    val plan = if (date == today && editable) catchUpPlanOf(participation, today) else CatchUpPlan.NONE
+    // Extra amount of a unit goes onto the first task of that unit today.
+    val extraTaskIds = plan.extraByUnit.mapNotNull { (unit, extra) ->
+        tasks.firstOrNull { it.isMeasurable && normalizeUnit(it.unit) == unit }?.let { it.id to extra }
+    }.toMap()
+    return tasks.map { task ->
+        val entry = entries[completionId(participation.id, task.id, date)]
+        DayTask(
+            task,
+            done = entry?.done == true,
+            amount = entry?.amount,
+            entries = if (task.timed) timeEntriesOf(participation.id, task.id, date) else emptyList(),
+            runningSince = running?.takeIf { it.taskTemplateId == task.id }?.startedAt,
+            catchUp = extraTaskIds[task.id] ?: 0,
+        )
+    }
+}

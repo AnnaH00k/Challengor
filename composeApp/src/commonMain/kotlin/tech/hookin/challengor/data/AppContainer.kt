@@ -5,6 +5,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import tech.hookin.challengor.notifications.NoNotifications
+import tech.hookin.challengor.notifications.NotificationCenter
+import tech.hookin.challengor.notifications.NotificationScheduler
+import tech.hookin.challengor.notifications.provideNotificationScheduler
 
 /**
  * Builds the app's long-lived objects once. Hand-written instead of a DI library.
@@ -16,14 +20,16 @@ class AppContainer(
     passwordHasher: PasswordHasher = PasswordHasher(),
     photoStorage: PhotoStorage = providePhotoStorage(),
     seedSamples: Boolean = true,
+    notificationScheduler: NotificationScheduler = NoNotifications,
 ) {
-    val store = LocalStore(settings, LegacyMigration(passwordHasher, clock, AuthRepository::roleFor))
+    val store = LocalStore(settings, LegacyMigration(passwordHasher, clock, AuthRepository::roleFor), clock::nowMillis)
     val auth = AuthRepository(store, passwordHasher, clock)
     val challenges = ChallengeRepository(store, clock)
     val preferences = AppPreferences(settings)
     val transfer = TransferRepository(store, preferences, clock)
     val diary = DiaryRepository(store, photoStorage, clock)
     val profilePictures = ProfilePictureRepository(store, photoStorage, clock)
+    val notifications = NotificationCenter(store, preferences, challenges, clock, notificationScheduler)
 
     /** For file work that outlives a screen, e.g. removing photo files after "delete all data". */
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -40,8 +46,25 @@ class AppContainer(
     }
 
     /** Restores a backup file; see [TransferRepository.importBackup]. Photo files aren't part of backups yet. */
-    fun importBackup(text: String): Boolean =
-        transfer.importBackup(text).also { ok -> if (ok) backgroundScope.launch { forgetMissingFiles() } }
+    fun importBackup(text: String): BackupImport =
+        transfer.importBackup(text).also { result ->
+            if (result is BackupImport.Restored) backgroundScope.launch { forgetMissingFiles() }
+        }
+
+    /** Starts work that follows the data for the app's lifetime, like keeping notifications up to date. */
+    private fun startBackgroundWork() {
+        notifications.start(backgroundScope)
+    }
+
+    companion object {
+        /**
+         * The one container of the running app. The UI, notification buttons and alarms must all share it:
+         * two containers would each hold their own copy of the data and overwrite each other's changes.
+         */
+        val shared: AppContainer by lazy {
+            AppContainer(notificationScheduler = provideNotificationScheduler()).also { it.startBackgroundWork() }
+        }
+    }
 
     /** Adds missing sample challenges. Saves only if something was added. */
     private fun seedSamples() {

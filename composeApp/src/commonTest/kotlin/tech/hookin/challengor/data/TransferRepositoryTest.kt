@@ -1,12 +1,19 @@
 package tech.hookin.challengor.data
 
+import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.domain.ChallengeDraft
 import tech.hookin.challengor.domain.TaskDraft
+import tech.hookin.challengor.model.DayNote
+import tech.hookin.challengor.model.ProfileImage
+import tech.hookin.challengor.model.ProgressPhoto
+import tech.hookin.challengor.model.Role
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TransferRepositoryTest {
@@ -42,8 +49,8 @@ class TransferRepositoryTest {
     fun wrongFilesAreRejected() {
         val (container, _) = containerWithChallenge()
         assertIs<ChallengeImport.Invalid>(container.transfer.importChallenge("not json"))
-        assertIs<ChallengeImport.Invalid>(container.transfer.importChallenge(container.transfer.exportBackup()))
-        assertFalse(container.transfer.importBackup("{}"))
+        assertIs<BackupImport.Invalid>(container.transfer.importBackup("{}"))
+        assertIs<BackupImport.Invalid>(container.transfer.importBackup("not json"))
     }
 
     @Test
@@ -54,10 +61,157 @@ class TransferRepositoryTest {
 
         val fresh = testContainer()
         fresh.auth.createLocalProfile("Someone else")
-        assertTrue(fresh.transfer.importBackup(backup))
+        assertEquals(BackupImport.Restored(skipped = 0), fresh.transfer.importBackup(backup))
 
         assertEquals(old.store.current, fresh.store.current)
         assertEquals("Anna", fresh.auth.currentUser()?.name)
         assertEquals(AppTheme.LIGHT, fresh.preferences.theme.value)
+    }
+
+    // --- Files of the wrong kind ---
+
+    @Test
+    fun backupPickedForChallengeImportIsRecognised() {
+        val (container, _) = containerWithChallenge()
+        val before = container.store.current
+
+        val result = container.transfer.importChallenge(container.transfer.exportBackup())
+
+        assertEquals(ChallengeImport.WrongKind(FileKind.BACKUP), result)
+        assertEquals(before, container.store.current)
+    }
+
+    @Test
+    fun challengePickedForBackupRestoreIsRecognised() {
+        val (container, challengeId) = containerWithChallenge()
+        val file = container.transfer.exportChallenge(challengeId)!!
+        val before = container.store.current
+
+        assertEquals(FileKind.CHALLENGE, container.transfer.detectKind(file))
+        assertEquals(BackupImport.WrongKind(FileKind.CHALLENGE), container.transfer.importBackup(file))
+        assertEquals(before, container.store.current)
+    }
+
+    @Test
+    fun filesFromANewerAppVersionAreNotImported() {
+        val (container, challengeId) = containerWithChallenge()
+        val challenge = container.transfer.exportChallenge(challengeId)!!.replace("\"version\": 1", "\"version\": 99")
+        val backup = container.transfer.exportBackup().replace("\"version\": 1", "\"version\": 99")
+
+        assertEquals(ChallengeImport.TooNew(99), testContainer().transfer.importChallenge(challenge))
+        assertEquals(BackupImport.TooNew(99), testContainer().transfer.importBackup(backup))
+    }
+
+    @Test
+    fun oversizedFilesAreRejectedWithoutDecoding() {
+        val huge = "{\"format\":\"challengor-challenge\",\"pad\":\"" + "x".repeat(ImportLimits.MAX_CHALLENGE_FILE_CHARS) + "\"}"
+        assertIs<ChallengeImport.Invalid>(testContainer().transfer.importChallenge(huge))
+    }
+
+    // --- Crafted backups ---
+
+    private fun craftedBackup(edit: (LocalState) -> LocalState): String {
+        val (old, _) = containerWithChallenge()
+        val file = AppJson.decodeFromString<BackupFile>(old.transfer.exportBackup())
+        return AppJson.encodeToString(file.copy(state = edit(file.state)))
+    }
+
+    @Test
+    fun backupCannotMakeSomeoneAdmin() {
+        val backup = craftedBackup { state -> state.copy(accounts = state.accounts.map { it.copy(role = Role.ADMIN) }) }
+
+        val fresh = testContainer()
+        assertIs<BackupImport.Restored>(fresh.transfer.importBackup(backup))
+
+        assertTrue(fresh.store.current.accounts.isNotEmpty())
+        assertTrue(fresh.store.current.accounts.all { it.role == Role.USER })
+    }
+
+    @Test
+    fun photoNamesThatEscapeThePhotoFolderAreDropped() {
+        val backup = craftedBackup { state ->
+            val participation = state.participations.firstOrNull()
+                ?: error("the test challenge should have a participation")
+            fun photo(id: String, file: String) = ProgressPhoto(
+                id = id, participationId = participation.id, date = participation.startDate,
+                localFile = file, thumbnailFile = null, width = 1, height = 1, createdAt = 0, updatedAt = 0,
+            )
+            state.copy(
+                photos = listOf(
+                    photo("good", "good.jpg"),
+                    photo("evil", "../../shared_prefs/app_prefs.xml"),
+                    photo("abs", "/etc/passwd"),
+                ),
+                accounts = state.accounts.map { it.copy(avatar = ProfileImage(id = "a", localFile = "../x.jpg", updatedAt = 0)) },
+            )
+        }
+
+        val fresh = testContainer()
+        val result = assertIs<BackupImport.Restored>(fresh.transfer.importBackup(backup))
+
+        assertEquals(listOf("good"), fresh.store.current.photos.map { it.id })
+        assertTrue(fresh.store.current.accounts.all { it.avatar == null })
+        assertEquals(2, result.skipped)
+    }
+
+    @Test
+    fun orphanedEntriesAndUnknownCurrentUserAreDropped() {
+        val backup = craftedBackup { state ->
+            val task = state.tasks.first()
+            state.copy(
+                tasks = state.tasks + task.copy(id = "orphan-task", challengeId = "no-such-challenge"),
+                notes = state.notes + DayNote(participationId = "no-such-participation", date = LocalDate(2026, 1, 1), text = "hi", updatedAt = 0),
+                currentUserId = "nobody",
+            )
+        }
+
+        val fresh = testContainer()
+        assertIs<BackupImport.Restored>(fresh.transfer.importBackup(backup))
+
+        assertTrue(fresh.store.current.tasks.none { it.id == "orphan-task" })
+        assertTrue(fresh.store.current.notes.none { it.participationId == "no-such-participation" })
+        assertNull(fresh.store.current.currentUserId)
+    }
+
+    // --- Crafted challenge files ---
+
+    @Test
+    fun challengeFileCannotPoseAsALocalUsersChallenge() {
+        val receiver = testContainer()
+        val me = receiver.auth.createLocalProfile("Ben")!!
+        val (sender, challengeId) = containerWithChallenge()
+        val file = AppJson.decodeFromString<ChallengeFile>(sender.transfer.exportChallenge(challengeId)!!)
+        val forged = AppJson.encodeToString(file.copy(challenge = file.challenge.copy(creatorId = me.id)))
+
+        assertEquals(ChallengeImport.Imported(challengeId), receiver.transfer.importChallenge(forged))
+
+        val creatorId = receiver.store.current.challenge(challengeId)!!.creatorId
+        assertNotEquals(me.id, creatorId)
+        assertEquals(true, receiver.store.current.account(creatorId)?.imported)
+    }
+
+    @Test
+    fun challengeTextsAreCappedAndIdsChecked() {
+        val (sender, challengeId) = containerWithChallenge()
+        val file = AppJson.decodeFromString<ChallengeFile>(sender.transfer.exportChallenge(challengeId)!!)
+        val long = AppJson.encodeToString(file.copy(challenge = file.challenge.copy(title = "x".repeat(10_000) + "\u0000")))
+        val badId = AppJson.encodeToString(file.copy(challenge = file.challenge.copy(id = "../evil")))
+
+        val receiver = testContainer()
+        assertIs<ChallengeImport.Imported>(receiver.transfer.importChallenge(long))
+        assertEquals(ImportLimits.MAX_TITLE_LENGTH, receiver.store.current.challenge(challengeId)!!.title.length)
+        assertIs<ChallengeImport.Invalid>(testContainer().transfer.importChallenge(badId))
+    }
+
+    @Test
+    fun photoFileNamesOnlyAllowWhatStorageWrites() {
+        assertTrue(PhotoFileNames.isSafe("0b7c1f2e-1d2a-4c3b-9e8f-123456789abc.jpg"))
+        assertTrue(PhotoFileNames.isSafe("demo-photo-3-thumb.jpg"))
+        assertTrue(PhotoFileNames.isSafe("timelapse-1.mp4"))
+        assertFalse(PhotoFileNames.isSafe("../a.jpg"))
+        assertFalse(PhotoFileNames.isSafe("/abs/a.jpg"))
+        assertFalse(PhotoFileNames.isSafe("a.jpg/../../b.jpg"))
+        assertFalse(PhotoFileNames.isSafe("a.png"))
+        assertFalse(PhotoFileNames.isSafe(""))
     }
 }

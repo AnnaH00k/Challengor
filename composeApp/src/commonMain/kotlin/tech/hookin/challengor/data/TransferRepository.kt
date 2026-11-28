@@ -10,13 +10,14 @@ import tech.hookin.challengor.model.TaskTemplate
 @Serializable
 data class ChallengeFile(
     val format: String = FORMAT,
-    val version: Int = 1,
+    val version: Int = VERSION,
     val challenge: Challenge,
     val tasks: List<TaskTemplate>,
     val creatorName: String,
 ) {
     companion object {
         const val FORMAT = "challengor-challenge"
+        const val VERSION = 1
     }
 }
 
@@ -24,13 +25,14 @@ data class ChallengeFile(
 @Serializable
 data class BackupFile(
     val format: String = FORMAT,
-    val version: Int = 1,
+    val version: Int = VERSION,
     val exportedAt: Long,
     val state: LocalState,
     val theme: AppTheme,
 ) {
     companion object {
         const val FORMAT = "challengor-backup"
+        const val VERSION = 1
     }
 }
 
@@ -40,7 +42,28 @@ sealed interface ChallengeImport {
     /** The challenge is already on this device; nothing changed. */
     data class AlreadyThere(val challengeId: String) : ChallengeImport
 
-    data object Invalid : ChallengeImport
+    /** The file is a Challengor file of another kind, e.g. a backup. Nothing changed. */
+    data class WrongKind(val detected: FileKind) : ChallengeImport
+
+    /** Made by a newer app version; nothing changed. */
+    data class TooNew(val version: Int) : ChallengeImport
+
+    /** Not a usable challenge file; nothing changed. [reasons] may be empty. */
+    data class Invalid(val reasons: List<String> = emptyList()) : ChallengeImport
+}
+
+sealed interface BackupImport {
+    /** The backup replaced this device's data. [skipped] broken or unsafe entries were left out. */
+    data class Restored(val skipped: Int) : BackupImport
+
+    /** The file is a Challengor file of another kind, e.g. a single challenge. Nothing changed. */
+    data class WrongKind(val detected: FileKind) : BackupImport
+
+    /** Made by a newer app version; nothing changed. */
+    data class TooNew(val version: Int) : BackupImport
+
+    /** Not a usable backup; nothing changed. [reasons] may be empty. */
+    data class Invalid(val reasons: List<String> = emptyList()) : BackupImport
 }
 
 /** Exports and imports challenge files and full backups. Stand-in for sync until the server exists. */
@@ -48,6 +71,8 @@ class TransferRepository(
     private val store: LocalStore,
     private val preferences: AppPreferences,
     private val clock: AppClock,
+    /** How roles are given out; never taken from an imported file. */
+    private val roleFor: (email: String) -> Role = AuthRepository::roleFor,
 ) {
     private val fileJson = Json(AppJson) { prettyPrint = true }
 
@@ -63,36 +88,67 @@ class TransferRepository(
         return fileJson.encodeToString(file)
     }
 
+    /** What kind of Challengor file [text] is, without importing anything. */
+    fun detectKind(text: String): FileKind = readHeader(text).kind
+
     /**
      * Adds the challenge from a file. Ids are kept, so importing the same file twice doesn't create
      * a copy. The creator is added as a profile that can't be logged into, so their name shows.
      * Joining is up to the user, as with any other challenge.
+     *
+     * The file is checked before anything is stored: its kind and version, the size, ids and texts.
+     * A challenge only gets attached to a creator profile from an earlier import, never to an account
+     * used on this device, so a file can't pose as the user's own challenge.
      */
     fun importChallenge(text: String): ChallengeImport {
-        val file = decode<ChallengeFile>(text)?.takeIf { it.format == ChallengeFile.FORMAT } ?: return ChallengeImport.Invalid
-        val challenge = file.challenge.copy(deleted = false)
-        if (store.current.challenge(challenge.id) != null) return ChallengeImport.AlreadyThere(challenge.id)
+        if (text.length > ImportLimits.MAX_CHALLENGE_FILE_CHARS) {
+            return ChallengeImport.Invalid(listOf("The file is too large for a challenge."))
+        }
+        val header = readHeader(text)
+        when {
+            header.kind == FileKind.BACKUP -> return ChallengeImport.WrongKind(FileKind.BACKUP)
+            header.kind != FileKind.CHALLENGE -> return ChallengeImport.Invalid()
+            (header.version ?: 1) > ChallengeFile.VERSION -> return ChallengeImport.TooNew(header.version!!)
+        }
+        val file = decode<ChallengeFile>(text) ?: return ChallengeImport.Invalid(listOf("The file is damaged."))
+        val problems = file.challenge.problems().toMutableList()
+        if (file.tasks.size > ImportLimits.MAX_TASKS_PER_CHALLENGE) problems += "The challenge has too many tasks."
+        if (problems.isNotEmpty()) return ChallengeImport.Invalid(problems)
 
-        val tasks = file.tasks.filter { it.challengeId == challenge.id }
+        if (store.current.challenge(file.challenge.id) != null) return ChallengeImport.AlreadyThere(file.challenge.id)
+
+        val localCreator = store.current.account(file.challenge.creatorId)
+        // Only reuse a creator profile from an earlier import, never one somebody uses on this device.
+        val creatorId = if (localCreator == null || localCreator.imported) {
+            file.challenge.creatorId
+        } else {
+            "imported-${file.challenge.id}".take(ImportLimits.MAX_ID_LENGTH)
+        }
+        val challenge = file.challenge.cleaned().copy(creatorId = creatorId, deleted = false)
+        val tasks = file.tasks
+            .filter { it.challengeId == challenge.id && isSafeId(it.id) && it.dayIndex.let { day -> day == null || day >= 0 } }
+            .distinctBy { it.id }
+            .map { it.cleaned() }
         store.update { state ->
-            val creator = if (state.account(challenge.creatorId) != null) {
+            val creator = if (state.account(creatorId) != null) {
                 emptyList()
             } else {
                 listOf(
                     LocalAccount(
-                        id = challenge.creatorId,
-                        name = file.creatorName.trim().ifEmpty { "Unknown" },
+                        id = creatorId,
+                        name = cleanText(file.creatorName, ImportLimits.MAX_NAME_LENGTH).trim().ifEmpty { "Unknown" },
                         email = "",
                         createdAt = challenge.createdAt,
                         role = Role.USER,
                         passwordHash = "",
                         salt = "",
+                        imported = true,
                     ),
                 )
             }
-            // Drops a version of this challenge that was deleted here before.
             state.copy(
                 accounts = state.accounts + creator,
+                // Drops a version of this challenge that was deleted here before.
                 challenges = state.challenges.filterNot { it.id == challenge.id } + challenge,
                 tasks = state.tasks.filterNot { it.challengeId == challenge.id } + tasks,
             )
@@ -109,12 +165,26 @@ class TransferRepository(
         ),
     )
 
-    /** Replaces everything on this device with the backup. Returns `false` (and changes nothing) for a wrong file. */
-    fun importBackup(text: String): Boolean {
-        val backup = decode<BackupFile>(text)?.takeIf { it.format == BackupFile.FORMAT } ?: return false
-        store.update { backup.state }
+    /**
+     * Replaces everything on this device with the backup, after checking it: kind, version, size,
+     * and every entry (see [sanitizeBackupState]). Changes nothing unless it returns [BackupImport.Restored].
+     */
+    fun importBackup(text: String): BackupImport {
+        if (text.length > ImportLimits.MAX_BACKUP_FILE_CHARS) {
+            return BackupImport.Invalid(listOf("The file is too large for a backup."))
+        }
+        val header = readHeader(text)
+        when {
+            header.kind == FileKind.CHALLENGE -> return BackupImport.WrongKind(FileKind.CHALLENGE)
+            header.kind != FileKind.BACKUP -> return BackupImport.Invalid()
+            (header.version ?: 1) > BackupFile.VERSION -> return BackupImport.TooNew(header.version!!)
+        }
+        val backup = decode<BackupFile>(text) ?: return BackupImport.Invalid(listOf("The file is damaged."))
+        val reasons = mutableListOf<String>()
+        val sanitized = sanitizeBackupState(backup.state, roleFor, reasons) ?: return BackupImport.Invalid(reasons)
+        store.update { sanitized.state.copy(schemaVersion = LocalState.SCHEMA_VERSION) }
         preferences.setTheme(backup.theme)
-        return true
+        return BackupImport.Restored(sanitized.skipped)
     }
 
     private inline fun <reified T> decode(text: String): T? =

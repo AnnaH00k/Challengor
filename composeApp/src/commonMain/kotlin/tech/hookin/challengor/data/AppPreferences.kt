@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.datetime.LocalDate
+import tech.hookin.challengor.notifications.NotificationSettings
 
 enum class AppTheme { DARK, LIGHT }
 
@@ -36,6 +37,29 @@ class AppPreferences(private val settings: Settings) {
     }
 
     fun isTodayAdFree(today: LocalDate): Boolean = _todayAdFreeOn.value == today
+
+    private val json = JsonSettingsStore(settings)
+
+    private val _notifications = MutableStateFlow(json.load<NotificationSettings>(KEY_NOTIFICATIONS)?.normalized() ?: NotificationSettings())
+
+    /** Morning overview and end-of-day countdown. */
+    val notifications: StateFlow<NotificationSettings> = _notifications.asStateFlow()
+
+    fun setNotifications(value: NotificationSettings) {
+        val clean = value.normalized()
+        json.save(KEY_NOTIFICATIONS, clean)
+        _notifications.value = clean
+    }
+
+    private val _notificationPromptDismissed = MutableStateFlow(settings.getBoolean(KEY_NOTIFICATION_PROMPT_DISMISSED, false))
+
+    /** The user said "Not now" to allowing notifications on Today; don't ask there again. */
+    val notificationPromptDismissed: StateFlow<Boolean> = _notificationPromptDismissed.asStateFlow()
+
+    fun dismissNotificationPrompt() {
+        settings.putBoolean(KEY_NOTIFICATION_PROMPT_DISMISSED, true)
+        _notificationPromptDismissed.value = true
+    }
 
     private val seenBadgeFlows = mutableMapOf<String, MutableStateFlow<Set<String>?>>()
 
@@ -76,5 +100,7 @@ class AppPreferences(private val settings: Settings) {
         const val KEY_THEME = "theme"
         const val KEY_TODAY_AD_FREE_ON = "today_ad_free_on"
         const val KEY_SEEN_BADGES_PREFIX = "seen_badges_"
+        const val KEY_NOTIFICATIONS = "notifications"
+        const val KEY_NOTIFICATION_PROMPT_DISMISSED = "notification_prompt_dismissed"
     }
 }

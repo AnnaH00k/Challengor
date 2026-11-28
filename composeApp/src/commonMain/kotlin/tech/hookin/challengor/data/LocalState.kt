@@ -25,6 +25,8 @@ data class LocalAccount(
     val salt: String,
     /** Profile picture, `null` = show the initial. */
     val avatar: ProfileImage? = null,
+    /** Created for the creator of an imported challenge file; nobody uses it on this device. */
+    val imported: Boolean = false,
 ) {
     fun toProfile(includeEmail: Boolean = false) = UserProfile(
         id = id,
@@ -52,4 +54,10 @@ data class LocalState(
     /** Progress photo metadata; the image files live in `PhotoStorage`. */
     val photos: List<ProgressPhoto> = emptyList(),
     val currentUserId: String? = null,
-)
+    /** Bumped when stored data needs an upgrade step; see `LocalStore.migrate`. */
+    val schemaVersion: Int = 1,
+) {
+    companion object {
+        const val SCHEMA_VERSION = 2
+    }
+}

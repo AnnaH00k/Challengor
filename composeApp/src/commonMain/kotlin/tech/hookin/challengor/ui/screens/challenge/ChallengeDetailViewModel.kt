@@ -16,6 +16,7 @@ import tech.hookin.challengor.data.isOpenToJoin
 import tech.hookin.challengor.data.tasksOf
 import tech.hookin.challengor.domain.window
 import tech.hookin.challengor.model.CatchUpMode
+import tech.hookin.challengor.model.ReminderSettings
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.model.UserProfile
@@ -79,6 +80,11 @@ class ChallengeDetailViewModel(
     fun setCatchUp(mode: CatchUpMode) {
         val checklist = uiState.value.checklist ?: return
         container.challenges.setCatchUp(checklist.participation.id, mode)
+    }
+
+    fun setReminders(reminders: ReminderSettings) {
+        val checklist = uiState.value.checklist ?: return
+        container.challenges.setReminders(checklist.participation.id, reminders)
     }
 
     /** Starts over with a fresh window from today. Returns `false` if the challenge can't be joined anymore. */

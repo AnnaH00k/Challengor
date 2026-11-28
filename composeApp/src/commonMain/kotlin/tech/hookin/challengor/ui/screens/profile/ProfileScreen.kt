@@ -36,6 +36,9 @@ import com.adamglin.phosphoricons.regular.ShieldCheck
 import com.adamglin.phosphoricons.regular.Trash
 import com.adamglin.phosphoricons.regular.UploadSimple
 import tech.hookin.challengor.data.AppTheme
+import tech.hookin.challengor.data.BackupImport
+import tech.hookin.challengor.data.FileKind
+import tech.hookin.challengor.domain.BadgeStatus
 import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.components.Avatar
 import tech.hookin.challengor.ui.components.ChallengeCard
@@ -44,16 +47,20 @@ import tech.hookin.challengor.ui.components.EmptyState
 import tech.hookin.challengor.ui.components.MainTextInput
 import tech.hookin.challengor.ui.components.RewardedPlacement
 import tech.hookin.challengor.ui.components.SectionTitle
+import tech.hookin.challengor.ui.components.gamification.BadgeMedallion
+import tech.hookin.challengor.ui.components.gamification.BadgeShelf
+import tech.hookin.challengor.ui.components.notifications.NotificationSettingsSection
 import tech.hookin.challengor.ui.components.rememberAdGate
 import tech.hookin.challengor.ui.screens.explore.ChallengeListItem
 import tech.hookin.challengor.ui.theme.OnCard
 import tech.hookin.challengor.ui.theme.neumorphic
 import tech.hookin.challengor.ui.utils.ClearFocusOnTapOutside
+import tech.hookin.challengor.ui.utils.OpenedFile
+import tech.hookin.challengor.ui.utils.WrongFileKindDialog
 import tech.hookin.challengor.ui.utils.formatDate
 import tech.hookin.challengor.ui.utils.long
-import tech.hookin.challengor.domain.BadgeStatus
-import tech.hookin.challengor.ui.components.gamification.BadgeMedallion
-import tech.hookin.challengor.ui.components.gamification.BadgeShelf
+import tech.hookin.challengor.ui.utils.message
+import tech.hookin.challengor.ui.utils.problem
 import tech.hookin.challengor.ui.utils.rememberFileOpener
 import tech.hookin.challengor.ui.utils.rememberFileSender
 
@@ -61,8 +68,8 @@ import tech.hookin.challengor.ui.utils.rememberFileSender
  * A user's profile: who they are, their numbers and their challenges.
  * On the own profile it also offers renaming, deleting all data, settings (when [theme] is given)
  * and, for admins, the admin board. [onRename] returns `false` if the name can't be used.
- * [onExportBackup] returns all local data as file content; [onImportBackup] replaces it and
- * returns `false` for a wrong file.
+ * [onExportBackup] returns all local data as file content; [onImportBackup] checks and restores a backup and
+ * returns what happened.
  */
 @Composable
 fun ProfileScreen(
@@ -74,7 +81,7 @@ fun ProfileScreen(
     theme: AppTheme? = null,
     onThemeChange: (AppTheme) -> Unit = {},
     onExportBackup: (() -> String)? = null,
-    onImportBackup: ((String) -> Boolean)? = null,
+    onImportBackup: ((String) -> BackupImport)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val profile = state.profile ?: run {
@@ -178,6 +185,7 @@ fun ProfileScreen(
         if (state.isMe && theme != null) {
             item { SectionTitle("Settings") }
             item { ThemeSetting(theme, onThemeChange) }
+            item { NotificationSettingsSection() }
         }
 
         if (state.isMe && onExportBackup != null && onImportBackup != null) {
@@ -246,16 +254,31 @@ private fun RenameDialog(current: String, onRename: (String) -> Boolean, onDismi
 
 /** Moves all data to another device: export here, import there. Import replaces the data on this device. */
 @Composable
-private fun BackupSetting(onExport: () -> String, onImport: (String) -> Boolean) {
+private fun BackupSetting(onExport: () -> String, onImport: (String) -> BackupImport) {
     val sendFile = rememberFileSender()
-    val clock = LocalAppContainer.current.clock
+    val container = LocalAppContainer.current
+    val clock = container.clock
     var pendingBackup by remember { mutableStateOf<String?>(null) }
+    // A single challenge picked here by mistake is offered as a challenge import instead.
+    var challengePickedForBackup by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     val exportGate = rememberAdGate(RewardedPlacement.FILE_EXPORT)
     val importGate = rememberAdGate(RewardedPlacement.FILE_IMPORT)
-    val openFile = rememberFileOpener { text ->
-        message = null
-        if (text == null) message = "This file couldn't be read." else pendingBackup = text
+    val openFile = rememberFileOpener { file ->
+        message = file.problem
+        val text = (file as? OpenedFile.Text)?.text ?: return@rememberFileOpener
+        if (container.transfer.detectKind(text) == FileKind.CHALLENGE) challengePickedForBackup = text else pendingBackup = text
+    }
+
+    challengePickedForBackup?.let { challenge ->
+        WrongFileKindDialog(
+            detected = FileKind.CHALLENGE,
+            onConfirm = {
+                challengePickedForBackup = null
+                message = container.transfer.importChallenge(challenge).message
+            },
+            onDismiss = { challengePickedForBackup = null },
+        )
     }
 
     pendingBackup?.let { backup ->
@@ -266,7 +289,7 @@ private fun BackupSetting(onExport: () -> String, onImport: (String) -> Boolean)
             confirmButton = {
                 TextButton(onClick = {
                     pendingBackup = null
-                    message = if (onImport(backup)) "Backup restored." else "This is not a Challengor backup file."
+                    message = onImport(backup).message
                 }) { Text("Replace", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { pendingBackup = null }) { Text("Cancel") } },

@@ -1,5 +1,6 @@
 package tech.hookin.challengor
 
+import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -15,9 +16,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.init
+import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.AppPreferences
 import tech.hookin.challengor.data.initAppContext
 import tech.hookin.challengor.data.provideSettings
+import tech.hookin.challengor.notifications.AndroidNotifications
+import tech.hookin.challengor.ui.navigation.AppLinks
 import tech.hookin.challengor.ui.theme.applySystemBars
 
 class MainActivity : ComponentActivity() {
@@ -41,6 +45,22 @@ class MainActivity : ComponentActivity() {
         setContent {
             App()
         }
+        handleLinks(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleLinks(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Time passes while the app is away; a countdown may have started or a day ended.
+        AppContainer.shared.notifications.refresh()
+    }
+
+    private fun handleLinks(intent: Intent?) {
+        if (intent?.getBooleanExtra(AndroidNotifications.EXTRA_OPEN_TODAY, false) == true) AppLinks.openToday()
     }
 
     private fun shouldSeedDemo(): Boolean =
