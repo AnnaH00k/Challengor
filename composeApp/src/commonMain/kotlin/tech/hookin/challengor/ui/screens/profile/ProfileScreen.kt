@@ -50,6 +50,10 @@ import tech.hookin.challengor.ui.theme.OnCard
 import tech.hookin.challengor.ui.theme.neumorphic
 import tech.hookin.challengor.ui.utils.ClearFocusOnTapOutside
 import tech.hookin.challengor.ui.utils.formatDate
+import tech.hookin.challengor.ui.utils.long
+import tech.hookin.challengor.domain.BadgeStatus
+import tech.hookin.challengor.ui.components.gamification.BadgeMedallion
+import tech.hookin.challengor.ui.components.gamification.BadgeShelf
 import tech.hookin.challengor.ui.utils.rememberFileOpener
 import tech.hookin.challengor.ui.utils.rememberFileSender
 
@@ -114,9 +118,23 @@ fun ProfileScreen(
 
         item {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Stat("Created", state.challenges.created.size, Modifier.weight(1f))
-                Stat("Running", state.challenges.active.size, Modifier.weight(1f))
+                Stat("Day streak", state.streak?.current ?: 0, Modifier.weight(1f))
+                Stat("Best streak", state.streak?.longest ?: 0, Modifier.weight(1f))
                 Stat("100 % done", state.completedCount, Modifier.weight(1f))
+            }
+        }
+
+        if (state.mosaic.isNotEmpty()) {
+            item(key = "moments-title") { SectionTitle("Moments") }
+            item(key = "moments") { MosaicGrid(state.mosaic, onOpenChallenge) }
+        }
+
+        if (state.badges.isNotEmpty()) {
+            item(key = "badges-title") { SectionTitle("Badges · ${state.earnedBadges} of ${state.badges.size}") }
+            item(key = "badges") {
+                var selected by remember { mutableStateOf<BadgeStatus?>(null) }
+                BadgeShelf(state.badges, onBadgeClick = { selected = it })
+                selected?.let { BadgeInfoDialog(it) { selected = null } }
             }
         }
 
@@ -162,6 +180,31 @@ fun ProfileScreen(
         challengeSection("Finished", state.challenges.finished, onOpenChallenge)
         challengeSection("Created", state.challenges.created, onOpenChallenge)
     }
+}
+
+/** What a badge is for and how far along it is. */
+@Composable
+private fun BadgeInfoDialog(status: BadgeStatus, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { BadgeMedallion(status, size = 72.dp) },
+        title = { Text(status.badge.title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(status.badge.description)
+                val earnedOn = status.earnedOn
+                Text(
+                    when {
+                        earnedOn != null -> "Earned on ${earnedOn.long()}"
+                        status.earned -> "Earned"
+                        else -> "${status.count} of ${status.badge.threshold}"
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    )
 }
 
 @Composable

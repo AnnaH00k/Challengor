@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -55,8 +57,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
+import kotlinx.datetime.LocalDate
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.CheckCircle
+import com.adamglin.phosphoricons.regular.ShareNetwork
 import com.adamglin.phosphoricons.regular.SignOut
 import com.adamglin.phosphoricons.regular.Trash
 import kotlinx.coroutines.launch
@@ -70,6 +74,8 @@ import tech.hookin.challengor.ui.components.rememberAdGate
 import tech.hookin.challengor.ui.components.rewardedAdsAvailable
 import tech.hookin.challengor.ui.components.SectionTitle
 import tech.hookin.challengor.ui.components.diary.DayDiaryRow
+import tech.hookin.challengor.ui.components.gamification.StreakChip
+import tech.hookin.challengor.ui.components.gamification.StreakWeekStrip
 import tech.hookin.challengor.ui.components.diary.DiaryActions
 import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.screens.challenge.ConfirmDialog
@@ -84,6 +90,7 @@ fun TodayScreen(
     onOpenChallenge: (String) -> Unit,
     onCreate: () -> Unit,
     onExplore: () -> Unit,
+    onShareDay: (participationId: String, date: LocalDate) -> Unit = { _, _ -> },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var pending by remember { mutableStateOf<Pair<CardAction, DayChecklist>?>(null) }
@@ -141,7 +148,7 @@ fun TodayScreen(
                     alpha = 1f - (abs(dragOffset.value) / size.width).coerceAtMost(0.4f)
                 },
             ) {
-                dayContent(state, viewModel, onAction, onOpenChallenge, onCreate, onExplore, adFree, onHideAds)
+                dayContent(state, viewModel, onAction, onOpenChallenge, onCreate, onExplore, onShareDay, adFree, onHideAds)
             }
         }
     }
@@ -168,6 +175,7 @@ private fun LazyListScope.dayContent(
     onOpenChallenge: (String) -> Unit,
     onCreate: () -> Unit,
     onExplore: () -> Unit,
+    onShareDay: (participationId: String, date: LocalDate) -> Unit,
     adFree: Boolean,
     onHideAds: () -> Unit,
 ) {
@@ -183,6 +191,17 @@ private fun LazyListScope.dayContent(
             }
         }
         return
+    }
+
+    item(key = "streak") {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            StreakChip(state.streak)
+            StreakWeekStrip(state.streak)
+        }
     }
 
     if (state.tasksTotal > 0) {
@@ -228,6 +247,7 @@ private fun LazyListScope.dayContent(
                     onOpen = { onOpenChallenge(item.challenge.id) },
                     onToggle = { taskId, done -> viewModel.setDone(item.participation.id, taskId, item.date, done) },
                     onLogAmount = { taskId, amount -> viewModel.logAmount(item.participation.id, taskId, item.date, amount) },
+                    onShare = { onShareDay(item.participation.id, item.date) },
                     timer = viewModel.timerActions(item.participation.id, item.date),
                     diary = if (item.editable) viewModel.diaryActions(item.participation.id, item.date) else null,
                 )
@@ -373,6 +393,7 @@ private fun ChecklistCard(
     subtitle: String? = null,
     timer: TimerActions? = null,
     diary: DiaryActions? = null,
+    onShare: (() -> Unit)? = null,
 ) {
     OnCard {
         Card(
@@ -398,10 +419,21 @@ private fun ChecklistCard(
                     Text("Rest day – nothing to do.", style = MaterialTheme.typography.bodySmall)
                 }
                 DayTaskList(item.tasks, item.editable, onToggle, onLogAmount, timer)
-                if (item.allDone && item.editable) {
+                val hasDiary = item.note.isNotBlank() || item.photos.isNotEmpty()
+                if ((item.allDone && item.editable) || (onShare != null && hasDiary)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(PhosphorIcons.Regular.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        Text(if (isToday) "All done for today" else "All done", style = MaterialTheme.typography.labelLarge)
+                        if (item.allDone) {
+                            Icon(PhosphorIcons.Regular.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Text(if (isToday) "All done for today" else "All done", style = MaterialTheme.typography.labelLarge)
+                        }
+                        Spacer(Modifier.weight(1f))
+                        // Finishing a day is the moment people want to show it, so sharing sits right here.
+                        if (onShare != null) {
+                            TextButton(onClick = onShare) {
+                                Icon(PhosphorIcons.Regular.ShareNetwork, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Text("Share your day", modifier = Modifier.padding(start = 6.dp))
+                            }
+                        }
                     }
                 }
                 DayDiaryRow(

@@ -44,6 +44,20 @@ class AppPreferences(private val settings: Settings) {
     /** Ids of badges whose celebration was already shown on this device, see `Badge.id`. */
     val seenBadges: StateFlow<Set<String>> = _seenBadges.asStateFlow()
 
+    /**
+     * `false` until badges were checked once on this device. Badges earned before the badge feature
+     * existed are then marked as seen quietly, so long-time users don't get a row of celebrations.
+     */
+    val badgesInitialized: Boolean get() = settings.hasKey(KEY_SEEN_BADGES)
+
+    /** Marks [badgeIds] as seen without celebrating, the first time badges are checked. */
+    fun initSeenBadges(badgeIds: Collection<String>) {
+        if (badgesInitialized) return
+        val seen = badgeIds.filter { it.isNotBlank() }.toSet()
+        settings.putString(KEY_SEEN_BADGES, seen.sorted().joinToString(","))
+        _seenBadges.value = seen
+    }
+
     /** Remembers [badgeIds] as celebrated, in addition to the ones seen before. */
     fun markBadgesSeen(badgeIds: Collection<String>) {
         val seen = _seenBadges.value + badgeIds.filter { it.isNotBlank() }

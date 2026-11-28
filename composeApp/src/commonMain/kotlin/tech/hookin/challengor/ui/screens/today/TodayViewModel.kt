@@ -35,6 +35,8 @@ import tech.hookin.challengor.model.completionId
 import tech.hookin.challengor.ui.components.diary.DiaryActions
 import tech.hookin.challengor.ui.components.diary.diaryActionsFor
 import tech.hookin.challengor.ui.uiStateOf
+import tech.hookin.challengor.data.streakOf
+import tech.hookin.challengor.domain.StreakInfo
 
 /**
  * A task of one day with what the participant did: ticked, or the logged [amount] for measurable tasks.
@@ -86,6 +88,8 @@ data class TodayUiState(
     val upcoming: List<DayChecklist> = emptyList(),
     /** Whether the user takes part in any challenge at all. */
     val hasParticipations: Boolean = false,
+    /** The user's streak over all challenges. */
+    val streak: StreakInfo = StreakInfo.empty(today),
 ) {
     val isTodaySelected: Boolean get() = selectedDate == today
     val tasksDone: Int get() = active.sumOf { item -> item.tasks.count { it.isComplete } }
@@ -112,6 +116,7 @@ fun LocalState.todayUiState(
             .sortedBy { it.startDate }
             .mapNotNull { checklistFor(it, it.startDate, today) },
         hasParticipations = mine.isNotEmpty(),
+        streak = streakOf(userId, today),
     )
 }
 

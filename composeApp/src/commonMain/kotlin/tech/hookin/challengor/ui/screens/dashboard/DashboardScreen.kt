@@ -48,6 +48,8 @@ import com.adamglin.phosphoricons.regular.Trophy
 import com.adamglin.phosphoricons.regular.UserCircle
 import com.adamglin.phosphoricons.regular.Users
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+import tech.hookin.challengor.ui.components.gamification.BadgeCelebrationHost
 import tech.hookin.challengor.data.ChallengeImport
 import tech.hookin.challengor.model.UserProfile
 import tech.hookin.challengor.ui.LocalAppContainer
@@ -93,7 +95,9 @@ fun DashboardScreen(
     onDeleteAllData: () -> Unit,
     onOpenSupport: () -> Unit,
     onOpenTimeStats: () -> Unit = {},
+    onShareDay: (participationId: String, date: LocalDate) -> Unit = { _, _ -> },
 ) {
+    BadgeCelebrationHost(user.id)
     var section by rememberSaveable { mutableStateOf(DashboardSection.TODAY) }
     val wide = isWideScreen()
     val container = LocalAppContainer.current
@@ -214,6 +218,7 @@ fun DashboardScreen(
                         onOpenChallenge = onOpenChallenge,
                         onCreate = onCreate,
                         onExplore = { goTo(DashboardSection.EXPLORE) },
+                        onShareDay = onShareDay,
                     )
 
                     DashboardSection.EXPLORE -> ExploreScreen(

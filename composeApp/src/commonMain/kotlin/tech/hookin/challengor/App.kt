@@ -30,6 +30,7 @@ import tech.hookin.challengor.ui.navigation.CreateChallengeRoute
 import tech.hookin.challengor.ui.navigation.DashboardRoute
 import tech.hookin.challengor.ui.navigation.EditChallengeRoute
 import tech.hookin.challengor.ui.navigation.ShareRoute
+import tech.hookin.challengor.ui.navigation.shareRoute
 import tech.hookin.challengor.ui.navigation.SupportRoute
 import tech.hookin.challengor.ui.navigation.TimeStatsRoute
 import tech.hookin.challengor.ui.navigation.UserRoute
@@ -117,7 +118,8 @@ fun App(
                             onOpenTimeStats = { navController.navigate(TimeStatsRoute()) },
                             onRename = container.auth::rename,
                             onDeleteAllData = container::deleteAllData,
-                        onOpenSupport = { navController.navigate(SupportRoute) },
+                            onOpenSupport = { navController.navigate(SupportRoute) },
+                            onShareDay = { pid, date -> navController.navigate(shareRoute(pid, date)) },
                         )
                     }
                     composable<ChallengeRoute> { entry ->
@@ -129,6 +131,7 @@ fun App(
                             onOpenUser = { navController.navigate(UserRoute(it)) },
                             onEdit = { navController.navigate(EditChallengeRoute(id)) },
                             onOpenTimeStats = { navController.navigate(TimeStatsRoute(id)) },
+                            onShareDay = { pid, date -> navController.navigate(shareRoute(pid, date)) },
                         )
                     }
                     composable<TimeStatsRoute> { entry ->

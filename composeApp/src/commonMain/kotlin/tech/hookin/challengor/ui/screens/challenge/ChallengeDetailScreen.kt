@@ -44,9 +44,11 @@ import com.adamglin.phosphoricons.regular.CaretDown
 import com.adamglin.phosphoricons.regular.ChartBar
 import com.adamglin.phosphoricons.regular.FileArrowUp
 import com.adamglin.phosphoricons.regular.PencilSimple
+import com.adamglin.phosphoricons.regular.ImageSquare
 import com.adamglin.phosphoricons.regular.ShareNetwork
 import com.adamglin.phosphoricons.regular.Trash
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.model.CatchUpMode
 import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.TaskTemplate
@@ -99,6 +101,7 @@ fun ChallengeDetailScreen(
     onOpenUser: (String) -> Unit,
     onEdit: () -> Unit,
     onOpenTimeStats: () -> Unit = {},
+    onShareDay: (participationId: String, date: LocalDate) -> Unit = { _, _ -> },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -207,6 +210,7 @@ fun ChallengeDetailScreen(
                         timer = viewModel.timerActions(checklist),
                         diary = viewModel.diaryActions(checklist),
                         isToday = checklist.date == state.today,
+                        onShare = { onShareDay(checklist.participation.id, checklist.date) }.takeIf { checklist.date <= state.today },
                     )
                 }
                 if (state.hasTimedTasks) {
@@ -429,6 +433,7 @@ private fun DayChecklistCard(
     timer: TimerActions? = null,
     diary: DiaryActions? = null,
     isToday: Boolean = false,
+    onShare: (() -> Unit)? = null,
 ) {
     OnCard {
         Card(
@@ -437,11 +442,19 @@ private fun DayChecklistCard(
             elevation = CardDefaults.cardElevation(0.dp),
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    "Day ${checklist.dayNumber} · ${checklist.date.long()}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Day ${checklist.dayNumber} · ${checklist.date.long()}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (onShare != null) {
+                        IconButton(onClick = onShare) {
+                            Icon(PhosphorIcons.Regular.ImageSquare, contentDescription = "Share this day as an image")
+                        }
+                    }
+                }
                 if (!checklist.editable) {
                     Text(
                         text = "You can tick tasks of today and earlier days while the challenge runs.",
