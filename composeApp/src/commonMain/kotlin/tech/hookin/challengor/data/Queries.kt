@@ -8,7 +8,9 @@ import tech.hookin.challengor.domain.ProgressCalculator
 import tech.hookin.challengor.domain.normalizeTopic
 import tech.hookin.challengor.domain.windowFor
 import tech.hookin.challengor.model.Challenge
+import tech.hookin.challengor.model.DayNote
 import tech.hookin.challengor.model.Participation
+import tech.hookin.challengor.model.ProgressPhoto
 import tech.hookin.challengor.model.RunningTimer
 import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.model.TimeEntry
@@ -136,3 +138,20 @@ fun LocalState.timeEntriesOf(participationId: String, taskId: String, date: Loca
 
 fun LocalState.timedMillis(participationId: String, taskId: String, date: LocalDate): Long =
     timeEntriesOf(participationId, taskId, date).sumOf { it.durationMillis }
+
+/** Non-deleted diary notes of a participation, oldest day first. */
+fun LocalState.notesOf(participationId: String): List<DayNote> =
+    notes.filter { it.participationId == participationId && !it.deleted }.sortedBy { it.date }
+
+fun LocalState.noteOf(participationId: String, date: LocalDate): DayNote? =
+    notes.find { it.participationId == participationId && it.date == date && !it.deleted }
+
+/** Non-deleted photos of a participation, oldest first. */
+fun LocalState.photosOf(participationId: String): List<ProgressPhoto> =
+    photos.filter { it.participationId == participationId && !it.deleted }.sortedBy { it.createdAt }
+
+fun LocalState.photosOf(participationId: String, date: LocalDate): List<ProgressPhoto> =
+    photosOf(participationId).filter { it.date == date }
+
+/** The newest photo of a participation, used as its cover on the profile. */
+fun LocalState.coverPhotoOf(participationId: String): ProgressPhoto? = photosOf(participationId).lastOrNull()

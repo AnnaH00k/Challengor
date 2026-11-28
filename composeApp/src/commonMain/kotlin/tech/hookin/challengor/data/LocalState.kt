@@ -2,7 +2,9 @@ package tech.hookin.challengor.data
 
 import kotlinx.serialization.Serializable
 import tech.hookin.challengor.model.Challenge
+import tech.hookin.challengor.model.DayNote
 import tech.hookin.challengor.model.Participation
+import tech.hookin.challengor.model.ProgressPhoto
 import tech.hookin.challengor.model.Role
 import tech.hookin.challengor.model.RunningTimer
 import tech.hookin.challengor.model.TaskCompletion
@@ -41,5 +43,9 @@ data class LocalState(
     val timeEntries: List<TimeEntry> = emptyList(),
     /** Running timers, at most one per user. */
     val runningTimers: List<RunningTimer> = emptyList(),
+    /** Diary lines, at most one per participation and day. */
+    val notes: List<DayNote> = emptyList(),
+    /** Progress photo metadata; the image files live in `PhotoStorage`. */
+    val photos: List<ProgressPhoto> = emptyList(),
     val currentUserId: String? = null,
 )

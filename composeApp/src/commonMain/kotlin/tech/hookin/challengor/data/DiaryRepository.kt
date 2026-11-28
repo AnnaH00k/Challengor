@@ -1,0 +1,100 @@
+package tech.hookin.challengor.data
+
+import kotlinx.datetime.LocalDate
+import tech.hookin.challengor.domain.canEditDay
+import tech.hookin.challengor.model.DayNote
+import tech.hookin.challengor.model.MAX_NOTE_LENGTH
+import tech.hookin.challengor.model.MAX_PHOTOS_PER_DAY
+import tech.hookin.challengor.model.ProgressPhoto
+import tech.hookin.challengor.model.newId
+
+/** Why a photo couldn't be added. */
+enum class PhotoError { NOT_SUPPORTED, DAY_LOCKED, DAY_FULL, UNREADABLE }
+
+sealed interface AddPhotoResult {
+    data class Added(val photo: ProgressPhoto) : AddPhotoResult
+    data class Failed(val error: PhotoError) : AddPhotoResult
+}
+
+/**
+ * The daily diary of a challenge: one short note and a few progress photos per day.
+ * Only days that can still be ticked off can be written about, like tasks.
+ */
+class DiaryRepository(
+    private val store: LocalStore,
+    private val photoStorage: PhotoStorage,
+    private val clock: AppClock,
+) {
+    val photosSupported: Boolean get() = photoStorage.isSupported
+
+    /**
+     * Saves the day's note, cut to [MAX_NOTE_LENGTH]. A blank text soft-deletes the note.
+     * Returns `false` if the day can't be edited.
+     */
+    fun setNote(participationId: String, date: LocalDate, text: String): Boolean {
+        if (!canEdit(participationId, date)) return false
+        val clean = text.trim().take(MAX_NOTE_LENGTH)
+        val existing = store.current.notes.find { it.participationId == participationId && it.date == date }
+        if (existing == null && clean.isEmpty()) return true
+        if (existing != null && existing.text == clean && existing.deleted == clean.isEmpty()) return true
+
+        val note = DayNote(participationId, date, clean, updatedAt = clock.nowMillis(), deleted = clean.isEmpty())
+        store.update { state -> state.copy(notes = state.notes.filterNot { it.id == note.id } + note) }
+        return true
+    }
+
+    /** Compresses and stores [bytes] as a photo of the day. */
+    suspend fun addPhoto(participationId: String, date: LocalDate, bytes: ByteArray): AddPhotoResult {
+        if (!photoStorage.isSupported) return AddPhotoResult.Failed(PhotoError.NOT_SUPPORTED)
+        if (!canEdit(participationId, date)) return AddPhotoResult.Failed(PhotoError.DAY_LOCKED)
+        if (store.current.photosOf(participationId, date).size >= MAX_PHOTOS_PER_DAY) {
+            return AddPhotoResult.Failed(PhotoError.DAY_FULL)
+        }
+
+        val id = newId()
+        val stored = photoStorage.save(id, bytes) ?: return AddPhotoResult.Failed(PhotoError.UNREADABLE)
+        val now = clock.nowMillis()
+        val photo = ProgressPhoto(
+            id = id,
+            participationId = participationId,
+            date = date,
+            localFile = stored.file,
+            thumbnailFile = stored.thumbnailFile,
+            width = stored.width,
+            height = stored.height,
+            createdAt = now,
+            updatedAt = now,
+        )
+        store.update { it.copy(photos = it.photos + photo) }
+        return AddPhotoResult.Added(photo)
+    }
+
+    /** Soft-deletes the photo (so the deletion can sync) and removes its files from the device. */
+    suspend fun deletePhoto(photoId: String): Boolean {
+        val photo = store.current.photos.find { it.id == photoId && !it.deleted } ?: return false
+        val now = clock.nowMillis()
+        store.update { state ->
+            state.copy(photos = state.photos.map { if (it.id == photoId) it.copy(deleted = true, updatedAt = now) else it })
+        }
+        deleteFiles(photo)
+        return true
+    }
+
+    /** The image bytes of a photo, the small preview if [thumbnail]. `null` if the file is gone. */
+    suspend fun imageOf(photo: ProgressPhoto, thumbnail: Boolean = false): ByteArray? {
+        val file = (if (thumbnail) photo.thumbnailFile ?: photo.localFile else photo.localFile) ?: return null
+        return photoStorage.read(file)
+    }
+
+    /** Removes the files of all photos in [photos], e.g. before wiping all data. */
+    suspend fun deleteFiles(photos: List<ProgressPhoto>) = photos.forEach { deleteFiles(it) }
+
+    private suspend fun deleteFiles(photo: ProgressPhoto) {
+        listOfNotNull(photo.localFile, photo.thumbnailFile).forEach { photoStorage.delete(it) }
+    }
+
+    private fun canEdit(participationId: String, date: LocalDate): Boolean {
+        val participation = store.current.participations.find { it.id == participationId } ?: return false
+        return canEditDay(participation, date, clock.today())
+    }
+}

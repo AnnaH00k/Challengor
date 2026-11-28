@@ -1,6 +1,10 @@
 package tech.hookin.challengor.data
 
 import com.russhwolf.settings.Settings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Builds the app's long-lived objects once. Hand-written instead of a DI library.
@@ -10,6 +14,7 @@ class AppContainer(
     settings: Settings = provideSettings(),
     val clock: AppClock = SystemClock,
     passwordHasher: PasswordHasher = PasswordHasher(),
+    photoStorage: PhotoStorage = providePhotoStorage(),
     seedSamples: Boolean = true,
 ) {
     val store = LocalStore(settings, LegacyMigration(passwordHasher, clock, AuthRepository::roleFor))
@@ -17,6 +22,10 @@ class AppContainer(
     val challenges = ChallengeRepository(store, clock)
     val preferences = AppPreferences(settings)
     val transfer = TransferRepository(store, preferences, clock)
+    val diary = DiaryRepository(store, photoStorage, clock)
+
+    /** For file work that outlives a screen, e.g. removing photo files after "delete all data". */
+    private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     init {
         if (seedSamples) seedSamples()
@@ -28,8 +37,10 @@ class AppContainer(
         if (seeded !== store.current) store.update { seeded }
     }
 
-    /** Wipes everything stored on this device and starts fresh, with the sample challenges again. */
+    /** Wipes everything stored on this device (photo files included) and starts fresh, with the sample challenges again. */
     fun deleteAllData() {
+        val photos = store.current.photos
         store.update { SampleData.seed(LocalState(), clock.today(), clock.nowMillis()) }
+        backgroundScope.launch { diary.deleteFiles(photos) }
     }
 }
