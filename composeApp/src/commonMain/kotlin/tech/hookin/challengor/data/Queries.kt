@@ -1,13 +1,17 @@
 package tech.hookin.challengor.data
 
 import kotlinx.datetime.LocalDate
+import tech.hookin.challengor.domain.CatchUpPlan
+import tech.hookin.challengor.domain.CatchUpPlanner
 import tech.hookin.challengor.domain.ChallengeProgress
 import tech.hookin.challengor.domain.ProgressCalculator
 import tech.hookin.challengor.domain.normalizeTopic
 import tech.hookin.challengor.domain.windowFor
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.Participation
+import tech.hookin.challengor.model.RunningTimer
 import tech.hookin.challengor.model.TaskTemplate
+import tech.hookin.challengor.model.TimeEntry
 import tech.hookin.challengor.model.Visibility
 
 // Read-only views on the local state. Pure functions, so ViewModels can map flows with them.
@@ -53,6 +57,19 @@ fun LocalState.progressOf(participation: Participation, today: LocalDate): Chall
         today = today,
     )
 }
+
+/** What of earlier days comes back on [today], following the participation's catch-up setting. */
+fun LocalState.catchUpPlanOf(participation: Participation, today: LocalDate): CatchUpPlan {
+    val challenge = challenge(participation.challengeId) ?: return CatchUpPlan.NONE
+    return CatchUpPlanner.plan(
+        challenge = challenge,
+        templates = tasksOf(challenge.id),
+        participation = participation,
+        completions = completions.filter { it.participationId == participation.id },
+        today = today,
+    )
+}
+
 
 /** Whether someone could join today (fixed-date challenges close after their end date). */
 fun Challenge.isOpenToJoin(today: LocalDate): Boolean = timing.windowFor(today) != null
@@ -104,3 +121,18 @@ fun LocalState.createdBy(userId: String, viewerId: String?): List<Challenge> =
         .filter { it.creatorId == userId && !it.deleted }
         .filter { userId == viewerId || it.visibility == Visibility.PUBLIC }
         .sortedByDescending { it.createdAt }
+
+/** The running timer of a user, if any. */
+fun LocalState.runningTimerOf(userId: String): RunningTimer? {
+    val mine = participations.filter { it.userId == userId }.mapTo(HashSet()) { it.id }
+    return runningTimers.firstOrNull { it.participationId in mine }
+}
+
+/** Non-deleted time entries of one task on one day, oldest first. */
+fun LocalState.timeEntriesOf(participationId: String, taskId: String, date: LocalDate): List<TimeEntry> =
+    timeEntries
+        .filter { !it.deleted && it.participationId == participationId && it.taskTemplateId == taskId && it.date == date }
+        .sortedBy { it.startedAt }
+
+fun LocalState.timedMillis(participationId: String, taskId: String, date: LocalDate): Long =
+    timeEntriesOf(participationId, taskId, date).sumOf { it.durationMillis }

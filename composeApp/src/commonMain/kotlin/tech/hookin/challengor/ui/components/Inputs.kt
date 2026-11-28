@@ -1,5 +1,6 @@
 package tech.hookin.challengor.ui.components
 
+import tech.hookin.challengor.ui.utils.keepsFocusOnTap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,7 +86,7 @@ fun SearchField(
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().keepsFocusOnTap(),
         placeholder = { Text(placeholder) },
         singleLine = true,
         shape = MaterialTheme.shapes.extraLarge,

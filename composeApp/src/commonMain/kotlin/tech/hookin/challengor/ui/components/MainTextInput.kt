@@ -1,5 +1,6 @@
 package tech.hookin.challengor.ui.components
 
+import tech.hookin.challengor.ui.utils.keepsFocusOnTap
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -34,7 +35,7 @@ fun MainTextInput(
             value = value,
             onValueChange = onValueChange,
             label = { Text(label) },
-            modifier = modifier.fillMaxWidth(),
+            modifier = modifier.fillMaxWidth().keepsFocusOnTap(),
             isError = errorMessage != null,
             singleLine = singleLine,
             keyboardOptions = keyboardOptions,

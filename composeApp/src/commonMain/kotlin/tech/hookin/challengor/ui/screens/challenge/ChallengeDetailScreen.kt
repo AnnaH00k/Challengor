@@ -13,6 +13,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,34 +39,49 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.regular.CaretDown
+import com.adamglin.phosphoricons.regular.ChartBar
+import com.adamglin.phosphoricons.regular.FileArrowUp
 import com.adamglin.phosphoricons.regular.PencilSimple
 import com.adamglin.phosphoricons.regular.ShareNetwork
 import com.adamglin.phosphoricons.regular.Trash
 import kotlinx.coroutines.launch
+import tech.hookin.challengor.model.CatchUpMode
 import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.TaskTemplate
+import tech.hookin.challengor.ui.LocalAppContainer
+import tech.hookin.challengor.ui.components.AdFormat
+import tech.hookin.challengor.ui.components.AdPlacement
+import tech.hookin.challengor.ui.components.AdSlot
 import tech.hookin.challengor.ui.components.Avatar
 import tech.hookin.challengor.ui.components.BackTopBar
+import tech.hookin.challengor.ui.components.ConsistencyOverview
 import tech.hookin.challengor.ui.components.ContentList
 import tech.hookin.challengor.ui.components.DayStrip
 import tech.hookin.challengor.ui.components.EmptyState
-import tech.hookin.challengor.ui.components.ProgressRing
-import tech.hookin.challengor.ui.components.SectionTitle
-import tech.hookin.challengor.ui.components.StatusBadge
 import tech.hookin.challengor.ui.components.GoalSummary
+import tech.hookin.challengor.ui.components.ProgressRing
+import tech.hookin.challengor.ui.components.RewardedPlacement
+import tech.hookin.challengor.ui.components.SectionTitle
+import tech.hookin.challengor.ui.components.SpreadBadge
+import tech.hookin.challengor.ui.components.StatusBadge
 import tech.hookin.challengor.ui.components.TopicTag
+import tech.hookin.challengor.ui.components.rememberAdGate
 import tech.hookin.challengor.ui.screens.today.DayChecklist
 import tech.hookin.challengor.ui.screens.today.DayTaskList
+import tech.hookin.challengor.ui.screens.today.TimerActions
+import tech.hookin.challengor.ui.theme.OnCard
+import tech.hookin.challengor.ui.theme.neumorphic
 import tech.hookin.challengor.ui.utils.challengeLink
 import tech.hookin.challengor.ui.utils.describe
 import tech.hookin.challengor.ui.utils.formatAmount
 import tech.hookin.challengor.ui.utils.label
 import tech.hookin.challengor.ui.utils.long
 import tech.hookin.challengor.ui.utils.plural
+import tech.hookin.challengor.ui.utils.rememberFileSender
 import tech.hookin.challengor.ui.utils.rememberShareSheet
+import tech.hookin.challengor.ui.utils.safeFileName
 import tech.hookin.challengor.ui.utils.short
-import tech.hookin.challengor.ui.theme.neumorphic
-import tech.hookin.challengor.ui.theme.OnCard
 
 private const val PREVIEW_DAYS = 7
 
@@ -76,14 +93,19 @@ fun ChallengeDetailScreen(
     onBack: () -> Unit,
     onOpenUser: (String) -> Unit,
     onEdit: () -> Unit,
+    onOpenTimeStats: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboardManager.current
     val shareSheet = rememberShareSheet()
+    val sendFile = rememberFileSender()
+    val transfer = LocalAppContainer.current.transfer
+    val exportGate = rememberAdGate(RewardedPlacement.FILE_EXPORT)
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
+    var pendingCatchUp by remember { mutableStateOf<CatchUpMode?>(null) }
 
     val challenge = state.challenge
     Scaffold(
@@ -102,6 +124,12 @@ fun ChallengeDetailScreen(
                                 scope.launch { snackbar.showSnackbar("Link copied – send it to your friends") }
                             }
                         }) { Icon(PhosphorIcons.Regular.ShareNetwork, contentDescription = "Share") }
+                        // Works without a server: the other person imports the file under "My challenges".
+                        IconButton(onClick = {
+                            exportGate {
+                                transfer.exportChallenge(challenge.id)?.let { sendFile("${safeFileName(challenge.title)}.challengor.json", it) }
+                            }
+                        }) { Icon(PhosphorIcons.Regular.FileArrowUp, contentDescription = "Send as file") }
                     }
                     if (state.isCreator) {
                         IconButton(onClick = onEdit) {
@@ -144,19 +172,43 @@ fun ChallengeDetailScreen(
                     }
                 }
             }
+            item { AdSlot(AdPlacement.CHALLENGE_DETAIL, AdFormat.BANNER) }
 
             val checklist = state.checklist
             if (checklist != null) {
-                item { ProgressCard(checklist) }
+                val catchUpOn = checklist.participation.catchUp != CatchUpMode.OFF
+                item {
+                    ProgressCard(checklist, hasMeasurable = state.tasksByDay.values.any { tasks -> tasks.any { it.isMeasurable } }) { mode ->
+                        // Turning catch-up on gets a word of warning first; switching modes or off doesn't.
+                        if (!catchUpOn && mode != CatchUpMode.OFF) pendingCatchUp = mode else viewModel.setCatchUp(mode)
+                    }
+                }
+                item { ConsistencyCard(checklist) }
                 item {
                     DayStrip(
                         days = checklist.progress.days,
                         today = state.today,
                         selected = checklist.date,
                         onSelect = viewModel::selectDay,
+                        catchUp = catchUpOn,
                     )
                 }
-                item { DayChecklistCard(checklist, onToggle = viewModel::setDone, onLogAmount = viewModel::logAmount) }
+                item {
+                    DayChecklistCard(
+                        checklist,
+                        onToggle = viewModel::setDone,
+                        onLogAmount = viewModel::logAmount,
+                        timer = viewModel.timerActions(checklist),
+                    )
+                }
+                if (state.hasTimedTasks) {
+                    item {
+                        OutlinedButton(onClick = onOpenTimeStats, modifier = Modifier.fillMaxWidth()) {
+                            Icon(PhosphorIcons.Regular.ChartBar, contentDescription = null)
+                            Text("Time statistics", modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
                 item {
                     OutlinedButton(onClick = { confirmLeave = true }, modifier = Modifier.fillMaxWidth()) {
                         Text("Leave challenge")
@@ -208,6 +260,17 @@ fun ChallengeDetailScreen(
             onDismiss = { confirmDelete = false },
         )
     }
+    pendingCatchUp?.let { mode ->
+        CatchUpWarningDialog(
+            mode = mode,
+            onEnable = { pendingCatchUp = null; viewModel.setCatchUp(mode) },
+            onRestart = {
+                pendingCatchUp = null
+                if (!viewModel.restart()) scope.launch { snackbar.showSnackbar("This challenge can't be restarted anymore.") }
+            },
+            onDismiss = { pendingCatchUp = null },
+        )
+    }
     if (confirmLeave) {
         ConfirmDialog(
             title = "Leave challenge?",
@@ -228,8 +291,9 @@ private fun InfoLine(label: String, value: String) {
 }
 
 @Composable
-private fun ProgressCard(checklist: DayChecklist) {
+private fun ProgressCard(checklist: DayChecklist, hasMeasurable: Boolean, onCatchUpChange: (CatchUpMode) -> Unit) {
     val progress = checklist.progress
+    val catchUp = checklist.participation.catchUp
     OnCard {
         Card(
             modifier = Modifier.fillMaxWidth().neumorphic(CardDefaults.shape),
@@ -243,7 +307,10 @@ private fun ProgressCard(checklist: DayChecklist) {
                 ) {
                     ProgressRing(progress, size = 96.dp)
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        StatusBadge(progress.status)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            StatusBadge(progress.status)
+                            SpreadBadge(progress.spread)
+                        }
                         if (progress.goals.isEmpty()) {
                             Text("${progress.done} of ${progress.total} tasks done", fontWeight = FontWeight.SemiBold)
                         }
@@ -255,8 +322,77 @@ private fun ProgressCard(checklist: DayChecklist) {
                     }
                 }
                 // Amount goals: short days can be made up later, so show the running total vs. plan.
-                progress.goals.forEach { GoalSummary(it) }
+                progress.goals.forEach { GoalSummary(it, catchUp = catchUp != CatchUpMode.OFF) }
+                // Only amounts can be caught up, so the setting only exists with measurable tasks.
+                if (hasMeasurable) CatchUpSetting(catchUp, onCatchUpChange)
             }
+        }
+    }
+}
+
+/** "Catch up on missed amounts": off, or how missed amounts come back on later days. */
+@Composable
+private fun CatchUpSetting(mode: CatchUpMode, onChange: (CatchUpMode) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("Catch up on missed amounts", style = MaterialTheme.typography.labelLarge)
+            Text(mode.label, style = MaterialTheme.typography.bodySmall)
+        }
+        Icon(PhosphorIcons.Regular.CaretDown, contentDescription = "Change")
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            CatchUpMode.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label, fontWeight = if (option == mode) FontWeight.Bold else null) },
+                    onClick = { open = false; if (option != mode) onChange(option) },
+                )
+            }
+        }
+    }
+}
+
+/** Shown before catch-up is turned on: carrying work over piles up fast, and there are kinder options. */
+@Composable
+private fun CatchUpWarningDialog(mode: CatchUpMode, onEnable: () -> Unit, onRestart: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Catch up on missed amounts?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Missed amounts will come back: ${mode.label.lowercase()}. Checkbox tasks can't be caught up.")
+                Text(
+                    "Moving things to later days can get exhausting quickly. If you've fallen far behind, " +
+                        "restarting the challenge may be the better choice – or simply accept that not reaching " +
+                        "100 % is okay. Every bit you did still counts.",
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onEnable) { Text("Turn on") } },
+        dismissButton = {
+            Row {
+                TextButton(onClick = onRestart) { Text("Restart from today") }
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.surface,
+        titleContentColor = MaterialTheme.colorScheme.onSurface,
+        textContentColor = MaterialTheme.colorScheme.onSurface,
+    )
+}
+
+/** Did they do it day by day, or spread missed work over other days? */
+@Composable
+private fun ConsistencyCard(checklist: DayChecklist) {
+    OnCard {
+        Card(
+            modifier = Modifier.fillMaxWidth().neumorphic(CardDefaults.shape),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(0.dp),
+        ) {
+            ConsistencyOverview(checklist.progress.spread, modifier = Modifier.padding(16.dp))
         }
     }
 }
@@ -266,6 +402,7 @@ private fun DayChecklistCard(
     checklist: DayChecklist,
     onToggle: (taskId: String, done: Boolean) -> Unit,
     onLogAmount: (taskId: String, amount: Int) -> Unit,
+    timer: TimerActions? = null,
 ) {
     OnCard {
         Card(
@@ -286,7 +423,7 @@ private fun DayChecklistCard(
                     )
                 }
                 if (checklist.tasks.isEmpty()) Text("Rest day – nothing to do.", modifier = Modifier.padding(top = 8.dp))
-                DayTaskList(checklist.tasks, checklist.editable, onToggle, onLogAmount)
+                DayTaskList(checklist.tasks, checklist.editable, onToggle, onLogAmount, timer)
             }
         }
     }
@@ -327,7 +464,7 @@ private fun TaskPreview(state: ChallengeDetailUiState) {
 
 /** "Write (1,000 words a day)" for measurable tasks, otherwise just the title. */
 private fun TaskTemplate.previewLabel(): String =
-    target?.let { "$title (${formatAmount(it)} ${unit.orEmpty()} a day)" } ?: title
+    target?.let { "$title (${formatAmount(it)} ${if (timed) "min" else unit.orEmpty()} a day)" } ?: title
 
 @Composable
 fun ConfirmDialog(

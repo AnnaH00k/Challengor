@@ -75,6 +75,8 @@ fun ChallengeCard(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         challenge.topics.forEach { TopicTag(it) }
                         progress?.let { StatusBadge(it.status) }
+                        // How it went, once it's over: consistent, or reached by spreading.
+                        progress?.takeIf { it.status.isFinished }?.let { SpreadBadge(it.spread) }
                     }
                 }
                 progress?.let { ProgressRing(it) }

@@ -9,6 +9,7 @@ import tech.hookin.challengor.model.Visibility
 /**
  * One task as typed into the form. A task with [measured] = true has a daily [target] amount
  * in a [unit] (e.g. 1000 words); fields are text so they can be empty while typing.
+ * A [timed] task is measured in minutes and tracked with a timer; its [unit] is ignored.
  * [id] is set when editing an existing task, so participants' entries for it are kept.
  */
 data class TaskDraft(
@@ -17,10 +18,19 @@ data class TaskDraft(
     val target: String = "",
     val unit: String = "",
     val id: String? = null,
+    val timed: Boolean = false,
 ) {
+    val isTimed: Boolean get() = measured && timed
     val targetValue: Int? get() = if (measured) target.trim().toIntOrNull() else null
-    val unitValue: String? get() = if (measured) unit.trim() else null
+    val unitValue: String? get() = when {
+        isTimed -> TIME_UNIT
+        measured -> unit.trim()
+        else -> null
+    }
 }
+
+/** Unit of timed tasks; their targets and amounts are whole minutes. */
+const val TIME_UNIT = "minutes"
 
 /** Everything a user enters to create a challenge, before it gets ids and timestamps. */
 data class ChallengeDraft(
@@ -82,6 +92,7 @@ data class ChallengeDraft(
                             target = task.target?.toString().orEmpty(),
                             unit = task.unit.orEmpty(),
                             id = task.id,
+                            timed = task.timed,
                         )
                     }
                 },

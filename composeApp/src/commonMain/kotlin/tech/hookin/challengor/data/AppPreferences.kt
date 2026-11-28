@@ -4,6 +4,7 @@ import com.russhwolf.settings.Settings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.datetime.LocalDate
 
 enum class AppTheme { DARK, LIGHT }
 
@@ -22,7 +23,22 @@ class AppPreferences(private val settings: Settings) {
         _theme.value = theme
     }
 
+    private val _todayAdFreeOn = MutableStateFlow(
+        settings.getStringOrNull(KEY_TODAY_AD_FREE_ON)?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+    )
+
+    /** The day the user watched a video to hide the ads on Today. Only counts on that same day. */
+    val todayAdFreeOn: StateFlow<LocalDate?> = _todayAdFreeOn.asStateFlow()
+
+    fun setTodayAdFree(date: LocalDate) {
+        settings.putString(KEY_TODAY_AD_FREE_ON, date.toString())
+        _todayAdFreeOn.value = date
+    }
+
+    fun isTodayAdFree(today: LocalDate): Boolean = _todayAdFreeOn.value == today
+
     private companion object {
         const val KEY_THEME = "theme"
+        const val KEY_TODAY_AD_FREE_ON = "today_ad_free_on"
     }
 }

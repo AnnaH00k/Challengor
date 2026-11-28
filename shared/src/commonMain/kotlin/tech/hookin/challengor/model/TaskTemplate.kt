@@ -24,6 +24,11 @@ data class TaskTemplate(
     val target: Int? = null,
     /** Unit of [target], e.g. "words" or "km". */
     val unit: String? = null,
+    /**
+     * A measurable task tracked with a timer: [target] is in minutes and the logged amount
+     * is the total of the participant's [TimeEntry]s of that day.
+     */
+    val timed: Boolean = false,
 ) {
     val isMeasurable: Boolean get() = target != null
 }

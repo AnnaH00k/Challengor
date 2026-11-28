@@ -62,6 +62,7 @@ kotlin {
             implementation(libs.phosphor.icon)
             implementation(libs.kotlincrypto.sha2)
             implementation(libs.navigation.compose)
+            implementation(libs.filekit.dialogs.compose)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

@@ -12,11 +12,14 @@ import tech.hookin.challengor.data.challenge
 import tech.hookin.challengor.data.isOpenToJoin
 import tech.hookin.challengor.data.tasksOf
 import tech.hookin.challengor.domain.window
+import tech.hookin.challengor.model.CatchUpMode
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.model.UserProfile
 import tech.hookin.challengor.ui.screens.today.DayChecklist
+import tech.hookin.challengor.ui.screens.today.TimerActions
 import tech.hookin.challengor.ui.screens.today.checklistFor
+import tech.hookin.challengor.ui.screens.today.timerActionsFor
 import tech.hookin.challengor.ui.uiStateOf
 
 data class ChallengeDetailUiState(
@@ -30,7 +33,10 @@ data class ChallengeDetailUiState(
     val canJoin: Boolean = false,
     /** Set when the viewer takes part: the checklist of [selectedDay] incl. overall progress. */
     val checklist: DayChecklist? = null,
-)
+) {
+    /** The challenge has a task tracked with a timer, so it has time statistics. */
+    val hasTimedTasks: Boolean get() = tasksByDay.values.any { tasks -> tasks.any { it.timed && it.isMeasurable } }
+}
 
 class ChallengeDetailViewModel(
     private val container: AppContainer,
@@ -55,6 +61,18 @@ class ChallengeDetailViewModel(
 
     fun leave() = container.challenges.leave(challengeId, userId)
 
+    fun setCatchUp(mode: CatchUpMode) {
+        val checklist = uiState.value.checklist ?: return
+        container.challenges.setCatchUp(checklist.participation.id, mode)
+    }
+
+    /** Starts over with a fresh window from today. Returns `false` if the challenge can't be joined anymore. */
+    fun restart(): Boolean {
+        val restarted = container.challenges.restart(challengeId, userId) != null
+        if (restarted) selectedDay.value = null
+        return restarted
+    }
+
     fun setDone(taskId: String, done: Boolean) {
         val checklist = uiState.value.checklist ?: return
         container.challenges.setTaskDone(checklist.participation.id, taskId, checklist.date, done)
@@ -64,6 +82,9 @@ class ChallengeDetailViewModel(
         val checklist = uiState.value.checklist ?: return
         container.challenges.logAmount(checklist.participation.id, taskId, checklist.date, amount)
     }
+
+    fun timerActions(checklist: DayChecklist): TimerActions =
+        timerActionsFor(container, userId, checklist.participation.id, checklist.date)
 
     /** Returns `true` if the challenge was deleted. */
     fun delete(): Boolean = container.challenges.delete(challengeId, userId)

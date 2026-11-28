@@ -71,10 +71,20 @@ class AmountGoalTest {
     }
 
     @Test
-    fun moreThanTheGoalIsCappedAt100() {
+    fun moreThanTheGoalGoesAbove100() {
         val progress = calc(listOf(log("write", 0, 5000)), today = day(0))
-        assertEquals(100, progress.percent)
+        assertEquals(166, progress.percent) // 5000 of 3000
+        assertEquals(1f, progress.fraction, "rings stay full")
+        assertEquals(166, progress.goals.single().percent)
+        assertEquals(2000, progress.goals.single().extra)
         assertTrue(progress.isSuccess)
+    }
+
+    @Test
+    fun extraOnEveryDayGivesMoreThan100() {
+        val progress = calc(listOf(log("write", 0, 1200), log("write", 1, 1200), log("write", 2, 1200)), today = day(2))
+        assertEquals(120, progress.percent)
+        assertEquals(120, progress.onTrackPercent)
     }
 
     @Test

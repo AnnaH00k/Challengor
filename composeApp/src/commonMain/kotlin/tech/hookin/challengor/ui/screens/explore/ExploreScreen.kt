@@ -1,5 +1,7 @@
 package tech.hookin.challengor.ui.screens.explore
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +23,10 @@ import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.SortAscending
 import tech.hookin.challengor.data.ChallengeSort
 import tech.hookin.challengor.ui.components.ChallengeCard
+import tech.hookin.challengor.ui.components.AdFormat
+import tech.hookin.challengor.ui.components.AdPlacement
+import tech.hookin.challengor.ui.components.AdSlot
+import tech.hookin.challengor.ui.components.AdsConfig
 import tech.hookin.challengor.ui.components.ContentList
 import tech.hookin.challengor.ui.components.EmptyState
 import tech.hookin.challengor.ui.components.SearchField
@@ -35,77 +41,85 @@ fun ExploreScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    ContentList {
-        item {
-            SearchField(
-                query = state.query,
-                onQueryChange = viewModel::setQuery,
-                placeholder = "Search challenges or topics",
-            )
-        }
-
-        if (state.topics.isNotEmpty()) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        ContentList(Modifier.weight(1f)) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Topics", style = MaterialTheme.typography.labelLarge)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(state.topics, key = { it.topic }) { (topic, count) ->
-                            FilterChip(
-                                selected = topic == state.topic,
-                                onClick = { viewModel.toggleTopic(topic) },
-                                label = { Text("#$topic · $count") },
-                                colors = chipColors(),
-                            )
+                SearchField(
+                    query = state.query,
+                    onQueryChange = viewModel::setQuery,
+                    placeholder = "Search challenges or topics",
+                )
+            }
+
+            if (state.topics.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Topics", style = MaterialTheme.typography.labelLarge)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(state.topics, key = { it.topic }) { (topic, count) ->
+                                FilterChip(
+                                    selected = topic == state.topic,
+                                    onClick = { viewModel.toggleTopic(topic) },
+                                    label = { Text("#$topic · $count") },
+                                    colors = chipColors(),
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(PhosphorIcons.Regular.SortAscending, contentDescription = "Sort")
-                ChallengeSort.entries.forEach { sort ->
-                    FilterChip(
-                        selected = sort == state.sort,
-                        onClick = { viewModel.setSort(sort) },
-                        label = { Text(sort.label) },
-                        colors = chipColors(),
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(PhosphorIcons.Regular.SortAscending, contentDescription = "Sort")
+                    ChallengeSort.entries.forEach { sort ->
+                        FilterChip(
+                            selected = sort == state.sort,
+                            onClick = { viewModel.setSort(sort) },
+                            label = { Text(sort.label) },
+                            colors = chipColors(),
+                        )
+                    }
+                }
+            }
+
+            item {
+                Text(
+                    text = plural(state.results.size, "challenge") + (state.topic?.let { " in #$it" } ?: ""),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+
+            if (state.results.isEmpty()) {
+                item {
+                    EmptyState(
+                        text = "No public challenges found.",
+                        actionLabel = "Create a challenge",
+                        onAction = onCreate,
                     )
                 }
             }
-        }
 
-        item {
-            Text(
-                text = plural(state.results.size, "challenge") + (state.topic?.let { " in #$it" } ?: ""),
-                style = MaterialTheme.typography.labelMedium,
-            )
-        }
-
-        if (state.results.isEmpty()) {
-            item {
-                EmptyState(
-                    text = "No public challenges found.",
-                    actionLabel = "Create a challenge",
-                    onAction = onCreate,
-                )
+            state.results.forEachIndexed { index, item ->
+                item(key = item.challenge.id) {
+                    ChallengeCard(
+                        challenge = item.challenge,
+                        creatorName = item.creatorName,
+                        participantCount = item.participantCount,
+                        progress = item.progress,
+                        onClick = { onOpenChallenge(item.challenge.id) },
+                    )
+                }
+                if ((index + 1) % AdsConfig.FEED_INTERVAL == 0 && index < state.results.lastIndex) {
+                    item(key = "ad-$index") { AdSlot(AdPlacement.EXPLORE_FEED, AdFormat.MEDIUM_RECTANGLE) }
+                }
             }
         }
-
-        items(state.results, key = { it.challenge.id }) { item ->
-            ChallengeCard(
-                challenge = item.challenge,
-                creatorName = item.creatorName,
-                participantCount = item.participantCount,
-                progress = item.progress,
-                onClick = { onOpenChallenge(item.challenge.id) },
-            )
-        }
+        AdSlot(AdPlacement.EXPLORE_BOTTOM, AdFormat.BANNER, Modifier.padding(vertical = 4.dp))
     }
 }
 

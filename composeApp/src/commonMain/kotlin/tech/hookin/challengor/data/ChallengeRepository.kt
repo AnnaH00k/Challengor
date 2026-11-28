@@ -8,9 +8,13 @@ import tech.hookin.challengor.domain.DateWindow
 import tech.hookin.challengor.domain.canEditDay
 import tech.hookin.challengor.domain.windowFor
 import tech.hookin.challengor.model.Challenge
+import tech.hookin.challengor.model.MILLIS_PER_MINUTE
+import tech.hookin.challengor.model.CatchUpMode
 import tech.hookin.challengor.model.Participation
+import tech.hookin.challengor.model.RunningTimer
 import tech.hookin.challengor.model.TaskCompletion
 import tech.hookin.challengor.model.TaskTemplate
+import tech.hookin.challengor.model.TimeEntry
 import tech.hookin.challengor.model.Timing
 import tech.hookin.challengor.model.newId
 
@@ -46,6 +50,7 @@ class ChallengeRepository(
                     updatedAt = now,
                     target = task.targetValue,
                     unit = task.unitValue,
+                    timed = task.isTimed,
                 )
             }
         }
@@ -86,6 +91,7 @@ class ChallengeRepository(
                         position = position,
                         target = task.targetValue,
                         unit = task.unitValue,
+                        timed = task.isTimed,
                         updatedAt = now,
                         deleted = false,
                     )
@@ -155,6 +161,31 @@ class ChallengeRepository(
         }
     }
 
+    /** Changes how missed work of [participationId] is carried over to later days. */
+    fun setCatchUp(participationId: String, mode: CatchUpMode) {
+        store.update { state ->
+            state.copy(
+                participations = state.participations.map {
+                    if (it.id == participationId && !it.left) it.copy(catchUp = mode, updatedAt = clock.nowMillis()) else it
+                },
+            )
+        }
+    }
+
+    /**
+     * Leaves the current run and joins again with a fresh window from today, keeping the catch-up setting.
+     * Returns the new participation, or `null` if the challenge can't be joined anymore (then nothing changes).
+     */
+    fun restart(challengeId: String, userId: String): Participation? {
+        val old = store.current.activeParticipation(challengeId, userId) ?: return null
+        val challenge = store.current.challenge(challengeId) ?: return null
+        if (challenge.timing.windowFor(clock.today()) == null) return null
+        leave(challengeId, userId)
+        val fresh = join(challengeId, userId) ?: return null
+        setCatchUp(fresh.id, old.catchUp)
+        return store.current.participations.find { it.id == fresh.id }
+    }
+
     /** Ticks or unticks a task. Returns `false` if that day can't be edited (future, over, left). */
     fun setTaskDone(participationId: String, taskId: String, date: LocalDate, done: Boolean): Boolean =
         saveCompletion(participationId, date) {
@@ -181,6 +212,91 @@ class ChallengeRepository(
             state.copy(completions = state.completions.filterNot { it.id == completion.id } + completion)
         }
         return true
+    }
+
+    /**
+     * Starts the timer of a timed task for [date]. A user has at most one running timer, so one
+     * running for another task is stopped (and saved) first. Returns `false` if that day can't be edited.
+     */
+    fun startTimer(participationId: String, taskId: String, date: LocalDate): Boolean {
+        val participation = store.current.participations.find { it.id == participationId } ?: return false
+        if (!canEditDay(participation, date, clock.today())) return false
+        val now = clock.nowMillis()
+        store.update { state ->
+            val running = state.runningTimerOf(participation.userId)
+            if (running?.participationId == participationId && running.taskTemplateId == taskId && running.date == date) {
+                return@update state
+            }
+            val stopped = if (running != null) state.stopped(running, now) else state
+            stopped.copy(runningTimers = stopped.runningTimers + RunningTimer(participationId, taskId, date, now))
+        }
+        return true
+    }
+
+    /** Stops the user's running timer and saves the time as an entry of the day it was started for. */
+    fun stopTimer(userId: String): TimeEntry? {
+        val running = store.current.runningTimerOf(userId) ?: return null
+        val now = clock.nowMillis()
+        var entry: TimeEntry? = null
+        store.update { state ->
+            state.stopped(running, now).also { entry = it.timeEntries.lastOrNull() }
+        }
+        return entry
+    }
+
+    /** Adds time done without the timer. Returns `false` if that day can't be edited. */
+    fun addManualMinutes(participationId: String, taskId: String, date: LocalDate, minutes: Int): Boolean {
+        if (minutes <= 0) return false
+        val participation = store.current.participations.find { it.id == participationId } ?: return false
+        if (!canEditDay(participation, date, clock.today())) return false
+        val now = clock.nowMillis()
+        val entry = TimeEntry(
+            id = newId(),
+            participationId = participationId,
+            taskTemplateId = taskId,
+            date = date,
+            startedAt = now,
+            durationMillis = minutes * MILLIS_PER_MINUTE,
+            manual = true,
+            updatedAt = now,
+        )
+        store.update { it.copy(timeEntries = it.timeEntries + entry).withTimedAmount(participationId, taskId, date, now) }
+        return true
+    }
+
+    /** Removes a time entry, e.g. a timer that was left running by mistake. */
+    fun deleteTimeEntry(entryId: String): Boolean {
+        val entry = store.current.timeEntries.find { it.id == entryId && !it.deleted } ?: return false
+        val participation = store.current.participations.find { it.id == entry.participationId } ?: return false
+        if (!canEditDay(participation, entry.date, clock.today())) return false
+        val now = clock.nowMillis()
+        store.update { state ->
+            state.copy(timeEntries = state.timeEntries.map { if (it.id == entryId) it.copy(deleted = true, updatedAt = now) else it })
+                .withTimedAmount(entry.participationId, entry.taskTemplateId, entry.date, now)
+        }
+        return true
+    }
+
+    /** Turns [running] into a time entry, removes the timer and updates the day's amount. */
+    private fun LocalState.stopped(running: RunningTimer, now: Long): LocalState {
+        val entry = TimeEntry(
+            id = newId(),
+            participationId = running.participationId,
+            taskTemplateId = running.taskTemplateId,
+            date = running.date,
+            startedAt = running.startedAt,
+            durationMillis = (now - running.startedAt).coerceAtLeast(0),
+            updatedAt = now,
+        )
+        return copy(timeEntries = timeEntries + entry, runningTimers = runningTimers - running)
+            .withTimedAmount(running.participationId, running.taskTemplateId, running.date, now)
+    }
+
+    /** Sets the task's logged amount of that day to the whole minutes of its time entries, so progress counts them. */
+    private fun LocalState.withTimedAmount(participationId: String, taskId: String, date: LocalDate, now: Long): LocalState {
+        val minutes = (timedMillis(participationId, taskId, date) / MILLIS_PER_MINUTE).toInt()
+        val completion = TaskCompletion(participationId, taskId, date, done = minutes > 0, updatedAt = now, amount = minutes)
+        return copy(completions = completions.filterNot { it.id == completion.id } + completion)
     }
 
     /** Only the creator can delete. Deletion is soft so it can sync later. */

@@ -1,5 +1,6 @@
 package tech.hookin.challengor.ui.components
 
+import tech.hookin.challengor.ui.utils.keepsFocusOnTap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,7 +50,11 @@ fun AmountTaskRow(
     enabled: Boolean,
     onLog: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** Carried over from earlier days, due on top of [target]. */
+    catchUp: Int = 0,
 ) {
+    val due = target + catchUp
+    val logged = amount ?: 0
     val focusManager = LocalFocusManager.current
     var text by remember(amount) { mutableStateOf(amount?.toString().orEmpty()) }
     var focused by remember { mutableStateOf(false) }
@@ -65,7 +70,22 @@ fun AmountTaskRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title)
-            Text("Daily target: ${formatAmount(target)} $unit", style = MaterialTheme.typography.labelSmall)
+            Text(
+                text = if (catchUp > 0) {
+                    "Today: ${formatAmount(due)} $unit (${formatAmount(target)} + ${formatAmount(catchUp)} catch-up)"
+                } else {
+                    "Daily target: ${formatAmount(target)} $unit"
+                },
+                style = MaterialTheme.typography.labelSmall,
+            )
+            if (logged > due) {
+                Text(
+                    "+${formatAmount(logged - due)} extra",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
         OutlinedTextField(
             value = text,
@@ -76,14 +96,14 @@ fun AmountTaskRow(
             suffix = { Text(unit, style = MaterialTheme.typography.labelSmall) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { commit(); focusManager.clearFocus() }),
-            modifier = Modifier
+            modifier = Modifier.keepsFocusOnTap()
                 .width(150.dp)
                 .onFocusChanged { state ->
                     if (focused && !state.isFocused) commit()
                     focused = state.isFocused
                 },
         )
-        if ((amount ?: 0) >= target) {
+        if (logged >= due) {
             Icon(PhosphorIcons.Regular.CheckCircle, contentDescription = "Daily target reached", tint = MaterialTheme.colorScheme.primary)
         }
     }
@@ -94,7 +114,7 @@ fun AmountTaskRow(
  * participant is ahead of plan or has something to make up.
  */
 @Composable
-fun GoalSummary(goal: GoalProgress, modifier: Modifier = Modifier) {
+fun GoalSummary(goal: GoalProgress, modifier: Modifier = Modifier, catchUp: Boolean = true) {
     val colors = MaterialTheme.colorScheme
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -114,15 +134,19 @@ fun GoalSummary(goal: GoalProgress, modifier: Modifier = Modifier) {
             drawStopIndicator = {},
         )
         val ahead = goal.aheadBy
+        // Without catch-up, being behind plan is fine: no red "to make up", just where you are.
+        val behind = ahead < 0 && !goal.isReached
         Text(
             text = when {
+                goal.extra > 0 -> "Goal reached – ${formatAmount(goal.extra)} ${goal.unit} more than planned!"
                 goal.isReached -> "Goal reached!"
                 ahead > 0 -> "${formatAmount(ahead)} ${goal.unit} ahead of plan"
-                ahead < 0 -> "${formatAmount(abs(ahead))} ${goal.unit} to make up · planned by today: ${formatAmount(goal.dueGoal)}"
+                behind && catchUp -> "${formatAmount(abs(ahead))} ${goal.unit} to make up · planned by today: ${formatAmount(goal.dueGoal)}"
+                behind -> "${goal.percent}% of your goal – every bit counts"
                 else -> "Exactly on plan"
             },
             style = MaterialTheme.typography.labelMedium,
-            color = if (ahead < 0 && !goal.isReached) colors.error else colors.primary,
+            color = if (behind && catchUp) colors.error else colors.primary,
         )
     }
 }

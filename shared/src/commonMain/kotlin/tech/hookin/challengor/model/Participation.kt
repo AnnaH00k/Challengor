@@ -14,4 +14,6 @@ data class Participation(
     val joinedAt: Long,
     val updatedAt: Long,
     val left: Boolean = false,
+    /** How missed work is carried over to later days. Off by default, so days stand on their own. */
+    val catchUp: CatchUpMode = CatchUpMode.OFF,
 )

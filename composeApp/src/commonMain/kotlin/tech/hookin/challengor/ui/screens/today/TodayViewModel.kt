@@ -9,25 +9,44 @@ import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.LocalState
+import tech.hookin.challengor.data.catchUpPlanOf
 import tech.hookin.challengor.data.challenge
 import tech.hookin.challengor.data.progressOf
+import tech.hookin.challengor.data.timeEntriesOf
 import tech.hookin.challengor.data.tasksOf
+import tech.hookin.challengor.domain.CatchUpPlan
 import tech.hookin.challengor.domain.ChallengeProgress
 import tech.hookin.challengor.domain.canEditDay
+import tech.hookin.challengor.domain.normalizeUnit
 import tech.hookin.challengor.domain.planStart
 import tech.hookin.challengor.domain.tasksForDay
 import tech.hookin.challengor.domain.window
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.TaskTemplate
+import tech.hookin.challengor.model.TimeEntry
 import tech.hookin.challengor.model.completionId
 import tech.hookin.challengor.ui.uiStateOf
 
-/** A task of one day with what the participant did: ticked, or the logged [amount] for measurable tasks. */
-data class DayTask(val task: TaskTemplate, val done: Boolean, val amount: Int? = null) {
-    /** Checkbox ticked, or the daily target reached. */
+/**
+ * A task of one day with what the participant did: ticked, or the logged [amount] for measurable tasks.
+ * Timed tasks also carry their time [entries] and, while the timer runs, when it started ([runningSince]).
+ */
+data class DayTask(
+    val task: TaskTemplate,
+    val done: Boolean,
+    val amount: Int? = null,
+    val entries: List<TimeEntry> = emptyList(),
+    val runningSince: Long? = null,
+    /** Amount carried over from earlier days, due on top of the daily target (catch-up only). */
+    val catchUp: Int = 0,
+) {
+    /** What has to be logged today: the daily target plus anything carried over. */
+    val dueAmount: Int get() = (task.target ?: 0) + catchUp
+
+    /** Checkbox ticked, or the daily target (plus catch-up) reached. */
     val isComplete: Boolean
-        get() = if (task.isMeasurable) (amount ?: 0) >= task.target!! else done
+        get() = if (task.isMeasurable) (amount ?: 0) >= dueAmount else done
 }
 
 data class DayChecklist(
@@ -39,6 +58,9 @@ data class DayChecklist(
     val editable: Boolean,
 ) {
     val allDone: Boolean get() = tasks.isNotEmpty() && tasks.all { it.isComplete }
+
+    /** The viewer created this challenge, so they may delete it. */
+    val isOwn: Boolean get() = challenge.creatorId == participation.userId
 
     /** 1-based day of the participant's own window. */
     val dayNumber: Int get() = participation.startDate.daysUntil(date) + 1
@@ -65,7 +87,7 @@ fun LocalState.todayUiState(
     today: LocalDate,
     selectedDate: LocalDate,
 ): TodayUiState {
-    val mine = participations.filter { it.userId == userId && !it.left }
+    val mine = participations.filter { it.userId == userId && !it.left && challenge(it.challengeId) != null }
     return TodayUiState(
         today = today,
         selectedDate = selectedDate,
@@ -94,6 +116,14 @@ fun LocalState.checklistFor(participation: Participation, date: LocalDate, today
     val entries = completions
         .filter { it.participationId == participation.id && it.date == date }
         .associateBy { it.id }
+    val running = runningTimers.find { it.participationId == participation.id && it.date == date }
+    val editable = canEditDay(participation, date, today)
+    // Catch-up only shows on the actual day: earlier days just show what was due back then.
+    val plan = if (date == today && editable) catchUpPlanOf(participation, today) else CatchUpPlan.NONE
+    // Extra amount of a unit goes onto the first task of that unit today.
+    val extraTaskIds = plan.extraByUnit.mapNotNull { (unit, extra) ->
+        tasks.firstOrNull { it.isMeasurable && normalizeUnit(it.unit) == unit }?.let { it.id to extra }
+    }.toMap()
     return DayChecklist(
         challenge = challenge,
         participation = participation,
@@ -101,9 +131,16 @@ fun LocalState.checklistFor(participation: Participation, date: LocalDate, today
         date = date,
         tasks = tasks.map { task ->
             val entry = entries[completionId(participation.id, task.id, date)]
-            DayTask(task, done = entry?.done == true, amount = entry?.amount)
+            DayTask(
+                task,
+                done = entry?.done == true,
+                amount = entry?.amount,
+                entries = if (task.timed) timeEntriesOf(participation.id, task.id, date) else emptyList(),
+                runningSince = running?.takeIf { it.taskTemplateId == task.id }?.startedAt,
+                catchUp = extraTaskIds[task.id] ?: 0,
+            )
         },
-        editable = canEditDay(participation, date, today),
+        editable = editable,
     )
 }
 
@@ -131,6 +168,11 @@ class TodayViewModel(
         selectedDate.value = container.clock.today()
     }
 
+    fun leave(challengeId: String) = container.challenges.leave(challengeId, userId)
+
+    /** Only works for the creator; deletes the challenge for everyone. */
+    fun delete(challengeId: String) = container.challenges.delete(challengeId, userId)
+
     fun setDone(participationId: String, taskId: String, date: LocalDate, done: Boolean) {
         container.challenges.setTaskDone(participationId, taskId, date, done)
     }
@@ -138,4 +180,24 @@ class TodayViewModel(
     fun logAmount(participationId: String, taskId: String, date: LocalDate, amount: Int) {
         container.challenges.logAmount(participationId, taskId, date, amount)
     }
+
+    fun timerActions(participationId: String, date: LocalDate) =
+        timerActionsFor(container, userId, participationId, date)
 }
+
+/** Starting, stopping and editing the time entries of timed tasks of one participation and day. */
+data class TimerActions(
+    val start: (taskId: String) -> Unit,
+    val stop: () -> Unit,
+    val addMinutes: (taskId: String, minutes: Int) -> Unit,
+    val deleteEntry: (entryId: String) -> Unit,
+    val now: () -> Long,
+)
+
+fun timerActionsFor(container: AppContainer, userId: String, participationId: String, date: LocalDate) = TimerActions(
+    start = { container.challenges.startTimer(participationId, it, date) },
+    stop = { container.challenges.stopTimer(userId) },
+    addMinutes = { taskId, minutes -> container.challenges.addManualMinutes(participationId, taskId, date, minutes) },
+    deleteEntry = { container.challenges.deleteTimeEntry(it) },
+    now = container.clock::nowMillis,
+)

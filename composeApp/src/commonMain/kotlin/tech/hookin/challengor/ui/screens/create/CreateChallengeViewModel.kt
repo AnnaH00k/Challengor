@@ -96,7 +96,10 @@ class CreateChallengeViewModel(
     fun setTaskTitle(index: Int, title: String) = editTask(index) { copy(title = title) }
 
     /** A measured task has a daily amount target (e.g. 1000 words) instead of a checkbox. */
-    fun setTaskMeasured(index: Int, measured: Boolean) = editTask(index) { copy(measured = measured) }
+    fun setTaskMeasured(index: Int, measured: Boolean) = editTask(index) { copy(measured = measured, timed = false) }
+
+    /** A timed task has a daily target in minutes and is tracked with a timer. */
+    fun setTaskTimed(index: Int, timed: Boolean) = editTask(index) { copy(measured = timed, timed = timed) }
 
     fun setTaskTarget(index: Int, target: String) {
         if (target.all(Char::isDigit) && target.length <= MAX_TARGET_DIGITS) editTask(index) { copy(target = target) }

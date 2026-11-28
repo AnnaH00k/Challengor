@@ -28,13 +28,11 @@ import tech.hookin.challengor.ui.navigation.ChallengeRoute
 import tech.hookin.challengor.ui.navigation.CreateChallengeRoute
 import tech.hookin.challengor.ui.navigation.DashboardRoute
 import tech.hookin.challengor.ui.navigation.EditChallengeRoute
-import tech.hookin.challengor.ui.navigation.LandingRoute
-import tech.hookin.challengor.ui.navigation.LoginRoute
-import tech.hookin.challengor.ui.navigation.RegisterRoute
+import tech.hookin.challengor.ui.navigation.SupportRoute
+import tech.hookin.challengor.ui.navigation.TimeStatsRoute
 import tech.hookin.challengor.ui.navigation.UserRoute
-import tech.hookin.challengor.ui.screens.LandingScreen
-import tech.hookin.challengor.ui.screens.LoginScreen
-import tech.hookin.challengor.ui.screens.RegisterScreen
+import tech.hookin.challengor.ui.navigation.WelcomeRoute
+import tech.hookin.challengor.ui.screens.WelcomeScreen
 import tech.hookin.challengor.ui.screens.admin.AdminBoardScreen
 import tech.hookin.challengor.ui.screens.admin.AdminViewModel
 import tech.hookin.challengor.ui.screens.challenge.ChallengeDetailScreen
@@ -44,13 +42,18 @@ import tech.hookin.challengor.ui.screens.create.CreateChallengeViewModel
 import tech.hookin.challengor.ui.screens.dashboard.DashboardScreen
 import tech.hookin.challengor.ui.screens.profile.ProfileScreen
 import tech.hookin.challengor.ui.screens.profile.ProfileViewModel
+import tech.hookin.challengor.ui.screens.stats.TimeStatsScreen
+import tech.hookin.challengor.ui.screens.support.SupportScreen
+import tech.hookin.challengor.ui.screens.stats.TimeStatsViewModel
 import tech.hookin.challengor.ui.components.BackTopBar
 import tech.hookin.challengor.ui.theme.ChallengorTheme
 import tech.hookin.challengor.ui.theme.PlatformThemeEffect
+import tech.hookin.challengor.ui.utils.ClearFocusOnTapOutside
 
 /**
  * Root of the app on every platform.
- * [initialChallengeId] comes from a shared link (web) and opens that challenge after login.
+ * There is no login for now: on first start the user picks a name and gets a profile on this device.
+ * [initialChallengeId] comes from a shared link (web) and opens that challenge once a profile exists.
  * [container] can be passed in when the platform shell needs it too (e.g. the desktop window icon).
  */
 @Composable
@@ -68,11 +71,11 @@ fun App(
             var pendingChallengeId by remember { mutableStateOf(initialChallengeId) }
             var knownUserId by remember { mutableStateOf(user?.id) }
 
-            // Logging in or out swaps the whole back stack.
+            // Creating a profile or deleting all data swaps the whole back stack.
             LaunchedEffect(user?.id) {
                 if (user?.id != knownUserId) {
                     knownUserId = user?.id
-                    navController.resetTo(if (user != null) DashboardRoute else LandingRoute)
+                    navController.resetTo(if (user != null) DashboardRoute else WelcomeRoute)
                 }
             }
             // A shared link opens its challenge as soon as someone is logged in.
@@ -84,95 +87,107 @@ fun App(
                 }
             }
 
-            NavHost(
-                navController = navController,
-                startDestination = if (user != null) DashboardRoute else LandingRoute,
-                modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-            ) {
-                composable<LandingRoute> {
-                    LandingScreen(
-                        onLogin = { navController.navigate(LoginRoute) },
-                        onRegister = { navController.navigate(RegisterRoute) },
-                    )
-                }
-                composable<LoginRoute> {
-                    LoginScreen(
-                        onBack = navController::goBack,
-                        onLogin = { email, password -> container.auth.login(email, password) != null },
-                    )
-                }
-                composable<RegisterRoute> {
-                    RegisterScreen(
-                        onBack = navController::goBack,
-                        isNameTaken = container.auth::isNameTaken,
-                        isEmailTaken = container.auth::isEmailTaken,
-                        onRegister = { name, email, password -> container.auth.register(name, email, password) },
-                        onGoToLogin = { navController.navigate(LoginRoute) { popUpTo(LandingRoute) } },
-                    )
-                }
-
-                composable<DashboardRoute> {
-                    val me = user ?: return@composable
-                    DashboardScreen(
-                        user = me,
-                        onOpenChallenge = { navController.navigate(ChallengeRoute(it)) },
-                        onOpenUser = { navController.navigate(UserRoute(it)) },
-                        onCreate = { navController.navigate(CreateChallengeRoute) },
-                        onOpenAdmin = { navController.navigate(AdminRoute) },
-                        onLogout = container.auth::logout,
-                    )
-                }
-                composable<ChallengeRoute> { entry ->
-                    val me = user ?: return@composable
-                    val id = entry.toRoute<ChallengeRoute>().id
-                    ChallengeDetailScreen(
-                        viewModel = viewModel { ChallengeDetailViewModel(container, id, me.id) },
-                        onBack = navController::goBack,
-                        onOpenUser = { navController.navigate(UserRoute(it)) },
-                        onEdit = { navController.navigate(EditChallengeRoute(id)) },
-                    )
-                }
-                composable<EditChallengeRoute> { entry ->
-                    val me = user ?: return@composable
-                    val id = entry.toRoute<EditChallengeRoute>().id
-                    CreateChallengeScreen(
-                        viewModel = viewModel { CreateChallengeViewModel(container, me.id, editChallengeId = id) },
-                        onBack = navController::goBack,
-                        onCreated = { navController.goBack() },
-                    )
-                }
-                composable<UserRoute> { entry ->
-                    val me = user ?: return@composable
-                    val id = entry.toRoute<UserRoute>().id
+            // Tapping anywhere outside a text field closes the keyboard.
+            ClearFocusOnTapOutside(Modifier.fillMaxSize()) {
+                NavHost(
+                    navController = navController,
+                    startDestination = if (user != null) DashboardRoute else WelcomeRoute,
+                    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+                ) {
+                    composable<WelcomeRoute> {
+                        WelcomeScreen(
+                            isNameTaken = container.auth::isNameTaken,
+                            onStart = { name -> container.auth.createLocalProfile(name) != null },
+                            onRestoreBackup = container.transfer::importBackup,
+                        )
+                    }
+    
+                    composable<DashboardRoute> {
+                        val me = user ?: return@composable
+                        DashboardScreen(
+                            user = me,
+                            onOpenChallenge = { navController.navigate(ChallengeRoute(it)) },
+                            onOpenUser = { navController.navigate(UserRoute(it)) },
+                            onCreate = { navController.navigate(CreateChallengeRoute) },
+                            onOpenAdmin = { navController.navigate(AdminRoute) },
+                            onOpenTimeStats = { navController.navigate(TimeStatsRoute()) },
+                            onRename = container.auth::rename,
+                            onDeleteAllData = container::deleteAllData,
+                        onOpenSupport = { navController.navigate(SupportRoute) },
+                        )
+                    }
+                    composable<ChallengeRoute> { entry ->
+                        val me = user ?: return@composable
+                        val id = entry.toRoute<ChallengeRoute>().id
+                        ChallengeDetailScreen(
+                            viewModel = viewModel { ChallengeDetailViewModel(container, id, me.id) },
+                            onBack = navController::goBack,
+                            onOpenUser = { navController.navigate(UserRoute(it)) },
+                            onEdit = { navController.navigate(EditChallengeRoute(id)) },
+                            onOpenTimeStats = { navController.navigate(TimeStatsRoute(id)) },
+                        )
+                    }
+                    composable<TimeStatsRoute> { entry ->
+                        val me = user ?: return@composable
+                        val challengeId = entry.toRoute<TimeStatsRoute>().challengeId
+                        TimeStatsScreen(
+                            viewModel = viewModel { TimeStatsViewModel(container, me.id, challengeId) },
+                            onBack = navController::goBack,
+                            onOpenChallengeStats = { navController.navigate(TimeStatsRoute(it)) },
+                        )
+                    }
+                    composable<EditChallengeRoute> { entry ->
+                        val me = user ?: return@composable
+                        val id = entry.toRoute<EditChallengeRoute>().id
+                        CreateChallengeScreen(
+                            viewModel = viewModel { CreateChallengeViewModel(container, me.id, editChallengeId = id) },
+                            onBack = navController::goBack,
+                            onCreated = { navController.goBack() },
+                        )
+                    }
+                    composable<UserRoute> { entry ->
+                        val me = user ?: return@composable
+                        val id = entry.toRoute<UserRoute>().id
+                        Scaffold(
+                            topBar = { BackTopBar(title = "Profile", onBack = navController::goBack) },
+                            containerColor = MaterialTheme.colorScheme.background,
+                        ) { padding ->
+                            Box(Modifier.padding(padding)) {
+                                ProfileScreen(
+                                    viewModel = viewModel { ProfileViewModel(container, id, me.id) },
+                                    onOpenChallenge = { navController.navigate(ChallengeRoute(it)) },
+                                )
+                            }
+                        }
+                    }
+                    composable<SupportRoute> {
                     Scaffold(
-                        topBar = { BackTopBar(title = "Profile", onBack = navController::goBack) },
+                        topBar = { BackTopBar(title = "Support Challengor", onBack = navController::goBack) },
                         containerColor = MaterialTheme.colorScheme.background,
                     ) { padding ->
                         Box(Modifier.padding(padding)) {
-                            ProfileScreen(
-                                viewModel = viewModel { ProfileViewModel(container, id, me.id) },
-                                onOpenChallenge = { navController.navigate(ChallengeRoute(it)) },
-                            )
+                            SupportScreen()
                         }
                     }
                 }
                 composable<CreateChallengeRoute> {
-                    val me = user ?: return@composable
-                    CreateChallengeScreen(
-                        viewModel = viewModel { CreateChallengeViewModel(container, me.id) },
-                        onBack = navController::goBack,
-                        onCreated = { id ->
-                            navController.navigate(ChallengeRoute(id)) { popUpTo(DashboardRoute) }
-                        },
-                    )
-                }
-                composable<AdminRoute> {
-                    val me = user ?: return@composable
-                    if (!me.isAdmin) return@composable
-                    AdminBoardScreen(
-                        viewModel = viewModel { AdminViewModel(container) },
-                        onBack = navController::goBack,
-                    )
+                        val me = user ?: return@composable
+                        CreateChallengeScreen(
+                            viewModel = viewModel { CreateChallengeViewModel(container, me.id) },
+                            onBack = navController::goBack,
+                            onCreated = { id ->
+                                navController.navigate(ChallengeRoute(id)) { popUpTo(DashboardRoute) }
+                            },
+                        )
+                    }
+                    composable<AdminRoute> {
+                        val me = user ?: return@composable
+                        if (!me.isAdmin) return@composable
+                        AdminBoardScreen(
+                            viewModel = viewModel { AdminViewModel(container) },
+                            onBack = navController::goBack,
+                        )
+                    }
                 }
             }
         }

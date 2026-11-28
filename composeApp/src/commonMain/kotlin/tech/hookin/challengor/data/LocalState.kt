@@ -4,8 +4,10 @@ import kotlinx.serialization.Serializable
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.Role
+import tech.hookin.challengor.model.RunningTimer
 import tech.hookin.challengor.model.TaskCompletion
 import tech.hookin.challengor.model.TaskTemplate
+import tech.hookin.challengor.model.TimeEntry
 import tech.hookin.challengor.model.UserProfile
 
 /** An account stored on this device. Moves to the server once sync exists. */
@@ -36,5 +38,8 @@ data class LocalState(
     val tasks: List<TaskTemplate> = emptyList(),
     val participations: List<Participation> = emptyList(),
     val completions: List<TaskCompletion> = emptyList(),
+    val timeEntries: List<TimeEntry> = emptyList(),
+    /** Running timers, at most one per user. */
+    val runningTimers: List<RunningTimer> = emptyList(),
     val currentUserId: String? = null,
 )

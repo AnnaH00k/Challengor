@@ -1,9 +1,13 @@
 package tech.hookin.challengor.ui.screens.dashboard
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -14,28 +18,42 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.CalendarCheck
 import com.adamglin.phosphoricons.regular.Compass
+import com.adamglin.phosphoricons.regular.FileArrowDown
 import com.adamglin.phosphoricons.regular.Plus
 import com.adamglin.phosphoricons.regular.ShieldCheck
 import com.adamglin.phosphoricons.regular.Trophy
 import com.adamglin.phosphoricons.regular.UserCircle
 import com.adamglin.phosphoricons.regular.Users
+import kotlinx.coroutines.launch
+import tech.hookin.challengor.data.ChallengeImport
 import tech.hookin.challengor.model.UserProfile
 import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.components.DashboardTopBar
+import tech.hookin.challengor.ui.components.RewardedPlacement
+import tech.hookin.challengor.ui.components.rememberAdGate
 import tech.hookin.challengor.ui.screens.explore.ExploreScreen
 import tech.hookin.challengor.ui.screens.explore.ExploreViewModel
 import tech.hookin.challengor.ui.screens.mychallenges.MyChallengesScreen
@@ -44,14 +62,13 @@ import tech.hookin.challengor.ui.screens.people.PeopleScreen
 import tech.hookin.challengor.ui.screens.people.PeopleViewModel
 import tech.hookin.challengor.ui.screens.profile.ProfileScreen
 import tech.hookin.challengor.ui.screens.profile.ProfileViewModel
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import tech.hookin.challengor.ui.screens.today.DayNavigator
 import tech.hookin.challengor.ui.screens.today.TodayScreen
 import tech.hookin.challengor.ui.screens.today.TodayViewModel
-import tech.hookin.challengor.ui.utils.isWideScreen
-import androidx.compose.ui.unit.dp
 import tech.hookin.challengor.ui.theme.LocalAppTheme
 import tech.hookin.challengor.ui.theme.bottomBarShadow
+import tech.hookin.challengor.ui.utils.isWideScreen
+import tech.hookin.challengor.ui.utils.rememberFileOpener
 
 enum class DashboardSection(val label: String, val shortLabel: String, val icon: ImageVector) {
     TODAY("Today", "Today", PhosphorIcons.Regular.CalendarCheck),
@@ -72,7 +89,10 @@ fun DashboardScreen(
     onOpenUser: (String) -> Unit,
     onCreate: () -> Unit,
     onOpenAdmin: () -> Unit,
-    onLogout: () -> Unit,
+    onRename: (String) -> Boolean,
+    onDeleteAllData: () -> Unit,
+    onOpenSupport: () -> Unit,
+    onOpenTimeStats: () -> Unit = {},
 ) {
     var section by rememberSaveable { mutableStateOf(DashboardSection.TODAY) }
     val wide = isWideScreen()
@@ -80,6 +100,36 @@ fun DashboardScreen(
     // Shared by the top bar's day navigation and the Today tab.
     val todayViewModel = viewModel { TodayViewModel(container, user.id) }
     val appTheme = LocalAppTheme.current
+    val importGate = rememberAdGate(RewardedPlacement.FILE_IMPORT)
+    val snackbar = remember { SnackbarHostState() }
+    var choosingNew by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    // Challenges sent as a file by someone else (see "Send as file" on a challenge).
+    val importChallenge = rememberFileOpener { text ->
+        when (val result = text?.let(container.transfer::importChallenge) ?: ChallengeImport.Invalid) {
+            is ChallengeImport.Imported -> onOpenChallenge(result.challengeId)
+            // Nothing was saved; say so instead of silently opening it.
+            is ChallengeImport.AlreadyThere -> scope.launch {
+                val choice = snackbar.showSnackbar("You already have this challenge.", actionLabel = "Open")
+                if (choice == SnackbarResult.ActionPerformed) onOpenChallenge(result.challengeId)
+            }
+            ChallengeImport.Invalid -> scope.launch { snackbar.showSnackbar("This is not a Challengor challenge file.") }
+        }
+    }
+
+    if (choosingNew) {
+        NewChallengeDialog(
+            onCreate = {
+                choosingNew = false
+                onCreate()
+            },
+            onImport = {
+                choosingNew = false
+                importGate(importChallenge)
+            },
+            onDismiss = { choosingNew = false },
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -100,7 +150,7 @@ fun DashboardScreen(
                 if (user.isAdmin) {
                     IconButton(onClick = onOpenAdmin) { Icon(PhosphorIcons.Regular.ShieldCheck, contentDescription = "Admin board") }
                 }
-                IconButton(onClick = onCreate) { Icon(PhosphorIcons.Regular.Plus, contentDescription = "Create challenge") }
+                IconButton(onClick = { choosingNew = true }) { Icon(PhosphorIcons.Regular.Plus, contentDescription = "New challenge") }
             }
         },
         bottomBar = {
@@ -128,7 +178,7 @@ fun DashboardScreen(
         floatingActionButton = {
             if (section == DashboardSection.TODAY || section == DashboardSection.MINE) {
                 ExtendedFloatingActionButton(
-                    onClick = onCreate,
+                    onClick = { choosingNew = true },
                     icon = { Icon(PhosphorIcons.Regular.Plus, contentDescription = null) },
                     text = { Text("New challenge") },
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -136,6 +186,7 @@ fun DashboardScreen(
                 )
             }
         },
+        snackbarHost = { SnackbarHost(snackbar) },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         Row(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -176,23 +227,53 @@ fun DashboardScreen(
                         onOpenChallenge = onOpenChallenge,
                         onCreate = onCreate,
                         onExplore = { goTo(DashboardSection.EXPLORE) },
+                        onOpenTimeStats = onOpenTimeStats,
                     )
 
                     DashboardSection.PEOPLE -> PeopleScreen(
                         viewModel = viewModel { PeopleViewModel(container, user.id) },
                         onOpenUser = onOpenUser,
+                        onOpenSupport = onOpenSupport,
                     )
 
                     DashboardSection.PROFILE -> ProfileScreen(
                         viewModel = viewModel(key = "profile-${user.id}") { ProfileViewModel(container, user.id, user.id) },
                         onOpenChallenge = onOpenChallenge,
                         onOpenAdmin = onOpenAdmin,
-                        onLogout = onLogout,
+                        onRename = onRename,
+                        onDeleteAllData = onDeleteAllData,
                         theme = appTheme,
                         onThemeChange = container.preferences::setTheme,
+                        onExportBackup = container.transfer::exportBackup,
+                        onImportBackup = container.transfer::importBackup,
                     )
                 }
             }
         }
     }
+}
+
+/** "New challenge": build one yourself or import one that someone sent as a file. */
+@Composable
+private fun NewChallengeDialog(onCreate: () -> Unit, onImport: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("New challenge") },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                OutlinedButton(onClick = onCreate, modifier = Modifier.fillMaxWidth()) {
+                    Icon(PhosphorIcons.Regular.Plus, contentDescription = null)
+                    Text("Create a new challenge", modifier = Modifier.padding(start = 8.dp))
+                }
+                OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) {
+                    Icon(PhosphorIcons.Regular.FileArrowDown, contentDescription = null)
+                    Text("Import from a file", modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

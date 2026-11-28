@@ -3,15 +3,19 @@ package tech.hookin.challengor.data
 import com.russhwolf.settings.Settings
 import kotlinx.serialization.json.Json
 
+/** The JSON settings used for everything the app stores or exports. */
+@PublishedApi
+internal val AppJson = Json {
+    encodeDefaults = true
+    ignoreUnknownKeys = true
+}
+
 /** Stores serializable values as JSON strings in [Settings]. */
 class JsonSettingsStore(
     @PublishedApi internal val settings: Settings,
 ) {
     @PublishedApi
-    internal val json = Json {
-        encodeDefaults = true
-        ignoreUnknownKeys = true
-    }
+    internal val json = AppJson
 
     /** Returns the stored value, or `null` if it is missing or cannot be decoded. */
     inline fun <reified T> load(key: String): T? {

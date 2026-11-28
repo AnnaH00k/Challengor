@@ -4,10 +4,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -18,13 +20,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDate
+import tech.hookin.challengor.domain.DayOutcome
 import tech.hookin.challengor.domain.DayProgress
 import tech.hookin.challengor.ui.utils.formatAmountShort
 import tech.hookin.challengor.ui.utils.weekdayShort
 
 /**
- * One cell per day of a participation: filled = all done, rust outline = behind plan on that day,
- * no fill = rest day. Days with only measurable tasks show the logged amount. Tapping selects a day.
+ * One cell per day of a participation: filled = all done, rust outline = missed (only with catch-up on),
+ * a butter knife = made up on other days, no fill = rest day. Days with only measurable tasks show the
+ * logged amount. Tapping selects a day.
  */
 @Composable
 fun DayStrip(
@@ -33,6 +37,8 @@ fun DayStrip(
     selected: LocalDate?,
     onSelect: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
+    /** Without catch-up, missed days aren't flagged: they just stay as they are. */
+    catchUp: Boolean = true,
 ) {
     val selectedIndex = days.indexOfFirst { it.date == selected }.coerceAtLeast(0)
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (selectedIndex - 2).coerceAtLeast(0))
@@ -43,7 +49,7 @@ fun DayStrip(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(days, key = { it.date.toEpochDays() }) { day ->
-            DayCell(day, isToday = day.date == today, isSelected = day.date == selected, today = today) {
+            DayCell(day, isToday = day.date == today, isSelected = day.date == selected, today = today, catchUp = catchUp) {
                 onSelect(day.date)
             }
         }
@@ -56,11 +62,12 @@ private fun DayCell(
     isToday: Boolean,
     isSelected: Boolean,
     today: LocalDate,
+    catchUp: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     // Short days that were made up (or covered by working ahead) don't count as missed.
-    val missed = day.date < today && day.isBehind
+    val missed = catchUp && day.date < today && day.outcome == DayOutcome.MISSED
     val container = when {
         day.isComplete -> colors.primary
         day.isRestDay -> Color.Transparent
@@ -97,6 +104,14 @@ private fun DayCell(
                 style = MaterialTheme.typography.labelSmall,
                 color = if (missed) colors.error else content,
             )
+            if (day.wasSpread) {
+                Icon(
+                    ButterKnife,
+                    contentDescription = "Made up on other days",
+                    modifier = Modifier.padding(top = 2.dp).size(12.dp),
+                    tint = content,
+                )
+            }
         }
     }
 }

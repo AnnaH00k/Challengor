@@ -18,6 +18,8 @@ data class MyChallengesUiState(
     val active: List<ChallengeListItem> = emptyList(),
     val finished: List<ChallengeListItem> = emptyList(),
     val created: List<ChallengeListItem> = emptyList(),
+    /** The user takes part in a challenge with a timed task, so there are time statistics. */
+    val hasTimeStats: Boolean = false,
 )
 
 /** A user's challenges split into running, finished and self-created. Also used by profiles. */
@@ -37,11 +39,17 @@ fun LocalState.challengesOfUser(userId: String, viewerId: String?, today: LocalD
     )
 }
 
+private fun LocalState.hasTimedChallenge(userId: String): Boolean {
+    val joined = participations.filter { it.userId == userId }.mapTo(HashSet()) { it.challengeId }
+    return tasks.any { it.timed && !it.deleted && it.challengeId in joined && challenge(it.challengeId) != null }
+}
+
 class MyChallengesViewModel(
     container: AppContainer,
     userId: String,
 ) : ViewModel() {
     val uiState = uiStateOf(container.store) { state ->
         state.challengesOfUser(userId, viewerId = userId, today = container.clock.today())
+            .copy(hasTimeStats = state.hasTimedChallenge(userId))
     }
 }

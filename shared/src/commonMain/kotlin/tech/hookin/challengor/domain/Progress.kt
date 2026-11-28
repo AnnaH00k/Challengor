@@ -1,7 +1,9 @@
 package tech.hookin.challengor.domain
 
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
+import kotlinx.datetime.plus
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.TaskCompletion
@@ -24,6 +26,10 @@ enum class ProgressStatus {
 
     /** The participant left before finishing. */
     ABANDONED,
+    ;
+
+    /** Over, whether everything was reached or not. */
+    val isFinished: Boolean get() = this == COMPLETED_SUCCESS || this == COMPLETED_PARTIAL
 }
 
 data class DayProgress(
@@ -44,7 +50,11 @@ data class DayProgress(
      * or the running total of an amount goal was below plan. Made-up amounts don't count as behind.
      */
     val isBehind: Boolean = false,
+    /** How the day went judged by what was done on the day itself, see [DayOutcome]. */
+    val outcome: DayOutcome = DayOutcome.UPCOMING,
 ) {
+    /** Something was left over but made up on other days. */
+    val wasSpread: Boolean get() = outcome == DayOutcome.SPREAD
     val isRestDay: Boolean get() = total == 0
     val isMeasurableOnly: Boolean get() = total > 0 && measurable == total
     val isComplete: Boolean get() = total > 0 && done == total
@@ -59,8 +69,14 @@ data class GoalProgress(
     val dueGoal: Long,
 ) {
     val isReached: Boolean get() = achieved >= goal
+    /** For progress bars, at most 1.0. */
     val fraction: Float get() = if (goal == 0L) 0f else min(achieved, goal).toFloat() / goal
-    val percent: Int get() = if (goal == 0L) 0 else (min(achieved, goal) * 100 / goal).toInt()
+
+    /** Can go above 100 when more than planned was done. */
+    val percent: Int get() = if (goal == 0L) 0 else (achieved * 100 / goal).toInt()
+
+    /** How much more than the whole goal was done. */
+    val extra: Long get() = (achieved - goal).coerceAtLeast(0)
 
     /** Positive: ahead of plan, negative: behind. */
     val aheadBy: Long get() = achieved - dueGoal
@@ -77,19 +93,20 @@ data class ChallengeProgress(
     val status: ProgressStatus,
     val days: List<DayProgress>,
     val goals: List<GoalProgress> = emptyList(),
+    val spread: SpreadStats = SpreadStats(),
 ) {
     /** Whole task-days done. */
     val done: Int get() = floor(credited + EPSILON).toInt()
 
-    /** Share of the whole challenge done, 0.0 to 1.0. */
+    /** Share of the whole challenge done, 0.0 to 1.0, for progress rings. */
     val fraction: Float get() = if (total == 0) 0f else min(credited / total, 1f)
 
-    /** Rounded down, so 99.6 % never shows as 100 %. */
-    val percent: Int get() = if (total == 0) 0 else floor(credited * 100 / total + EPSILON).toInt().coerceAtMost(100)
+    /** Rounded down, so 99.6 % never shows as 100 %. Goes above 100 when more than planned was done. */
+    val percent: Int get() = if (total == 0) 0 else floor(credited * 100 / total + EPSILON).toInt()
 
     /** How much of what was due so far is done. 100 when nothing was due yet. */
     val onTrackPercent: Int
-        get() = if (dueTotal == 0) 100 else floor(dueCredited * 100 / dueTotal + EPSILON).toInt().coerceAtMost(100)
+        get() = if (dueTotal == 0) 100 else floor(dueCredited * 100 / dueTotal + EPSILON).toInt()
 
     val isSuccess: Boolean get() = status == ProgressStatus.COMPLETED_SUCCESS
 
@@ -146,12 +163,15 @@ object ProgressCalculator {
                     0.0
                 } else {
                     // Everything logged counts, also amounts from days ahead: that's the buffer.
+                    // Not capped, so doing more than planned shows as more than 100 %.
                     val achieved = days.sumOf { amountOf(it).toLong() }
-                    min(achieved.toDouble() / goal, 1.0) * counted.size
+                    achieved.toDouble() / goal * counted.size
                 }
             }.toFloat()
             return checkboxCredit + amountCredit
         }
+
+        val outcomes = outcomes(taskDays, byUnit, checkbox, entries, today)
 
         val days = participation.window.dates().map { date ->
             val todays = taskDays.filter { it.date == date }
@@ -175,6 +195,7 @@ object ProgressCalculator {
                             upTo.sumOf { amountOf(it).toLong() } < upTo.sumOf { it.task.target!!.toLong() }
                         }
                     },
+                outcome = outcomes.byDate[date] ?: DayOutcome.REST,
             )
         }
 
@@ -196,6 +217,76 @@ object ProgressCalculator {
             status = status,
             days = days,
             goals = goals,
+            spread = outcomes.stats,
         )
+    }
+
+    private class Outcomes(val byDate: Map<LocalDate, DayOutcome>, val stats: SpreadStats)
+
+    private fun amountOf(entries: Map<Pair<String, LocalDate>, TaskCompletion>, td: TaskDay): Int =
+        entries[td.task.id to td.date]?.amount?.coerceAtLeast(0) ?: 0
+
+    /** Judges every day by what was done on the day itself, and sums that up into [SpreadStats]. */
+    private fun outcomes(
+        taskDays: List<TaskDay>,
+        byUnit: Map<String, List<TaskDay>>,
+        checkbox: List<TaskDay>,
+        entries: Map<Pair<String, LocalDate>, TaskCompletion>,
+        today: LocalDate,
+    ): Outcomes {
+        // Replay amounts up to and including today: today's surplus can still make up earlier days.
+        val tomorrow = today.plus(1, DateTimeUnit.DAY)
+        val ledgers = byUnit.mapValues { (_, days) ->
+            val targets = days.groupBy({ it.date }, { it.task.target!!.toLong() })
+                .map { (date, list) -> date to list.sum() }
+                .sortedBy { it.first }
+            val amounts = days.groupBy({ it.date }, { amountOf(entries, it) })
+            replayAmounts(targets, { amounts[it]?.sum()?.toLong() ?: 0L }, tomorrow) { it }
+        }
+
+        val byDate = taskDays.map { it.date }.distinct().associateWith { date ->
+            val boxes = checkbox.filter { it.date == date }
+            // A box ticked later still counts: it was just a forgotten tick. Boxes can't be spread.
+            val ticked = boxes.count { entries[it.task.id to it.date]?.done == true }
+            val shortUnits = ledgers.filter { (_, ledger) -> date in ledger.shortfalls }
+            fun loggedOn(unit: String) = byUnit.getValue(unit).filter { it.date == date }.sumOf { amountOf(entries, it) }
+            // A short amount is "spread" if some of it was done that day or it was made up on other days.
+            val spreadUnits = shortUnits.count { (unit, ledger) -> loggedOn(unit) > 0 || date in ledger.madeUp }
+            val didSomething = ticked > 0 || spreadUnits > 0 ||
+                byUnit.keys.any { it !in shortUnits && loggedOn(it) > 0 }
+            when {
+                date > today -> DayOutcome.UPCOMING
+                ticked == boxes.size && shortUnits.isEmpty() -> DayOutcome.ON_TIME
+                date == today -> DayOutcome.OPEN
+                !didSomething -> DayOutcome.MISSED
+                ticked == boxes.size && spreadUnits == shortUnits.size -> DayOutcome.SPREAD
+                else -> DayOutcome.PARTLY_DONE
+            }
+        }
+
+        var longest = 0
+        var current = 0
+        byDate.entries.sortedBy { it.key }.forEach { (_, outcome) ->
+            when (outcome) {
+                DayOutcome.ON_TIME -> { current++; longest = maxOf(longest, current) }
+                DayOutcome.SPREAD, DayOutcome.PARTLY_DONE, DayOutcome.MISSED -> current = 0
+                else -> Unit
+            }
+        }
+
+        val pastSpread = byDate.filterValues { it == DayOutcome.SPREAD }.keys
+        val stats = SpreadStats(
+            onTimeDays = byDate.values.count { it == DayOutcome.ON_TIME },
+            spreadDays = pastSpread.size,
+            partlyDoneDays = byDate.values.count { it == DayOutcome.PARTLY_DONE },
+            missedDays = byDate.values.count { it == DayOutcome.MISSED },
+            amountSpread = ledgers.mapNotNull { (unit, ledger) ->
+                val moved = ledger.shortfalls.filterKeys { it in ledger.madeUp }.values.sum()
+                if (moved == 0L) null else byUnit.getValue(unit).first().task.unit?.trim().orEmpty().ifEmpty { unit } to moved
+            }.toMap(),
+            longestOnTimeStreak = longest,
+            currentOnTimeStreak = current,
+        )
+        return Outcomes(byDate, stats)
     }
 }

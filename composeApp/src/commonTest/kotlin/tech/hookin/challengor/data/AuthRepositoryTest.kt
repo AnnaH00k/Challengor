@@ -66,4 +66,16 @@ class AuthRepositoryTest {
         container.auth.logout()
         assertNotNull(testContainer(settings).auth.login("old@example.com", "secret1"))
     }
+
+    @Test
+    fun localProfileNeedsOnlyANameAndCanBeRenamed() {
+        val repo = auth
+        val me = assertNotNull(repo.createLocalProfile("  Anna "))
+        assertEquals("Anna", repo.currentUser()?.name)
+        assertEquals(me.id, repo.currentUser()?.id)
+        assertNull(repo.createLocalProfile("anna"), "name is taken")
+        assertTrue(repo.rename("Anna H"))
+        assertEquals("Anna H", auth.currentUser()?.name)
+        assertTrue(!repo.rename(" "))
+    }
 }

@@ -72,4 +72,30 @@ class TodayStateTest {
         assertEquals(listOf(later.id), stateOn(clock.today()).upcoming.map { it.challenge.id })
         assertTrue(stateOn(jan1).upcoming.isEmpty())
     }
+
+    @Test
+    fun ownChallengeIsMarkedOwnOthersAreNot() {
+        assertTrue(stateOn(clock.today()).active.single().isOwn)
+
+        val ben = assertNotNull(container.auth.register("Ben", "ben@example.com", "secret1"))
+        assertNotNull(container.challenges.join(challenge.id, ben.id))
+        val bens = container.store.current.todayUiState(ben.id, clock.today(), clock.today())
+        assertFalse(bens.active.single().isOwn)
+    }
+
+    @Test
+    fun leftChallengeDisappears() {
+        container.challenges.leave(challenge.id, anna.id)
+        val state = stateOn(clock.today())
+        assertTrue(state.active.isEmpty())
+        assertTrue(state.isEmpty)
+    }
+
+    @Test
+    fun deletedChallengeDisappears() {
+        assertTrue(container.challenges.delete(challenge.id, anna.id))
+        val state = stateOn(clock.today())
+        assertTrue(state.active.isEmpty())
+        assertTrue(state.isEmpty, "a deleted challenge doesn't count as taking part")
+    }
 }

@@ -1,0 +1,131 @@
+package tech.hookin.challengor.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+
+/**
+ * Spots where the user watches a short video ad to unlock something.
+ * Later each one gets its own AdMob rewarded ad unit. [unlocks] completes "Watch a short ad to …".
+ */
+enum class RewardedPlacement(val id: String, val unlocks: String) {
+    FILE_EXPORT("file_export", "export the file"),
+    FILE_IMPORT("file_import", "import a file"),
+    TODAY_AD_FREE("today_ad_free", "hide the ads on Today until midnight"),
+}
+
+/** Whether rewarded ads can be offered at all; screens hide the offer otherwise. */
+val rewardedAdsAvailable: Boolean get() = AdsConfig.mode != AdMode.OFF
+
+/**
+ * Plays a rewarded ad. [onRewarded] is called only once the ad was watched to the end;
+ * closing it early just calls [onDismiss]. Until AdMob is added this is a placeholder
+ * with a short countdown in place of the video.
+ */
+@Composable
+fun RewardedAdDialog(
+    placement: RewardedPlacement,
+    onRewarded: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    if (!rewardedAdsAvailable) return
+    var secondsLeft by remember(placement) { mutableIntStateOf(PLACEHOLDER_SECONDS) }
+    LaunchedEffect(placement) {
+        while (secondsLeft > 0) {
+            delay(1_000)
+            secondsLeft--
+        }
+    }
+    val finished = secondsLeft == 0
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (finished) "Done" else "Video ad") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(16f / 9f)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f), RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (finished) "Ad finished" else "Ad space · $secondsLeft s",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    )
+                }
+                Text(
+                    if (finished) "Thanks for watching! Now you can ${placement.unlocks}." else "Watch to the end to ${placement.unlocks}.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        },
+        confirmButton = {
+            if (finished) TextButton(onClick = onRewarded) { Text("Continue") }
+        },
+        dismissButton = {
+            if (!finished) TextButton(onClick = onDismiss) { Text("Stop") }
+        },
+    )
+}
+
+/**
+ * Puts a short video ad in front of an action. Call the returned function with the action:
+ * the user is asked first, and the action only runs after the ad was watched to the end.
+ * Without ads ([AdMode.OFF]) the action runs right away.
+ */
+@Composable
+fun rememberAdGate(placement: RewardedPlacement): (action: () -> Unit) -> Unit {
+    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var playing by remember { mutableStateOf(false) }
+
+    pending?.let { action ->
+        fun close() {
+            pending = null
+            playing = false
+        }
+        if (playing) {
+            RewardedAdDialog(
+                placement = placement,
+                onRewarded = {
+                    close()
+                    action()
+                },
+                onDismiss = ::close,
+            )
+        } else {
+            // AdMob requires that users choose to watch and know what they get.
+            AlertDialog(
+                onDismissRequest = ::close,
+                title = { Text("Watch a short ad?") },
+                text = { Text("Watch a short ad to ${placement.unlocks}. Ads keep Challengor free.") },
+                confirmButton = { TextButton(onClick = { playing = true }) { Text("Watch ad") } },
+                dismissButton = { TextButton(onClick = ::close) { Text("Cancel") } },
+            )
+        }
+    }
+    return { action -> if (rewardedAdsAvailable) pending = action else action() }
+}
+
+private const val PLACEHOLDER_SECONDS = 5

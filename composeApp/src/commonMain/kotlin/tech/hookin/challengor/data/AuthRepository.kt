@@ -45,9 +45,43 @@ class AuthRepository(
         return account.toProfile(includeEmail = true)
     }
 
+    /**
+     * Creates a profile that lives only on this device (no email, no password) and makes it the
+     * current user. Returns `null` if the name is empty or already taken.
+     */
+    fun createLocalProfile(name: String): UserProfile? {
+        val trimmedName = name.trim()
+        if (trimmedName.isEmpty() || isNameTaken(trimmedName)) return null
+        val account = LocalAccount(
+            id = newId(),
+            name = trimmedName,
+            email = "",
+            createdAt = clock.nowMillis(),
+            role = Role.USER,
+            passwordHash = "",
+            salt = "",
+        )
+        store.update { it.copy(accounts = it.accounts + account, currentUserId = account.id) }
+        return account.toProfile(includeEmail = true)
+    }
+
+    /** Renames the current user. Returns `false` if the name is empty or taken by someone else. */
+    fun rename(name: String): Boolean {
+        val trimmedName = name.trim()
+        val me = store.current.currentUserId ?: return false
+        val taken = store.current.accounts.any { it.id != me && it.name.equals(trimmedName, ignoreCase = true) }
+        if (trimmedName.isEmpty() || taken) return false
+        store.update { state ->
+            state.copy(accounts = state.accounts.map { if (it.id == me) it.copy(name = trimmedName) else it })
+        }
+        return true
+    }
+
     /** Returns `null` if the email is unknown or the password is wrong. */
     fun login(email: String, password: String): UserProfile? {
         val account = store.current.accounts
+            // Local profiles and sample creators have no password and can't be logged into.
+            .filter { it.passwordHash.isNotEmpty() }
             .find { it.email.equals(email.trim(), ignoreCase = true) }
             ?.takeIf { passwordHasher.verify(password, it.salt, it.passwordHash) }
             ?: return null

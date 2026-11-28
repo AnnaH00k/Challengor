@@ -1,5 +1,6 @@
 package tech.hookin.challengor.ui.screens.create
 
+import tech.hookin.challengor.ui.utils.keepsFocusOnTap
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -205,7 +206,7 @@ private fun FormField(
         value = value,
         onValueChange = onValueChange,
         label = { Text(label) },
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().keepsFocusOnTap(),
         singleLine = singleLine,
         minLines = if (singleLine) 1 else 2,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
@@ -279,6 +280,7 @@ private fun TaskEditor(
 }
 
 /** Title, remove button and the optional daily amount target of one task. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TaskDraftEditor(index: Int, task: TaskDraft, viewModel: CreateChallengeViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -288,19 +290,38 @@ private fun TaskDraftEditor(index: Int, task: TaskDraft, viewModel: CreateChalle
                 onValueChange = { viewModel.setTaskTitle(index, it) },
                 label = { Text("Task ${index + 1}") },
                 singleLine = true,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).keepsFocusOnTap(),
             )
             IconButton(onClick = { viewModel.removeTask(index) }) {
                 Icon(PhosphorIcons.Regular.X, contentDescription = "Remove task ${index + 1}")
             }
         }
-        FilterChip(
-            selected = task.measured,
-            onClick = { viewModel.setTaskMeasured(index, !task.measured) },
-            label = { Text("Measure an amount (e.g. words, km)") },
-            colors = chipColors(),
-        )
-        if (task.measured) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val amount = task.measured && !task.isTimed
+            FilterChip(
+                selected = amount,
+                onClick = { viewModel.setTaskMeasured(index, !amount) },
+                label = { Text("Measure an amount (e.g. words, km)") },
+                colors = chipColors(),
+            )
+            FilterChip(
+                selected = task.isTimed,
+                onClick = { viewModel.setTaskTimed(index, !task.isTimed) },
+                label = { Text("Track time") },
+                colors = chipColors(),
+            )
+        }
+        if (task.isTimed) {
+            OutlinedTextField(
+                value = task.target,
+                onValueChange = { viewModel.setTaskTarget(index, it) },
+                label = { Text("Minutes per day") },
+                singleLine = true,
+                suffix = { Text("min") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth().keepsFocusOnTap(),
+            )
+        } else if (task.measured) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = task.target,
@@ -308,7 +329,7 @@ private fun TaskDraftEditor(index: Int, task: TaskDraft, viewModel: CreateChalle
                     label = { Text("Daily target") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).keepsFocusOnTap(),
                 )
                 OutlinedTextField(
                     value = task.unit,
@@ -316,7 +337,7 @@ private fun TaskDraftEditor(index: Int, task: TaskDraft, viewModel: CreateChalle
                     label = { Text("Unit") },
                     placeholder = { Text("words") },
                     singleLine = true,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).keepsFocusOnTap(),
                 )
             }
         }
