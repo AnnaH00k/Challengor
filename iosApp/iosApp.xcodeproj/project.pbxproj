@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		A1C0DE00000000000000AA02 /* CountdownWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1C0DE00000000000000AA01 /* CountdownWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B1EE00000000000000000001 /* PurchasesHybridCommon in Frameworks */ = {isa = PBXBuildFile; productRef = B1EE00000000000000000002 /* PurchasesHybridCommon */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -98,6 +99,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B1EE00000000000000000001 /* PurchasesHybridCommon in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -155,6 +157,7 @@
 			);
 			name = iosApp;
 			packageProductDependencies = (
+				B1EE00000000000000000002 /* PurchasesHybridCommon */,
 			);
 			productName = iosApp;
 			productReference = 0EF4F167B6CBF3256B226094 /* Challengor.app */;
@@ -210,6 +213,9 @@
 			);
 			mainGroup = 4FE48D1C3FD2C97873B5577D;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				B1EE00000000000000000003 /* XCRemoteSwiftPackageReference "purchases-hybrid-common" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 8B6789AC340F77379BDCE9DE /* Products */;
 			projectDirPath = "";
@@ -540,6 +546,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		B1EE00000000000000000003 /* XCRemoteSwiftPackageReference "purchases-hybrid-common" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/RevenueCat/purchases-hybrid-common";
+			requirement = {
+				kind = exactVersion;
+				version = 17.55.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B1EE00000000000000000002 /* PurchasesHybridCommon */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B1EE00000000000000000003 /* XCRemoteSwiftPackageReference "purchases-hybrid-common" */;
+			productName = PurchasesHybridCommon;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = F908F2E65C53CFB884061F11 /* Project object */;
 }
