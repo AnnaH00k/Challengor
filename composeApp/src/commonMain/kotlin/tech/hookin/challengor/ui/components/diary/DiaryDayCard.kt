@@ -18,7 +18,7 @@ import tech.hookin.challengor.ui.theme.OnCard
 import tech.hookin.challengor.ui.theme.neumorphic
 import tech.hookin.challengor.ui.utils.long
 
-/** One day of the diary timeline: "Day N · date", its photos and the note. */
+/** One day of the diary timeline: "Day N · date", its photos, timelapses and the note. */
 @Composable
 fun DiaryDayCard(
     day: DiaryDay,
@@ -45,6 +45,7 @@ fun DiaryDayCard(
                         onDelete = onDeletePhoto?.takeIf { day.editable },
                     )
                 }
+                day.timelapses.forEach { TimelapseTile(it) }
                 if (day.note.isNotBlank()) QuotedNote(day.note)
             }
         }

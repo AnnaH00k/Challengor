@@ -33,6 +33,9 @@ import tech.hookin.challengor.ui.navigation.ShareRoute
 import tech.hookin.challengor.ui.navigation.shareRoute
 import tech.hookin.challengor.ui.navigation.SupportRoute
 import tech.hookin.challengor.ui.navigation.TimeStatsRoute
+import tech.hookin.challengor.ui.navigation.TimelapseRoute
+import tech.hookin.challengor.ui.screens.timelapse.TimelapseEditorScreen
+import tech.hookin.challengor.ui.screens.timelapse.TimelapseEditorViewModel
 import tech.hookin.challengor.ui.navigation.UserRoute
 import tech.hookin.challengor.ui.navigation.WelcomeRoute
 import tech.hookin.challengor.ui.screens.WelcomeScreen
@@ -134,6 +137,15 @@ fun App(
                             onOpenTimeStats = { navController.navigate(TimeStatsRoute(id)) },
                             onShareDay = { pid, date -> navController.navigate(shareRoute(pid, date)) },
                             onShareJourney = { pid -> navController.navigate(shareRoute(pid, container.clock.today(), journey = true)) },
+                            onOpenTimelapse = { pid, timelapseId -> navController.navigate(TimelapseRoute(pid, timelapseId)) },
+                        )
+                    }
+                    composable<TimelapseRoute> { entry ->
+                        if (user == null) return@composable
+                        val route = entry.toRoute<TimelapseRoute>()
+                        TimelapseEditorScreen(
+                            viewModel = viewModel { TimelapseEditorViewModel(container, route.participationId, route.timelapseId) },
+                            onBack = navController::goBack,
                         )
                     }
                     composable<TimeStatsRoute> { entry ->

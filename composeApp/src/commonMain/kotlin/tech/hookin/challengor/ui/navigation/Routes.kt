@@ -53,5 +53,9 @@ data class TimeStatsRoute(val challengeId: String? = null)
 @Serializable
 data class ShareRoute(val participationId: String, val date: String, val journey: Boolean = false)
 
+/** Creates a timelapse from a participation's photos, or edits the timelapse [timelapseId]. */
+@Serializable
+data class TimelapseRoute(val participationId: String, val timelapseId: String? = null)
+
 fun shareRoute(participationId: String, date: LocalDate, journey: Boolean = false) =
     ShareRoute(participationId, date.toString(), journey)
