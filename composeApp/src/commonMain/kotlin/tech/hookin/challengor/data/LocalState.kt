@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.DayNote
 import tech.hookin.challengor.model.Participation
+import tech.hookin.challengor.model.ProfileImage
 import tech.hookin.challengor.model.ProgressPhoto
 import tech.hookin.challengor.model.Role
 import tech.hookin.challengor.model.RunningTimer
@@ -22,6 +23,8 @@ data class LocalAccount(
     val role: Role,
     val passwordHash: String,
     val salt: String,
+    /** Profile picture, `null` = show the initial. */
+    val avatar: ProfileImage? = null,
 ) {
     fun toProfile(includeEmail: Boolean = false) = UserProfile(
         id = id,
@@ -29,6 +32,7 @@ data class LocalAccount(
         createdAt = createdAt,
         role = role,
         email = email.takeIf { includeEmail },
+        avatar = avatar?.takeIf { it.localFile != null },
     )
 }
 

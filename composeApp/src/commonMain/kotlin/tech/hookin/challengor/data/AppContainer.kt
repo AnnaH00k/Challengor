@@ -23,6 +23,7 @@ class AppContainer(
     val preferences = AppPreferences(settings)
     val transfer = TransferRepository(store, preferences, clock)
     val diary = DiaryRepository(store, photoStorage, clock)
+    val profilePictures = ProfilePictureRepository(store, photoStorage, clock)
 
     /** For file work that outlives a screen, e.g. removing photo files after "delete all data". */
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -30,12 +31,17 @@ class AppContainer(
     init {
         if (seedSamples) seedSamples()
         // Photo files can be missing after a backup restore (app or Android backup); don't show them as empty.
-        backgroundScope.launch { diary.forgetMissingFiles() }
+        backgroundScope.launch { forgetMissingFiles() }
+    }
+
+    private suspend fun forgetMissingFiles() {
+        diary.forgetMissingFiles()
+        profilePictures.forgetMissingFiles()
     }
 
     /** Restores a backup file; see [TransferRepository.importBackup]. Photo files aren't part of backups yet. */
     fun importBackup(text: String): Boolean =
-        transfer.importBackup(text).also { ok -> if (ok) backgroundScope.launch { diary.forgetMissingFiles() } }
+        transfer.importBackup(text).also { ok -> if (ok) backgroundScope.launch { forgetMissingFiles() } }
 
     /** Adds missing sample challenges. Saves only if something was added. */
     private fun seedSamples() {
@@ -45,8 +51,11 @@ class AppContainer(
 
     /** Wipes everything stored on this device (photo files included) and starts fresh, with the sample challenges again. */
     fun deleteAllData() {
-        val photos = store.current.photos
+        val before = store.current
         store.update { SampleData.seed(LocalState(), clock.today(), clock.nowMillis()) }
-        backgroundScope.launch { diary.deleteFiles(photos) }
+        backgroundScope.launch {
+            diary.deleteFiles(before.photos)
+            profilePictures.deleteFiles(before.accounts)
+        }
     }
 }

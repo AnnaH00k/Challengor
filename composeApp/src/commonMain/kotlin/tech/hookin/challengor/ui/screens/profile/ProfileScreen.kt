@@ -108,7 +108,16 @@ fun ProfileScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Avatar(profile.name, size = 80.dp)
+                if (state.isMe && viewModel.canChangePicture) {
+                    EditableAvatar(
+                        name = profile.name,
+                        picture = profile.avatar,
+                        onPicked = viewModel::setPicture,
+                        onRemove = viewModel::removePicture,
+                    )
+                } else {
+                    Avatar(profile.name, size = 80.dp, picture = profile.avatar)
+                }
                 Text(profile.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 profile.email?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 Text("Member since ${formatDate(profile.createdAt)}", style = MaterialTheme.typography.labelMedium)

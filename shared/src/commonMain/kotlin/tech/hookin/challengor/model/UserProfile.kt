@@ -13,6 +13,8 @@ data class UserProfile(
     val createdAt: Long,
     val role: Role = Role.USER,
     val email: String? = null,
+    /** Profile picture, `null` = show the initial. */
+    val avatar: ProfileImage? = null,
 ) {
     val isAdmin: Boolean get() = role == Role.ADMIN
 }

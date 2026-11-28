@@ -1,5 +1,7 @@
 package tech.hookin.challengor.ui.screens.profile
 
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import androidx.lifecycle.ViewModel
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.account
@@ -25,10 +27,26 @@ data class ProfileUiState(
 }
 
 class ProfileViewModel(
-    container: AppContainer,
-    userId: String,
+    private val container: AppContainer,
+    private val userId: String,
     viewerId: String,
 ) : ViewModel() {
+    /** Pictures are stored like progress photos, so not in the web version. */
+    val canChangePicture: Boolean get() = container.profilePictures.isSupported
+
+    /** Saves the picked image (`null` if it couldn't be read); [onError] gets a message if that fails. */
+    fun setPicture(bytes: ByteArray?, onError: (String) -> Unit) {
+        viewModelScope.launch {
+            if (bytes == null || !container.profilePictures.setPicture(userId, bytes)) {
+                onError("This image couldn't be used. Try another one.")
+            }
+        }
+    }
+
+    fun removePicture() {
+        viewModelScope.launch { container.profilePictures.removePicture(userId) }
+    }
+
     val uiState = uiStateOf(container.store) { state ->
         val isMe = userId == viewerId
         val today = container.clock.today()

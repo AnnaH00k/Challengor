@@ -1,5 +1,17 @@
 package tech.hookin.challengor.ui.components
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.decodeToImageBitmap
+import tech.hookin.challengor.model.ProfileImage
+import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.utils.keepsFocusOnTap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -142,7 +154,8 @@ fun ChoiceCard(
 
 /** Round badge with the first letter of a name. */
 @Composable
-fun Avatar(name: String, modifier: Modifier = Modifier, size: Dp = 40.dp) {
+fun Avatar(name: String, modifier: Modifier = Modifier, size: Dp = 40.dp, picture: ProfileImage? = null) {
+    val bitmap by rememberProfilePicture(picture)
     Surface(
         modifier = modifier.size(size),
         shape = CircleShape,
@@ -150,11 +163,27 @@ fun Avatar(name: String, modifier: Modifier = Modifier, size: Dp = 40.dp) {
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = name.take(1).uppercase(),
-                style = if (size >= 64.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
+            val image = bitmap
+            if (image != null) {
+                Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            } else {
+                Text(
+                    text = name.take(1).uppercase(),
+                    style = if (size >= 64.dp) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}
+
+/** Loads and decodes a profile picture off the main thread; `null` while loading, if there is none or the file is gone. */
+@Composable
+private fun rememberProfilePicture(picture: ProfileImage?): State<ImageBitmap?> {
+    val pictures = LocalAppContainer.current.profilePictures
+    return produceState<ImageBitmap?>(initialValue = null, picture?.id, picture?.localFile) {
+        value = picture?.let {
+            withContext(Dispatchers.Default) { runCatching { pictures.imageOf(it)?.decodeToImageBitmap() }.getOrNull() }
         }
     }
 }

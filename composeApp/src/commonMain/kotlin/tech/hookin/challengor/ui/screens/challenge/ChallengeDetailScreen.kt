@@ -175,7 +175,7 @@ fun ChallengeDetailScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Avatar(creator.name, size = 28.dp)
+                            Avatar(creator.name, size = 28.dp, picture = creator.avatar)
                             Text("Created by ${creator.name}", style = MaterialTheme.typography.labelLarge)
                         }
                     }
@@ -271,7 +271,7 @@ fun ChallengeDetailScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Avatar(person.name, size = 32.dp)
+                        Avatar(person.name, size = 32.dp, picture = person.avatar)
                         Text(person.name)
                     }
                 }

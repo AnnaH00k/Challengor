@@ -59,7 +59,7 @@ fun PeopleScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        Avatar(person.profile.name)
+                        Avatar(person.profile.name, picture = person.profile.avatar)
                         Column {
                             Text(
                                 text = person.profile.name + if (person.isMe) " (you)" else "",
