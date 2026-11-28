@@ -197,7 +197,7 @@ private fun LazyListScope.dayContent(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         ) {
             StreakChip(state.streak)
             StreakWeekStrip(state.streak)
