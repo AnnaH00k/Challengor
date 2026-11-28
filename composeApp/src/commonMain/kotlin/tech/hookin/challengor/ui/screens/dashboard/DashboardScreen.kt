@@ -250,7 +250,7 @@ fun DashboardScreen(
                         theme = appTheme,
                         onThemeChange = container.preferences::setTheme,
                         onExportBackup = container.transfer::exportBackup,
-                        onImportBackup = container.transfer::importBackup,
+                        onImportBackup = container::importBackup,
                     )
                 }
             }

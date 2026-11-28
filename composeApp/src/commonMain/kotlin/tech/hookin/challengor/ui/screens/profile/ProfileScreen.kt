@@ -266,7 +266,8 @@ private fun BackupSetting(onExport: () -> String, onImport: (String) -> Boolean)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            "Switching devices? Export all your data here and import the file on the new device.",
+            "Switching devices? Export all your data here and import the file on the new device. " +
+                "Photos aren't included in the file yet.",
             style = MaterialTheme.typography.bodyMedium,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

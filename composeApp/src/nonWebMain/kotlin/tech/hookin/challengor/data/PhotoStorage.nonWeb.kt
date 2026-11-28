@@ -1,6 +1,7 @@
 package tech.hookin.challengor.data
 
 import io.github.vinceglb.filekit.FileKit
+import kotlinx.coroutines.CancellationException
 import io.github.vinceglb.filekit.ImageFormat
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.compressImage
@@ -26,7 +27,7 @@ private object FileKitPhotoStorage : PhotoStorage {
     private val folder: PlatformFile
         get() = (FileKit.filesDir / "photos").also { if (!it.exists()) it.createDirectories() }
 
-    override suspend fun save(id: String, bytes: ByteArray): StoredPhoto? = runCatching {
+    override suspend fun save(id: String, bytes: ByteArray): StoredPhoto? = runCatchingNonCancel {
         val full = compress(bytes, FULL_SIZE)
         val thumbnail = compress(bytes, THUMBNAIL_SIZE)
         val image = full.decodeToImageBitmap()
@@ -40,8 +41,19 @@ private object FileKitPhotoStorage : PhotoStorage {
     override suspend fun read(file: String): ByteArray? =
         runCatching { (folder / file).takeIf { it.exists() }?.readBytes() }.getOrNull()
 
+    override suspend fun exists(file: String): Boolean = runCatching { (folder / file).exists() }.getOrDefault(false)
+
     override suspend fun delete(file: String) {
         runCatching { (folder / file).delete(mustExist = false) }
+    }
+
+    /** Like [runCatching], but lets coroutine cancellation through. */
+    private inline fun <T> runCatchingNonCancel(block: () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        Result.failure(e)
     }
 
     private suspend fun compress(bytes: ByteArray, maxSize: Int): ByteArray = FileKit.compressImage(

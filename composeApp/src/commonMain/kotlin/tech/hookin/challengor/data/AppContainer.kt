@@ -29,7 +29,13 @@ class AppContainer(
 
     init {
         if (seedSamples) seedSamples()
+        // Photo files can be missing after a backup restore (app or Android backup); don't show them as empty.
+        backgroundScope.launch { diary.forgetMissingFiles() }
     }
+
+    /** Restores a backup file; see [TransferRepository.importBackup]. Photo files aren't part of backups yet. */
+    fun importBackup(text: String): Boolean =
+        transfer.importBackup(text).also { ok -> if (ok) backgroundScope.launch { diary.forgetMissingFiles() } }
 
     /** Adds missing sample challenges. Saves only if something was added. */
     private fun seedSamples() {

@@ -20,6 +20,7 @@ import tech.hookin.challengor.model.Visibility
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class GamificationTest {
@@ -151,10 +152,11 @@ class GamificationTest {
     fun seenBadgesAreRememberedAcrossRestarts() {
         val settings = MapSettings()
         val preferences = AppPreferences(settings)
-        assertTrue(preferences.seenBadges.value.isEmpty())
-        preferences.markBadgesSeen(listOf(Badge.FIRST_STEP.id))
-        preferences.markBadgesSeen(listOf(Badge.CREATOR.id, Badge.FIRST_STEP.id))
-        assertEquals(setOf("FIRST_STEP", "CREATOR"), preferences.seenBadges.value)
-        assertEquals(setOf("FIRST_STEP", "CREATOR"), AppPreferences(settings).seenBadges.value, "read back after restart")
+        assertNull(preferences.seenBadges("me").value, "not checked yet")
+        preferences.markBadgesSeen("me", listOf(Badge.FIRST_STEP.id))
+        preferences.markBadgesSeen("me", listOf(Badge.CREATOR.id, Badge.FIRST_STEP.id))
+        assertEquals(setOf("FIRST_STEP", "CREATOR"), preferences.seenBadges("me").value)
+        assertEquals(setOf("FIRST_STEP", "CREATOR"), AppPreferences(settings).seenBadges("me").value, "read back after restart")
+        assertNull(preferences.seenBadges("someone else").value, "kept per user")
     }
 }

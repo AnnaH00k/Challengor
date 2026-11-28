@@ -21,6 +21,8 @@ interface PhotoStorage {
 
     suspend fun read(file: String): ByteArray?
 
+    suspend fun exists(file: String): Boolean
+
     /** Does nothing if the file doesn't exist. */
     suspend fun delete(file: String)
 }
@@ -33,5 +35,6 @@ object NoPhotoStorage : PhotoStorage {
     override val isSupported = false
     override suspend fun save(id: String, bytes: ByteArray): StoredPhoto? = null
     override suspend fun read(file: String): ByteArray? = null
+    override suspend fun exists(file: String): Boolean = false
     override suspend fun delete(file: String) = Unit
 }

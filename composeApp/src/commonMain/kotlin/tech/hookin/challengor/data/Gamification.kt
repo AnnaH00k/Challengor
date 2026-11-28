@@ -50,7 +50,7 @@ fun LocalState.badgeFactsOf(
     val progresses = progressesOf(userId, today, timeZone)
     val completed = progresses.filter { (_, progress) -> progress.isSuccess }
     val flawless = completed.filter { (_, progress) ->
-        // Spread days count too: a box ticked later is already on time, so success alone rules out the rest.
+        // Every day must be on time: spread, partly done or missed days all rule it out.
         progress.days.none { it.outcome in NOT_FLAWLESS }
     }
     fun List<Pair<LocalDate, ChallengeProgress>>.finishDates() = map { (end, _) -> minOf(end, today) }

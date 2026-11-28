@@ -103,7 +103,7 @@ fun App(
                         WelcomeScreen(
                             isNameTaken = container.auth::isNameTaken,
                             onStart = { name -> container.auth.createLocalProfile(name) != null },
-                            onRestoreBackup = container.transfer::importBackup,
+                            onRestoreBackup = container::importBackup,
                         )
                     }
     

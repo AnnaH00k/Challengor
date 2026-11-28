@@ -27,6 +27,7 @@ class FakePhotoStorage(override val isSupported: Boolean = true) : PhotoStorage 
         return StoredPhoto("$id.jpg", "$id-thumb.jpg", width = 3, height = 4)
     }
     override suspend fun read(file: String): ByteArray? = files[file]
+    override suspend fun exists(file: String): Boolean = file in files
     override suspend fun delete(file: String) { files.remove(file) }
 }
 
@@ -102,5 +103,16 @@ class DiaryRepositoryTest {
         val old = """{"accounts":[],"challenges":[],"currentUserId":null}"""
         val state = AppJson.decodeFromString<LocalState>(old)
         assertTrue(state.notes.isEmpty() && state.photos.isEmpty())
+    }
+
+    @Test
+    fun photosWithoutFilesAreHiddenButKept() = runTest {
+        val p = joined()
+        assertIs<AddPhotoResult.Added>(app.diary.addPhoto(p.id, clock.today(), byteArrayOf(1)))
+        photos.files.clear() // e.g. a backup restored on a new device
+        app.diary.forgetMissingFiles()
+        assertTrue(app.store.current.photosOf(p.id).isEmpty())
+        assertNull(app.store.current.photos.single().localFile)
+        assertFalse(app.store.current.photos.single().deleted, "metadata stays for a later sync")
     }
 }

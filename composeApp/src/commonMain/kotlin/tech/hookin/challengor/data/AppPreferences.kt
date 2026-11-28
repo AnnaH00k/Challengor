@@ -37,38 +37,44 @@ class AppPreferences(private val settings: Settings) {
 
     fun isTodayAdFree(today: LocalDate): Boolean = _todayAdFreeOn.value == today
 
-    private val _seenBadges = MutableStateFlow(
-        settings.getStringOrNull(KEY_SEEN_BADGES)?.split(',')?.filter { it.isNotBlank() }?.toSet().orEmpty(),
-    )
+    private val seenBadgeFlows = mutableMapOf<String, MutableStateFlow<Set<String>?>>()
 
-    /** Ids of badges whose celebration was already shown on this device, see `Badge.id`. */
-    val seenBadges: StateFlow<Set<String>> = _seenBadges.asStateFlow()
+    private fun seenFlow(userId: String) = seenBadgeFlows.getOrPut(userId) {
+        MutableStateFlow(
+            settings.getStringOrNull(seenKey(userId))?.split(',')?.filter { it.isNotBlank() }?.toSet(),
+        )
+    }
 
     /**
-     * `false` until badges were checked once on this device. Badges earned before the badge feature
-     * existed are then marked as seen quietly, so long-time users don't get a row of celebrations.
+     * Ids of badges whose celebration [userId] has already seen on this device, see `Badge.id`.
+     * `null` until badges were checked once: badges earned before then are marked seen quietly
+     * (see [initSeenBadges]), so long-time users don't get a row of celebrations.
      */
-    val badgesInitialized: Boolean get() = settings.hasKey(KEY_SEEN_BADGES)
+    fun seenBadges(userId: String): StateFlow<Set<String>?> = seenFlow(userId).asStateFlow()
 
-    /** Marks [badgeIds] as seen without celebrating, the first time badges are checked. */
-    fun initSeenBadges(badgeIds: Collection<String>) {
-        if (badgesInitialized) return
-        val seen = badgeIds.filter { it.isNotBlank() }.toSet()
-        settings.putString(KEY_SEEN_BADGES, seen.sorted().joinToString(","))
-        _seenBadges.value = seen
+    /** Marks [badgeIds] as seen without celebrating, the first time badges are checked for [userId]. */
+    fun initSeenBadges(userId: String, badgeIds: Collection<String>) {
+        if (seenFlow(userId).value == null) saveSeen(userId, badgeIds.toSet())
     }
 
-    /** Remembers [badgeIds] as celebrated, in addition to the ones seen before. */
-    fun markBadgesSeen(badgeIds: Collection<String>) {
-        val seen = _seenBadges.value + badgeIds.filter { it.isNotBlank() }
-        if (seen == _seenBadges.value) return
-        settings.putString(KEY_SEEN_BADGES, seen.sorted().joinToString(","))
-        _seenBadges.value = seen
+    /** Remembers [badgeIds] as celebrated by [userId], in addition to the ones seen before. */
+    fun markBadgesSeen(userId: String, badgeIds: Collection<String>) {
+        val before = seenFlow(userId).value
+        val seen = before.orEmpty() + badgeIds
+        if (seen != before) saveSeen(userId, seen)
     }
+
+    private fun saveSeen(userId: String, ids: Set<String>) {
+        val clean = ids.filter { it.isNotBlank() }.toSet()
+        settings.putString(seenKey(userId), clean.sorted().joinToString(","))
+        seenFlow(userId).value = clean
+    }
+
+    private fun seenKey(userId: String) = "$KEY_SEEN_BADGES_PREFIX$userId"
 
     private companion object {
         const val KEY_THEME = "theme"
         const val KEY_TODAY_AD_FREE_ON = "today_ad_free_on"
-        const val KEY_SEEN_BADGES = "seen_badges"
+        const val KEY_SEEN_BADGES_PREFIX = "seen_badges_"
     }
 }

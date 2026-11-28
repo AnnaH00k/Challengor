@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import tech.hookin.challengor.ui.components.BackTopBar
 import tech.hookin.challengor.ui.components.EmptyState
@@ -77,7 +79,10 @@ fun ShareScreen(viewModel: ShareViewModel, onBack: () -> Unit) {
                 onClick = {
                     exporting = true
                     scope.launch {
-                        runCatching { layer.toImageBitmap().encodeToPng() }
+                        runCatching {
+                            val bitmap = layer.toImageBitmap()
+                            withContext(Dispatchers.Default) { bitmap.encodeToPng() }
+                        }
                             .onSuccess { shareImage(data.fileName(), it) }
                         exporting = false
                     }

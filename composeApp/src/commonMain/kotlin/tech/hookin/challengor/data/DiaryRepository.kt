@@ -7,6 +7,9 @@ import tech.hookin.challengor.model.MAX_NOTE_LENGTH
 import tech.hookin.challengor.model.MAX_PHOTOS_PER_DAY
 import tech.hookin.challengor.model.ProgressPhoto
 import tech.hookin.challengor.model.newId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /** Why a photo couldn't be added. */
 enum class PhotoError { NOT_SUPPORTED, DAY_LOCKED, DAY_FULL, UNREADABLE }
@@ -51,6 +54,11 @@ class DiaryRepository(
             return AddPhotoResult.Failed(PhotoError.DAY_FULL)
         }
 
+        // Finishes even if the screen that asked is closed meanwhile, so a picked photo is never half saved.
+        return withContext(NonCancellable + Dispatchers.Default) { storePhoto(participationId, date, bytes) }
+    }
+
+    private suspend fun storePhoto(participationId: String, date: LocalDate, bytes: ByteArray): AddPhotoResult {
         val id = newId()
         val stored = photoStorage.save(id, bytes) ?: return AddPhotoResult.Failed(PhotoError.UNREADABLE)
         val now = clock.nowMillis()
@@ -84,6 +92,26 @@ class DiaryRepository(
     suspend fun imageOf(photo: ProgressPhoto, thumbnail: Boolean = false): ByteArray? {
         val file = (if (thumbnail) photo.thumbnailFile ?: photo.localFile else photo.localFile) ?: return null
         return photoStorage.read(file)
+    }
+
+    /**
+     * Marks photos whose files aren't on this device (e.g. after restoring a backup, which holds no
+     * image files) as not stored locally, so they stop showing as empty tiles and counting towards limits.
+     * They keep their metadata, so a later server sync can still fill them in.
+     */
+    suspend fun forgetMissingFiles() {
+        if (!photoStorage.isSupported) return
+        val missing = store.current.photos
+            .filter { photo -> !photo.deleted && photo.localFile?.let { !photoStorage.exists(it) } == true }
+            .mapTo(HashSet()) { it.id }
+        if (missing.isEmpty()) return
+        store.update { state ->
+            state.copy(
+                photos = state.photos.map {
+                    if (it.id in missing) it.copy(localFile = null, thumbnailFile = null) else it
+                },
+            )
+        }
     }
 
     /** Removes the files of all photos in [photos], e.g. before wiping all data. */

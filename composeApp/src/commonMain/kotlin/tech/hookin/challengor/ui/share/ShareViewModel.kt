@@ -3,6 +3,8 @@ package tech.hookin.challengor.ui.share
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -53,8 +55,10 @@ class ShareViewModel(
         viewModelScope.launch {
             dataFlow.map { it?.photos.orEmpty() }.distinctUntilChanged().collect { list ->
                 photos.value = null
-                photos.value = list.mapNotNull { photo ->
-                    runCatching { container.diary.imageOf(photo)?.decodeToImageBitmap() }.getOrNull()
+                photos.value = withContext(Dispatchers.Default) {
+                    list.mapNotNull { photo ->
+                        runCatching { container.diary.imageOf(photo)?.decodeToImageBitmap() }.getOrNull()
+                    }
                 }
             }
         }

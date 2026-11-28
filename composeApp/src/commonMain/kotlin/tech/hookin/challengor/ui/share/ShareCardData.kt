@@ -2,6 +2,7 @@ package tech.hookin.challengor.ui.share
 
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
+import tech.hookin.challengor.data.streakOf
 import tech.hookin.challengor.data.LocalState
 import tech.hookin.challengor.data.challenge
 import tech.hookin.challengor.data.noteOf
@@ -78,7 +79,7 @@ fun LocalState.shareCardData(participationId: String, date: LocalDate, today: Lo
         totalDays = window.dayCount,
         fraction = progress.fraction,
         percent = progress.percent,
-        streak = progress.spread.currentOnTimeStreak,
+        streak = streakOf(participation.userId, today).current,
         dayComplete = progress.days.find { it.date == day }?.isComplete == true,
         note = noteOf(participationId, day)?.text?.trim()?.takeIf { it.isNotEmpty() },
         photos = photosOf(participationId, day).take(MAX_PHOTOS_PER_DAY),
