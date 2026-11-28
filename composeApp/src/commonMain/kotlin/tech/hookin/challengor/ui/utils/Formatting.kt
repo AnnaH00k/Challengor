@@ -4,7 +4,9 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import tech.hookin.challengor.domain.ProgressStatus
+import tech.hookin.challengor.domain.TIME_UNIT
 import tech.hookin.challengor.model.CatchUpMode
+import tech.hookin.challengor.model.MILLIS_PER_MINUTE
 import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.Timing
 import tech.hookin.challengor.model.Visibility
@@ -76,6 +78,16 @@ fun formatAmount(value: Long): String {
 }
 
 fun formatAmount(value: Int): String = formatAmount(value.toLong())
+
+/** "1,000 words", or "7 h 30 min" for time amounts ([TIME_UNIT], counted in minutes). */
+fun formatUnitAmount(value: Long, unit: String): String =
+    if (unit == TIME_UNIT) formatDuration(value * MILLIS_PER_MINUTE) else "${formatAmount(value)} $unit"
+
+fun formatUnitAmount(value: Int, unit: String): String = formatUnitAmount(value.toLong(), unit)
+
+/** Minutes in small spaces: "45m", "7.5h". */
+fun formatMinutesShort(minutes: Int): String =
+    if (minutes < 60) "${minutes}m" else oneDecimal(minutes / 6) + "h"
 
 /** Compact form for small spaces: "950", "1.2k", "15k", "1.5M". */
 fun formatAmountShort(value: Int): String = when {

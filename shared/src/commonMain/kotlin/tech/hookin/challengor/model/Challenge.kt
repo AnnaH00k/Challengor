@@ -50,4 +50,8 @@ data class Challenge(
     val createdAt: Long,
     val updatedAt: Long,
     val deleted: Boolean = false,
+    /** Participants can write a diary line per day. Chosen by the creator. */
+    val notesEnabled: Boolean = true,
+    /** Participants can add progress photos per day. Chosen by the creator. */
+    val photosEnabled: Boolean = true,
 )

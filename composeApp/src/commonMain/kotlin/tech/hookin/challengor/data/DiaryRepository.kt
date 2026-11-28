@@ -12,7 +12,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /** Why a photo couldn't be added. */
-enum class PhotoError { NOT_SUPPORTED, DAY_LOCKED, DAY_FULL, UNREADABLE }
+enum class PhotoError { NOT_SUPPORTED, DAY_LOCKED, DAY_FULL, UNREADABLE, NOT_ALLOWED }
 
 sealed interface AddPhotoResult {
     data class Added(val photo: ProgressPhoto) : AddPhotoResult
@@ -36,6 +36,7 @@ class DiaryRepository(
      */
     fun setNote(participationId: String, date: LocalDate, text: String): Boolean {
         if (!canEdit(participationId, date)) return false
+        if (store.current.challengeOfParticipation(participationId)?.notesEnabled == false) return false
         val clean = text.trim().take(MAX_NOTE_LENGTH)
         val existing = store.current.notes.find { it.participationId == participationId && it.date == date }
         if (existing == null && clean.isEmpty()) return true
@@ -50,6 +51,9 @@ class DiaryRepository(
     suspend fun addPhoto(participationId: String, date: LocalDate, bytes: ByteArray): AddPhotoResult {
         if (!photoStorage.isSupported) return AddPhotoResult.Failed(PhotoError.NOT_SUPPORTED)
         if (!canEdit(participationId, date)) return AddPhotoResult.Failed(PhotoError.DAY_LOCKED)
+        if (store.current.challengeOfParticipation(participationId)?.photosEnabled == false) {
+            return AddPhotoResult.Failed(PhotoError.NOT_ALLOWED)
+        }
         if (store.current.photosOf(participationId, date).size >= MAX_PHOTOS_PER_DAY) {
             return AddPhotoResult.Failed(PhotoError.DAY_FULL)
         }

@@ -97,4 +97,48 @@ class ChallengeDraftTest {
         assertEquals(mapOf<Int?, List<TaskDraft>>(0 to listOf(TaskDraft("a"))), draft.cleanTasks)
         assertEquals(mapOf<Int?, List<TaskDraft>>(null to listOf(TaskDraft("Run 5 km"))), valid.cleanTasks)
     }
+
+    @Test
+    fun timedTargetsTakeHoursAndMinutes() {
+        fun timed(hours: String, minutes: String) = TaskDraft("Sleep", measured = true, target = minutes, timed = true, hours = hours)
+        assertEquals(480, timed("8", "").targetValue)
+        assertEquals(90, timed("1", "30").targetValue)
+        assertEquals(45, timed("", "45").targetValue)
+        assertNull(timed("", "").targetValue)
+
+        fun with(task: TaskDraft) = writing.copy(tasks = mapOf(null to listOf(task))).validate()
+        assertNull(with(timed("24", "")))
+        assertEquals("A day only has 24 hours", with(timed("25", "")))
+        assertEquals("A day only has 24 hours", with(timed("23", "61")))
+        assertEquals("The daily target must be a positive number", with(timed("", "")))
+    }
+
+    @Test
+    fun timedTargetSplitsIntoHoursWhenEditing() {
+        val challenge = Challenge(
+            id = "c1", creatorId = "u1", title = "Rest", description = "", topics = listOf("sleep"),
+            visibility = Visibility.PUBLIC, scheduleMode = ScheduleMode.DAILY_REPEAT,
+            timing = Timing.Relative(30), createdAt = 0, updatedAt = 0,
+        )
+        val tasks = listOf(
+            TaskTemplate("t1", "c1", null, "Sleep", 0, 0, target = 480, unit = TIME_UNIT, timed = true),
+            TaskTemplate("t2", "c1", null, "Walk", 1, 0, target = 90, unit = TIME_UNIT, timed = true),
+            TaskTemplate("t3", "c1", null, "Read", 2, 0, target = 10, unit = TIME_UNIT, timed = true),
+        )
+        val drafts = ChallengeDraft.from(challenge, tasks).tasks.getValue(null)
+        assertEquals(listOf("8" to "", "1" to "30", "" to "10"), drafts.map { it.hours to it.target })
+        assertEquals(listOf(480, 90, 10), drafts.map { it.targetValue })
+    }
+
+    @Test
+    fun diaryIsOnByDefaultAndKeptWhenEditing() {
+        assertEquals(true to true, ChallengeDraft().let { it.notesEnabled to it.photosEnabled })
+        val challenge = Challenge(
+            id = "c1", creatorId = "u1", title = "Sleep", description = "", topics = listOf("sleep"),
+            visibility = Visibility.PUBLIC, scheduleMode = ScheduleMode.DAILY_REPEAT,
+            timing = Timing.Relative(30), createdAt = 0, updatedAt = 0, photosEnabled = false,
+        )
+        val draft = ChallengeDraft.from(challenge, emptyList())
+        assertEquals(true to false, draft.notesEnabled to draft.photosEnabled)
+    }
 }

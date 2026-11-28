@@ -52,6 +52,7 @@ import tech.hookin.challengor.ui.utils.formatElapsed
 import tech.hookin.challengor.ui.utils.plural
 
 private const val MAX_MANUAL_MINUTE_DIGITS = 4
+private const val MAX_MANUAL_HOUR_DIGITS = 2
 
 /**
  * A task done in time segments, e.g. "Journal 10 min a day". Start and stop the timer as often
@@ -175,24 +176,35 @@ fun TimeEntryRow(entry: TimeEntry, enabled: Boolean, onDelete: () -> Unit, label
 @Composable
 private fun AddMinutesRow(onAdd: (Int) -> Unit) {
     val focusManager = LocalFocusManager.current
-    var text by remember { mutableStateOf("") }
+    var hours by remember { mutableStateOf("") }
+    var minutes by remember { mutableStateOf("") }
+    val total = (hours.toIntOrNull() ?: 0) * 60 + (minutes.toIntOrNull() ?: 0)
     fun commit() {
-        val minutes = text.toIntOrNull() ?: 0
-        if (minutes > 0) onAdd(minutes)
-        text = ""
+        if (total > 0) onAdd(total)
+        hours = ""
+        minutes = ""
         focusManager.clearFocus()
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
-            value = text,
-            onValueChange = { input -> if (input.all(Char::isDigit) && input.length <= MAX_MANUAL_MINUTE_DIGITS) text = input },
+            value = hours,
+            onValueChange = { input -> if (input.all(Char::isDigit) && input.length <= MAX_MANUAL_HOUR_DIGITS) hours = input },
+            singleLine = true,
+            placeholder = { Text("0") },
+            suffix = { Text("h", style = MaterialTheme.typography.labelSmall) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
+            modifier = Modifier.width(90.dp).keepsFocusOnTap(),
+        )
+        OutlinedTextField(
+            value = minutes,
+            onValueChange = { input -> if (input.all(Char::isDigit) && input.length <= MAX_MANUAL_MINUTE_DIGITS) minutes = input },
             singleLine = true,
             placeholder = { Text("0") },
             suffix = { Text("min", style = MaterialTheme.typography.labelSmall) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { commit() }),
-            modifier = Modifier.width(120.dp).keepsFocusOnTap(),
+            modifier = Modifier.width(100.dp).keepsFocusOnTap(),
         )
-        TextButton(onClick = ::commit, enabled = (text.toIntOrNull() ?: 0) > 0) { Text("Add time") }
+        TextButton(onClick = ::commit, enabled = total > 0) { Text("Add time") }
     }
 }

@@ -69,7 +69,8 @@ fun DayDiaryRow(
     modifier: Modifier = Modifier,
     placeholder: String = "How did today go?",
 ) {
-    if (actions == null) {
+    // With neither part allowed by the creator, the day only shows what was written earlier.
+    if (actions == null || (!actions.notesEnabled && !actions.photosEnabled)) {
         if (note.isNotBlank() || photos.isNotEmpty()) {
             Column(modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (photos.isNotEmpty()) PhotoStrip(photos)
@@ -89,8 +90,14 @@ fun DayDiaryRow(
             }
         }
         Column(modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            NoteField(note, actions.setNote, placeholder)
-            if (actions.photosSupported) {
+            if (actions.notesEnabled) {
+                NoteField(note, actions.setNote, placeholder)
+            } else if (note.isNotBlank()) {
+                QuotedNote(note)
+            }
+            if (!actions.photosEnabled) {
+                if (photos.isNotEmpty()) PhotoStrip(photos)
+            } else if (actions.photosSupported) {
                 PhotoStrip(photos, onDelete = { actions.deletePhoto(it.id) }) {
                     if (photos.size < MAX_PHOTOS_PER_DAY) {
                         AddPhotoButton(onPicked = { bytes ->

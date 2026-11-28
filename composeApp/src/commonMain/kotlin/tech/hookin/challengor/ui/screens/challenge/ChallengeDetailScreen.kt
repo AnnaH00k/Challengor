@@ -50,6 +50,7 @@ import com.adamglin.phosphoricons.regular.Trash
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.model.CatchUpMode
+import tech.hookin.challengor.model.MILLIS_PER_MINUTE
 import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.ui.LocalAppContainer
@@ -84,6 +85,7 @@ import tech.hookin.challengor.ui.theme.neumorphic
 import tech.hookin.challengor.ui.utils.challengeLink
 import tech.hookin.challengor.ui.utils.describe
 import tech.hookin.challengor.ui.utils.formatAmount
+import tech.hookin.challengor.ui.utils.formatDuration
 import tech.hookin.challengor.ui.utils.label
 import tech.hookin.challengor.ui.utils.long
 import tech.hookin.challengor.ui.utils.plural
@@ -230,9 +232,17 @@ fun ChallengeDetailScreen(
                     }
                     item(key = "journey") { JourneyMosaic(state.journey, onDeletePhoto = { viewModel.deletePhoto(it.id) }) }
                 }
-                item { SectionTitle("Diary") }
-                if (state.diary.isEmpty()) {
-                    item { EmptyState("Write a line or add a photo to a day – your diary starts here.") }
+                val notesOn = state.challenge?.notesEnabled ?: true
+                val photosOn = state.challenge?.photosEnabled ?: true
+                // Without notes and photos there's no diary, unless something was written before the creator turned it off.
+                if (notesOn || photosOn || state.diary.isNotEmpty()) item { SectionTitle("Diary") }
+                if (state.diary.isEmpty() && (notesOn || photosOn)) {
+                    val hint = when {
+                        notesOn && photosOn -> "Write a line or add a photo to a day"
+                        notesOn -> "Write a line about a day"
+                        else -> "Add a photo to a day"
+                    }
+                    item { EmptyState("$hint – your diary starts here.") }
                 }
                 state.diary.forEach { day ->
                     item(key = "diary-${day.date}") { DiaryDayCard(day, onDeletePhoto = { viewModel.deletePhoto(it.id) }) }
@@ -516,9 +526,11 @@ private fun TaskPreview(state: ChallengeDetailUiState) {
     }
 }
 
-/** "Write (1,000 words a day)" for measurable tasks, otherwise just the title. */
-private fun TaskTemplate.previewLabel(): String =
-    target?.let { "$title (${formatAmount(it)} ${if (timed) "min" else unit.orEmpty()} a day)" } ?: title
+/** "Write (1,000 words a day)" or "Sleep (8 h a day)" for measurable tasks, otherwise just the title. */
+private fun TaskTemplate.previewLabel(): String = target?.let {
+    val amount = if (timed) formatDuration(it * MILLIS_PER_MINUTE) else "${formatAmount(it)} ${unit.orEmpty()}"
+    "$title ($amount a day)"
+} ?: title
 
 @Composable
 fun ConfirmDialog(

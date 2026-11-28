@@ -6,6 +6,7 @@ import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.data.AddPhotoResult
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.PhotoError
+import tech.hookin.challengor.data.challengeOfParticipation
 
 /** Writing the note and adding or removing the photos of one participation and day. */
 class DiaryActions(
@@ -13,6 +14,10 @@ class DiaryActions(
     val date: LocalDate,
     /** `false` on the web: there the diary only takes notes. */
     val photosSupported: Boolean,
+    /** The creator allows a diary line per day. */
+    val notesEnabled: Boolean = true,
+    /** The creator allows progress photos per day. */
+    val photosEnabled: Boolean = true,
     val setNote: (text: String) -> Unit,
     /** Stores the image; [onError] is called if it couldn't be added. */
     val addPhoto: (bytes: ByteArray, onError: (PhotoError) -> Unit) -> Unit,
@@ -24,6 +29,8 @@ fun diaryActionsFor(container: AppContainer, scope: CoroutineScope, participatio
     participationId = participationId,
     date = date,
     photosSupported = container.diary.photosSupported,
+    notesEnabled = container.store.current.challengeOfParticipation(participationId)?.notesEnabled ?: true,
+    photosEnabled = container.store.current.challengeOfParticipation(participationId)?.photosEnabled ?: true,
     setNote = { container.diary.setNote(participationId, date, it) },
     addPhoto = { bytes, onError ->
         scope.launch {
@@ -41,4 +48,5 @@ val PhotoError.message: String
         PhotoError.DAY_LOCKED -> "This day can't be changed anymore"
         PhotoError.DAY_FULL -> "That's the most photos for one day"
         PhotoError.UNREADABLE -> "That image couldn't be opened"
+        PhotoError.NOT_ALLOWED -> "This challenge has no photos"
     }

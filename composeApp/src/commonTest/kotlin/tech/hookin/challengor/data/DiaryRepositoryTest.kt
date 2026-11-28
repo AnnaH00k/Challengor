@@ -36,9 +36,12 @@ class DiaryRepositoryTest {
     private val photos = FakePhotoStorage()
     private val app = AppContainer(com.russhwolf.settings.MapSettings(), clock, photoStorage = photos, seedSamples = false)
 
-    private fun joined(): Participation {
+    private fun joined(notes: Boolean = true, photos: Boolean = true): Participation {
         val me = assertNotNull(app.auth.createLocalProfile("Anna"))
-        val draft = ChallengeDraft(title = "Walk", topicsInput = "health", timing = Timing.Relative(5), tasks = mapOf(null to listOf(TaskDraft(title = "Walk"))))
+        val draft = ChallengeDraft(
+            title = "Walk", topicsInput = "health", timing = Timing.Relative(5),
+            tasks = mapOf(null to listOf(TaskDraft(title = "Walk"))), notesEnabled = notes, photosEnabled = photos,
+        )
         val challenge = assertNotNull(app.challenges.create(draft, me.id))
         return assertNotNull(app.store.current.activeParticipation(challenge.id, me.id))
     }
@@ -114,5 +117,22 @@ class DiaryRepositoryTest {
         assertTrue(app.store.current.photosOf(p.id).isEmpty())
         assertNull(app.store.current.photos.single().localFile)
         assertFalse(app.store.current.photos.single().deleted, "metadata stays for a later sync")
+    }
+
+    @Test
+    fun creatorCanSwitchOffNotesAndPhotos() = runTest {
+        val p = joined(notes = false, photos = false)
+        assertFalse(app.diary.setNote(p.id, clock.today(), "Slept well"))
+        assertNull(app.store.current.noteOf(p.id, clock.today()))
+        val result = assertIs<AddPhotoResult.Failed>(app.diary.addPhoto(p.id, clock.today(), byteArrayOf(1)))
+        assertEquals(PhotoError.NOT_ALLOWED, result.error)
+        assertTrue(photos.files.isEmpty())
+    }
+
+    @Test
+    fun notesOnlyChallengeStillTakesNotes() = runTest {
+        val p = joined(photos = false)
+        assertTrue(app.diary.setNote(p.id, clock.today(), "Slept well"))
+        assertIs<AddPhotoResult.Failed>(app.diary.addPhoto(p.id, clock.today(), byteArrayOf(1)))
     }
 }

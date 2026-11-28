@@ -30,6 +30,10 @@ fun LocalState.account(userId: String): LocalAccount? = accounts.find { it.id ==
 
 fun LocalState.challenge(id: String): Challenge? = challenges.find { it.id == id && !it.deleted }
 
+/** The challenge a participation belongs to, if it still exists. */
+fun LocalState.challengeOfParticipation(participationId: String): Challenge? =
+    participations.find { it.id == participationId }?.let { challenge(it.challengeId) }
+
 fun LocalState.tasksOf(challengeId: String): List<TaskTemplate> =
     tasks.filter { it.challengeId == challengeId && !it.deleted }
 

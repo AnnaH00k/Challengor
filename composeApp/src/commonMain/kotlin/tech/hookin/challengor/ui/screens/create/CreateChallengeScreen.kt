@@ -56,9 +56,10 @@ import tech.hookin.challengor.ui.components.ChoiceCard
 import tech.hookin.challengor.ui.components.ContentList
 import tech.hookin.challengor.ui.components.ErrorText
 import tech.hookin.challengor.ui.components.SectionTitle
+import tech.hookin.challengor.ui.components.SwitchCard
 import tech.hookin.challengor.ui.components.TopicTag
 import tech.hookin.challengor.ui.components.chipColors
-import tech.hookin.challengor.ui.utils.formatAmount
+import tech.hookin.challengor.ui.utils.formatUnitAmount
 import tech.hookin.challengor.ui.utils.fromEpochMillis
 import tech.hookin.challengor.ui.utils.label
 import tech.hookin.challengor.ui.utils.long
@@ -158,7 +159,25 @@ fun CreateChallengeScreen(
                 TaskEditor(state = state, viewModel = viewModel)
             }
 
-            item { SectionTitle("5 · Who can find it?") }
+            item { SectionTitle("5 · Diary") }
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SwitchCard(
+                        title = "Daily note",
+                        description = "Participants can write a line about each day.",
+                        checked = draft.notesEnabled,
+                        onCheckedChange = viewModel::setNotesEnabled,
+                    )
+                    SwitchCard(
+                        title = "Progress photos",
+                        description = "Participants can add photos to each day.",
+                        checked = draft.photosEnabled,
+                        onCheckedChange = viewModel::setPhotosEnabled,
+                    )
+                }
+            }
+
+            item { SectionTitle("6 · Who can find it?") }
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ChoiceCard(
@@ -264,7 +283,7 @@ private fun TaskEditor(
         // E.g. 1,000 words × 100 days: the goal participants work towards; short days can be made up.
         state.draft.goals.forEach { (unit, total) ->
             Text(
-                text = "Total goal: ${formatAmount(total)} $unit in ${state.planDays} days",
+                text = "Total goal: ${formatUnitAmount(total, unit)} in ${state.planDays} days",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
@@ -312,15 +331,28 @@ private fun TaskDraftEditor(index: Int, task: TaskDraft, viewModel: CreateChalle
             )
         }
         if (task.isTimed) {
-            OutlinedTextField(
-                value = task.target,
-                onValueChange = { viewModel.setTaskTarget(index, it) },
-                label = { Text("Minutes per day") },
-                singleLine = true,
-                suffix = { Text("min") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth().keepsFocusOnTap(),
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = task.hours,
+                    onValueChange = { viewModel.setTaskHours(index, it) },
+                    label = { Text("Hours per day") },
+                    placeholder = { Text("0") },
+                    singleLine = true,
+                    suffix = { Text("h") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f).keepsFocusOnTap(),
+                )
+                OutlinedTextField(
+                    value = task.target,
+                    onValueChange = { viewModel.setTaskTarget(index, it) },
+                    label = { Text("Minutes") },
+                    placeholder = { Text("0") },
+                    singleLine = true,
+                    suffix = { Text("min") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.weight(1f).keepsFocusOnTap(),
+                )
+            }
         } else if (task.measured) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(

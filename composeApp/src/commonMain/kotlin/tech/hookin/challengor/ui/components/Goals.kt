@@ -32,7 +32,9 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.CheckCircle
 import tech.hookin.challengor.domain.GoalProgress
+import tech.hookin.challengor.domain.TIME_UNIT
 import tech.hookin.challengor.ui.utils.formatAmount
+import tech.hookin.challengor.ui.utils.formatUnitAmount
 import kotlin.math.abs
 
 private const val MAX_AMOUNT_DIGITS = 7
@@ -119,7 +121,11 @@ fun GoalSummary(goal: GoalProgress, modifier: Modifier = Modifier, catchUp: Bool
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
-                "${formatAmount(goal.achieved)} / ${formatAmount(goal.goal)} ${goal.unit}",
+                if (goal.unit == TIME_UNIT) {
+                    "${formatUnitAmount(goal.achieved, goal.unit)} / ${formatUnitAmount(goal.goal, goal.unit)}"
+                } else {
+                    "${formatAmount(goal.achieved)} / ${formatAmount(goal.goal)} ${goal.unit}"
+                },
                 fontWeight = FontWeight.SemiBold,
             )
             Text("${goal.percent}%", style = MaterialTheme.typography.labelLarge)
@@ -138,10 +144,12 @@ fun GoalSummary(goal: GoalProgress, modifier: Modifier = Modifier, catchUp: Bool
         val behind = ahead < 0 && !goal.isReached
         Text(
             text = when {
-                goal.extra > 0 -> "Goal reached – ${formatAmount(goal.extra)} ${goal.unit} more than planned!"
+                goal.extra > 0 -> "Goal reached – ${formatUnitAmount(goal.extra, goal.unit)} more than planned!"
                 goal.isReached -> "Goal reached!"
-                ahead > 0 -> "${formatAmount(ahead)} ${goal.unit} ahead of plan"
-                behind && catchUp -> "${formatAmount(abs(ahead))} ${goal.unit} to make up · planned by today: ${formatAmount(goal.dueGoal)}"
+                ahead > 0 -> "${formatUnitAmount(ahead, goal.unit)} ahead of plan"
+                behind && catchUp ->
+                    "${formatUnitAmount(abs(ahead), goal.unit)} to make up · planned by today: " +
+                        if (goal.unit == TIME_UNIT) formatUnitAmount(goal.dueGoal, goal.unit) else formatAmount(goal.dueGoal)
                 behind -> "${goal.percent}% of your goal – every bit counts"
                 else -> "Exactly on plan"
             },

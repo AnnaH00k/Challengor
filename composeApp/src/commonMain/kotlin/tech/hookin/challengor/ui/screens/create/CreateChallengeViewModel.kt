@@ -54,6 +54,7 @@ data class CreateChallengeUiState(
 private const val DEFAULT_DURATION = 30
 private const val DEFAULT_FIXED_DAYS = 7
 private const val MAX_TARGET_DIGITS = 6
+private const val MAX_HOUR_DIGITS = 2
 
 /** Creates a challenge, or edits the one with [editChallengeId] (creator only). */
 class CreateChallengeViewModel(
@@ -69,6 +70,10 @@ class CreateChallengeViewModel(
     fun setDescription(value: String) = updateDraft { copy(description = value) }
     fun setTopics(value: String) = updateDraft { copy(topicsInput = value) }
     fun setVisibility(value: Visibility) = updateDraft { copy(visibility = value) }
+
+    fun setNotesEnabled(enabled: Boolean) = updateDraft { copy(notesEnabled = enabled) }
+
+    fun setPhotosEnabled(enabled: Boolean) = updateDraft { copy(photosEnabled = enabled) }
 
     fun setScheduleMode(mode: ScheduleMode) = _uiState.update { state ->
         val key = if (mode == ScheduleMode.DAILY_REPEAT) null else 0
@@ -103,6 +108,11 @@ class CreateChallengeViewModel(
 
     fun setTaskTarget(index: Int, target: String) {
         if (target.all(Char::isDigit) && target.length <= MAX_TARGET_DIGITS) editTask(index) { copy(target = target) }
+    }
+
+    /** Hours part of a timed task's daily target; the minutes stay in the target. */
+    fun setTaskHours(index: Int, hours: String) {
+        if (hours.all(Char::isDigit) && hours.length <= MAX_HOUR_DIGITS) editTask(index) { copy(hours = hours) }
     }
 
     fun setTaskUnit(index: Int, unit: String) = editTask(index) { copy(unit = unit) }

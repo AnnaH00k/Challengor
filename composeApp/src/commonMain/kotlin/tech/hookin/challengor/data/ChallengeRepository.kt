@@ -38,6 +38,8 @@ class ChallengeRepository(
             timing = draft.timing,
             createdAt = now,
             updatedAt = now,
+            notesEnabled = draft.notesEnabled,
+            photosEnabled = draft.photosEnabled,
         )
         val tasks = draft.cleanTasks.flatMap { (dayIndex, drafts) ->
             drafts.mapIndexed { position, task ->
@@ -75,6 +77,8 @@ class ChallengeRepository(
             visibility = draft.visibility,
             scheduleMode = draft.scheduleMode,
             timing = draft.timing,
+            notesEnabled = draft.notesEnabled,
+            photosEnabled = draft.photosEnabled,
             updatedAt = now,
         )
 

@@ -32,7 +32,7 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Fire
 import tech.hookin.challengor.domain.SpreadStats
-import tech.hookin.challengor.ui.utils.formatAmount
+import tech.hookin.challengor.ui.utils.formatUnitAmount
 import tech.hookin.challengor.ui.utils.plural
 
 /** A butter knife spreading a smear of butter: for goals reached by spreading missed work over other days. */
@@ -122,7 +122,7 @@ fun ConsistencyOverview(stats: SpreadStats, modifier: Modifier = Modifier) {
             "Longest streak: ${plural(stats.longestOnTimeStreak, "day")} · current: ${stats.currentOnTimeStreak}",
             style = MaterialTheme.typography.bodySmall,
         )
-        val spreadParts = stats.amountSpread.map { (unit, amount) -> "${formatAmount(amount)} $unit" }
+        val spreadParts = stats.amountSpread.map { (unit, amount) -> formatUnitAmount(amount, unit) }
         if (spreadParts.isNotEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(ButterKnife, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.tertiary)

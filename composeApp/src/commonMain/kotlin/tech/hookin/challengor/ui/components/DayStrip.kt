@@ -22,7 +22,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.domain.DayOutcome
 import tech.hookin.challengor.domain.DayProgress
+import tech.hookin.challengor.domain.TIME_UNIT
 import tech.hookin.challengor.ui.utils.formatAmountShort
+import tech.hookin.challengor.ui.utils.formatMinutesShort
 import tech.hookin.challengor.ui.utils.weekdayShort
 
 /**
@@ -98,6 +100,7 @@ private fun DayCell(
             Text(
                 text = when {
                     day.isRestDay -> "rest"
+                    day.isMeasurableOnly && day.amounts.keys == setOf(TIME_UNIT) -> formatMinutesShort(day.amounts.values.sum())
                     day.isMeasurableOnly -> formatAmountShort(day.amounts.values.sum())
                     else -> "${day.done}/${day.total}"
                 },
