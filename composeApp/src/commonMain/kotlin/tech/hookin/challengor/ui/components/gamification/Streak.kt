@@ -3,6 +3,7 @@ package tech.hookin.challengor.ui.components.gamification
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Fill
@@ -28,6 +30,7 @@ import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.fill.Fire as FireFilled
 import com.adamglin.phosphoricons.regular.Fire
 import com.adamglin.phosphoricons.regular.Snowflake
+import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.domain.StreakDay
 import tech.hookin.challengor.domain.StreakInfo
 import tech.hookin.challengor.ui.theme.ChallengorColors
@@ -82,28 +85,41 @@ fun StreakChip(info: StreakInfo, modifier: Modifier = Modifier) {
 }
 
 /**
- * Seven small dots for Monday to Sunday of this week: filled when done, a snowflake when frozen,
- * a rust ring for today while open, faint for missed, neutral and days still ahead.
+ * Seven small dots for Monday to Sunday of the week containing [selected]: filled when done,
+ * a snowflake when frozen, a rust ring for today while open, faint for missed, neutral and days
+ * still ahead. The [selected] day's letter is underlined; today's is bold. Tapping a day calls [onSelect].
  */
 @Composable
-fun StreakWeekStrip(info: StreakInfo, modifier: Modifier = Modifier) {
+fun StreakWeekStrip(
+    info: StreakInfo,
+    modifier: Modifier = Modifier,
+    selected: LocalDate = info.today,
+    onSelect: ((LocalDate) -> Unit)? = null,
+) {
     val colors = MaterialTheme.colorScheme
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        info.week.forEachIndexed { index, (date, day) ->
+        info.weekOf(selected).forEachIndexed { index, (date, day) ->
             val isToday = date == info.today
+            val isSelected = date == selected
+            val tap = if (onSelect != null) Modifier.clickable { onSelect(date) } else Modifier
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.semantics(mergeDescendants = true) {
-                    contentDescription = "${WEEKDAY_NAMES[index]}: ${day.label}"
+                modifier = tap.semantics(mergeDescendants = true) {
+                    contentDescription = buildString {
+                        append("${WEEKDAY_NAMES[index]}: ${day.label}")
+                        if (isToday) append(", today")
+                        if (isSelected) append(", shown")
+                    }
                 },
             ) {
                 StreakDot(day)
                 Text(
                     text = WEEKDAY_LETTERS[index],
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (isToday) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isToday) colors.onSurface else colors.onSurface.copy(alpha = 0.6f),
+                    fontWeight = if (isToday || isSelected) FontWeight.Bold else FontWeight.Normal,
+                    color = if (isToday || isSelected) colors.onSurface else colors.onSurface.copy(alpha = 0.6f),
+                    textDecoration = if (isSelected && !isToday) TextDecoration.Underline else null,
                 )
             }
         }

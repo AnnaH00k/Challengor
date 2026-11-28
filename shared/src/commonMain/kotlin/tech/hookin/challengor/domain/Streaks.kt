@@ -42,6 +42,9 @@ data class StreakInfo(
     val days: Map<LocalDate, StreakDay>,
     val today: LocalDate,
     val milestones: List<LocalDate> = emptyList(),
+    /** Freezes used per ISO week, keyed by the week's Monday. */
+    val freezesUsedByWeek: Map<LocalDate, Int> = emptyMap(),
+    val freezesPerWeek: Int = 1,
 ) {
     /** Today has something due that isn't done yet. */
     val todayOpen: Boolean get() = days[today] == StreakDay.OPEN
@@ -50,14 +53,22 @@ data class StreakInfo(
     val atRisk: Boolean get() = current > 0 && todayOpen
 
     /** Monday to Sunday of today's week. Days still ahead are `null`, days without data [StreakDay.NEUTRAL]. */
-    val week: List<Pair<LocalDate, StreakDay?>>
-        get() {
-            val monday = weekStart(today)
-            return (0 until 7).map { offset ->
-                val date = monday.plus(offset, DateTimeUnit.DAY)
-                date to if (date > today) null else days[date] ?: StreakDay.NEUTRAL
-            }
+    val week: List<Pair<LocalDate, StreakDay?>> get() = weekOf(today)
+
+    /**
+     * Monday to Sunday of the week containing [date], which may lie in the past or future.
+     * Days after the real [today] are `null`, days without data [StreakDay.NEUTRAL].
+     */
+    fun weekOf(date: LocalDate): List<Pair<LocalDate, StreakDay?>> {
+        val monday = weekStart(date)
+        return (0 until 7).map { offset ->
+            val day = monday.plus(offset, DateTimeUnit.DAY)
+            day to if (day > today) null else days[day] ?: StreakDay.NEUTRAL
         }
+    }
+
+    /** Freezes used in the week containing [date]. */
+    fun freezesUsedInWeekOf(date: LocalDate): Int = freezesUsedByWeek[weekStart(date)] ?: 0
 
     companion object {
         fun empty(today: LocalDate, freezesPerWeek: Int = 1) = StreakInfo(
@@ -68,6 +79,7 @@ data class StreakInfo(
             freezesLeftThisWeek = freezesPerWeek,
             days = emptyMap(),
             today = today,
+            freezesPerWeek = freezesPerWeek,
         )
     }
 }
@@ -136,6 +148,8 @@ object StreakCalculator {
             days = days,
             today = today,
             milestones = milestones,
+            freezesUsedByWeek = freezesUsed.toMap(),
+            freezesPerWeek = freezesPerWeek,
         )
     }
 

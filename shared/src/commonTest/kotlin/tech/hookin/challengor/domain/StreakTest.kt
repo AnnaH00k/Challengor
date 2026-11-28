@@ -219,4 +219,30 @@ class StreakTest {
         assertEquals(mon, weekStart(day(6)))
         assertEquals(day(7), weekStart(day(7)))
     }
+
+    @Test
+    fun weekOfAPastDateShowsThatWeek() {
+        // Last week: done, missed (frozen), done; this week: done, today open.
+        val info = calc(challenge(-7, ON_TIME, MISSED, ON_TIME, REST, REST, REST, REST, ON_TIME, OPEN), today = 1)
+
+        val lastWeek = info.weekOf(day(-5))
+
+        assertEquals(day(-7), lastWeek.first().first)
+        assertEquals(StreakDay.DONE, lastWeek[0].second)
+        assertEquals(StreakDay.FROZEN, lastWeek[1].second)
+        assertEquals(StreakDay.DONE, lastWeek[2].second)
+        assertEquals(1, info.freezesUsedInWeekOf(day(-5)))
+        assertEquals(0, info.freezesUsedInWeekOf(day(0)))
+        assertEquals(info.week, info.weekOf(day(1)))
+    }
+
+    @Test
+    fun weekOfAFutureDateHasOnlyDaysAhead() {
+        val info = calc(challenge(0, ON_TIME, OPEN), today = 1)
+
+        val nextWeek = info.weekOf(day(9))
+
+        assertEquals(day(7), nextWeek.first().first)
+        assertTrue(nextWeek.all { it.second == null })
+    }
 }
