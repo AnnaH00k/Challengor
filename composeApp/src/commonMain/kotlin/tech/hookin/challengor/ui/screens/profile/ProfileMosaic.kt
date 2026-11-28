@@ -8,6 +8,7 @@ import tech.hookin.challengor.data.photosOf
 import tech.hookin.challengor.data.progressOf
 import tech.hookin.challengor.domain.ProgressStatus
 import tech.hookin.challengor.model.ProgressPhoto
+import tech.hookin.challengor.ui.components.mosaic.photoAspect
 
 /** One tile of the profile's photo mosaic. */
 sealed interface MosaicTile {
@@ -44,9 +45,6 @@ sealed interface MosaicTile {
 private const val EXTRA_PHOTOS_PER_CHALLENGE = 2
 private const val MAX_TILES = 30
 
-private fun photoAspect(photo: ProgressPhoto): Float =
-    if (photo.width <= 0) 1f else (photo.height.toFloat() / photo.width).coerceIn(0.75f, 1.5f)
-
 /**
  * A Tumblr-like mix of the user's challenges, most recently active first: a titled cover per challenge
  * followed by up to [EXTRA_PHOTOS_PER_CHALLENGE] more of its newest photos. Left challenges are skipped.
@@ -71,15 +69,3 @@ fun LocalState.mosaicOf(userId: String, today: LocalDate): List<MosaicTile> =
                 newestFirst.drop(1).take(EXTRA_PHOTOS_PER_CHALLENGE).map { MosaicTile.Extra(challenge.id, it) }
         }
         .take(MAX_TILES)
-
-/** Splits [tiles] over [columns] columns, always adding to the shortest one, so the columns end evenly. */
-fun staggered(tiles: List<MosaicTile>, columns: Int = 2): List<List<MosaicTile>> {
-    val result = List(columns) { mutableListOf<MosaicTile>() }
-    val heights = FloatArray(columns)
-    tiles.forEach { tile ->
-        val shortest = heights.indices.minBy { heights[it] }
-        result[shortest] += tile
-        heights[shortest] += tile.aspect
-    }
-    return result
-}

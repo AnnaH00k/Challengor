@@ -74,6 +74,8 @@ import tech.hookin.challengor.ui.components.rewardedAdsAvailable
 import tech.hookin.challengor.ui.components.diary.DayDiaryRow
 import tech.hookin.challengor.ui.components.diary.DiaryActions
 import tech.hookin.challengor.ui.components.diary.DiaryDayCard
+import tech.hookin.challengor.ui.components.diary.JourneyMosaic
+import tech.hookin.challengor.ui.components.diary.JourneyTitle
 import tech.hookin.challengor.ui.screens.today.DayChecklist
 import tech.hookin.challengor.ui.screens.today.DayTaskList
 import tech.hookin.challengor.ui.screens.today.TimerActions
@@ -102,6 +104,7 @@ fun ChallengeDetailScreen(
     onEdit: () -> Unit,
     onOpenTimeStats: () -> Unit = {},
     onShareDay: (participationId: String, date: LocalDate) -> Unit = { _, _ -> },
+    onShareJourney: (participationId: String) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -220,6 +223,12 @@ fun ChallengeDetailScreen(
                             Text("Time statistics", modifier = Modifier.padding(start = 8.dp))
                         }
                     }
+                }
+                if (!state.journey.isEmpty) {
+                    item(key = "journey-title") {
+                        JourneyTitle(state.journey, onShare = { onShareJourney(checklist.participation.id) })
+                    }
+                    item(key = "journey") { JourneyMosaic(state.journey, onDeletePhoto = { viewModel.deletePhoto(it.id) }) }
                 }
                 item { SectionTitle("Diary") }
                 if (state.diary.isEmpty()) {

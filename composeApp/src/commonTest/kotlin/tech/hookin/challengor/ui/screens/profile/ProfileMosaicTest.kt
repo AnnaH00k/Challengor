@@ -58,11 +58,4 @@ class ProfileMosaicTest {
         app.diary.addPhoto(participationOf(walk).id, clock.today(), byteArrayOf(1))
         assertEquals(walk, app.store.current.mosaicOf(me.id, clock.today()).first().challengeId)
     }
-
-    @Test
-    fun staggeredFillsTheShorterColumn() {
-        val tall = MosaicTile.Typographic("a", "A", "")
-        val columns = staggered(listOf(tall, tall, tall))
-        assertEquals(listOf(2, 1), columns.map { it.size })
-    }
 }

@@ -21,8 +21,10 @@ import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.model.UserProfile
 import tech.hookin.challengor.ui.components.diary.DiaryActions
 import tech.hookin.challengor.ui.components.diary.DiaryDay
+import tech.hookin.challengor.ui.components.diary.Journey
 import tech.hookin.challengor.ui.components.diary.diaryActionsFor
 import tech.hookin.challengor.ui.components.diary.diaryOf
+import tech.hookin.challengor.ui.components.diary.journeyOf
 import tech.hookin.challengor.ui.screens.today.DayChecklist
 import tech.hookin.challengor.ui.screens.today.TimerActions
 import tech.hookin.challengor.ui.screens.today.checklistFor
@@ -44,6 +46,8 @@ data class ChallengeDetailUiState(
     val checklist: DayChecklist? = null,
     /** The viewer's diary of this challenge: days with a note or photo, newest first. */
     val diary: List<DiaryDay> = emptyList(),
+    /** All the viewer's photos of this challenge, oldest first; empty unless they take part. */
+    val journey: Journey = Journey(),
 ) {
     /** The challenge has a task tracked with a timer, so it has time statistics. */
     val hasTimedTasks: Boolean get() = tasksByDay.values.any { tasks -> tasks.any { it.timed && it.isMeasurable } }
@@ -133,6 +137,7 @@ class ChallengeDetailViewModel(
             isSample = SampleData.isSample(challenge.id),
             checklist = if (participation != null && day != null) state.checklistFor(participation, day, today) else null,
             diary = participation?.let { state.diaryOf(it, today) }.orEmpty(),
+            journey = participation?.let { state.journeyOf(it, today) } ?: Journey(),
         )
     }
 }
