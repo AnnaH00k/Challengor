@@ -1,8 +1,10 @@
 package tech.hookin.challengor.ui.screens.challenge
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.LocalState
@@ -17,6 +19,10 @@ import tech.hookin.challengor.model.CatchUpMode
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.model.UserProfile
+import tech.hookin.challengor.ui.components.diary.DiaryActions
+import tech.hookin.challengor.ui.components.diary.DiaryDay
+import tech.hookin.challengor.ui.components.diary.diaryActionsFor
+import tech.hookin.challengor.ui.components.diary.diaryOf
 import tech.hookin.challengor.ui.screens.today.DayChecklist
 import tech.hookin.challengor.ui.screens.today.TimerActions
 import tech.hookin.challengor.ui.screens.today.checklistFor
@@ -36,6 +42,8 @@ data class ChallengeDetailUiState(
     val isSample: Boolean = false,
     /** Set when the viewer takes part: the checklist of [selectedDay] incl. overall progress. */
     val checklist: DayChecklist? = null,
+    /** The viewer's diary of this challenge: days with a note or photo, newest first. */
+    val diary: List<DiaryDay> = emptyList(),
 ) {
     /** The challenge has a task tracked with a timer, so it has time statistics. */
     val hasTimedTasks: Boolean get() = tasksByDay.values.any { tasks -> tasks.any { it.timed && it.isMeasurable } }
@@ -89,6 +97,14 @@ class ChallengeDetailViewModel(
     fun timerActions(checklist: DayChecklist): TimerActions =
         timerActionsFor(container, userId, checklist.participation.id, checklist.date)
 
+    /** Note and photos of the selected day; `null` while it can't be edited. */
+    fun diaryActions(checklist: DayChecklist): DiaryActions? =
+        if (checklist.editable) diaryActionsFor(container, viewModelScope, checklist.participation.id, checklist.date) else null
+
+    fun deletePhoto(photoId: String) {
+        viewModelScope.launch { container.diary.deletePhoto(photoId) }
+    }
+
     /** Returns `true` if the challenge was deleted. */
     fun delete(): Boolean = container.challenges.delete(challengeId, userId)
 
@@ -116,6 +132,7 @@ class ChallengeDetailViewModel(
             canJoin = participation == null && challenge.isOpenToJoin(today),
             isSample = SampleData.isSample(challenge.id),
             checklist = if (participation != null && day != null) state.checklistFor(participation, day, today) else null,
+            diary = participation?.let { state.diaryOf(it, today) }.orEmpty(),
         )
     }
 }

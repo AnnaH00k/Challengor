@@ -69,6 +69,8 @@ import tech.hookin.challengor.ui.components.RewardedPlacement
 import tech.hookin.challengor.ui.components.rememberAdGate
 import tech.hookin.challengor.ui.components.rewardedAdsAvailable
 import tech.hookin.challengor.ui.components.SectionTitle
+import tech.hookin.challengor.ui.components.diary.DayDiaryRow
+import tech.hookin.challengor.ui.components.diary.DiaryActions
 import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.screens.challenge.ConfirmDialog
 import tech.hookin.challengor.ui.utils.long
@@ -227,6 +229,7 @@ private fun LazyListScope.dayContent(
                     onToggle = { taskId, done -> viewModel.setDone(item.participation.id, taskId, item.date, done) },
                     onLogAmount = { taskId, amount -> viewModel.logAmount(item.participation.id, taskId, item.date, amount) },
                     timer = viewModel.timerActions(item.participation.id, item.date),
+                    diary = if (item.editable) viewModel.diaryActions(item.participation.id, item.date) else null,
                 )
             }
         }
@@ -369,6 +372,7 @@ private fun ChecklistCard(
     onLogAmount: (taskId: String, amount: Int) -> Unit,
     subtitle: String? = null,
     timer: TimerActions? = null,
+    diary: DiaryActions? = null,
 ) {
     OnCard {
         Card(
@@ -400,6 +404,12 @@ private fun ChecklistCard(
                         Text(if (isToday) "All done for today" else "All done", style = MaterialTheme.typography.labelLarge)
                     }
                 }
+                DayDiaryRow(
+                    note = item.note,
+                    photos = item.photos,
+                    actions = diary,
+                    placeholder = if (isToday) "How did today go?" else "How did this day go?",
+                )
             }
         }
     }
