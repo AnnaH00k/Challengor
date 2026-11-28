@@ -34,8 +34,8 @@ enum class RewardedPlacement(val id: String, val unlocks: String) {
     TODAY_AD_FREE("today_ad_free", "hide the ads on Today until midnight"),
 }
 
-/** Whether rewarded ads can be offered at all; screens hide the offer otherwise. */
-val rewardedAdsAvailable: Boolean get() = AdsConfig.mode != AdMode.OFF
+/** Whether rewarded ads can be offered at all; screens hide the offer otherwise. `false` for ad-free users. */
+val rewardedAdsAvailable: Boolean get() = AdsConfig.activeMode != AdMode.OFF
 
 /**
  * Plays a rewarded ad. [onRewarded] is called only once the ad was watched to the end;
@@ -94,7 +94,7 @@ fun RewardedAdDialog(
 /**
  * Puts a short video ad in front of an action. Call the returned function with the action:
  * the user is asked first, and the action only runs after the ad was watched to the end.
- * Without ads ([AdMode.OFF]) the action runs right away.
+ * Without ads ([AdMode.OFF], or [AdsConfig.adFree]) the action runs right away.
  */
 @Composable
 fun rememberAdGate(placement: RewardedPlacement): (action: () -> Unit) -> Unit {

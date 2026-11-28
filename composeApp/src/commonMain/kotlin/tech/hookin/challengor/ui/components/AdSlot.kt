@@ -11,6 +11,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
@@ -50,6 +53,22 @@ enum class AdMode {
 object AdsConfig {
     var mode: AdMode = AdMode.PLACEHOLDER
 
+    /**
+     * Ad-free hook: `true` while the user has the ad-free subscription (kept in step with the store's
+     * entitlements by [syncAdFree]). Overrides [mode]: no ads anywhere, and ad gates let the action
+     * through right away. Compose state, so screens update as soon as a purchase or expiry comes in.
+     */
+    val adFree: Boolean get() = adFreeState
+
+    fun setAdFree(value: Boolean) {
+        adFreeState = value
+    }
+
+    private var adFreeState by mutableStateOf(false)
+
+    /** What ad spots really show: [mode], or [AdMode.OFF] for ad-free users. Read this, not [mode]. */
+    val activeMode: AdMode get() = if (adFree) AdMode.OFF else mode
+
     /** In the Explore list, one ad after every this many challenges. */
     const val FEED_INTERVAL = 5
 }
@@ -57,7 +76,7 @@ object AdsConfig {
 /** An ad spot. Screens only place this; what is shown inside is decided by [AdsConfig]. */
 @Composable
 fun AdSlot(placement: AdPlacement, format: AdFormat, modifier: Modifier = Modifier) {
-    when (AdsConfig.mode) {
+    when (AdsConfig.activeMode) {
         AdMode.OFF -> Unit
         AdMode.PLACEHOLDER -> AdPlaceholder(placement, format, modifier)
     }

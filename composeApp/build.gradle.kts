@@ -53,6 +53,11 @@ kotlin {
                 withJvm()
                 group("ios")
             }
+            // Android and iOS: the app stores, where purchases go through RevenueCat.
+            group("mobile") {
+                withAndroidTarget()
+                group("ios")
+            }
         }
     }
 
@@ -85,6 +90,9 @@ kotlin {
             implementation(libs.multiplatform.settings.test)
             implementation(libs.kotlinx.coroutinesTest)
         }
+        getByName("mobileMain").dependencies {
+            implementation(libs.revenuecat.purchases)
+        }
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutinesSwing)
@@ -102,6 +110,13 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0"
+        // RevenueCat public SDK key (Google Play app). Empty means purchases show as "not available yet".
+        // Set it in ~/.gradle/gradle.properties or local gradle.properties: revenuecat.android.key=goog_...
+        val revenueCatKey = providers.gradleProperty("revenuecat.android.key").orElse("").get()
+        buildConfigField("String", "REVENUECAT_ANDROID_KEY", "\"$revenueCatKey\"")
+    }
+    buildFeatures {
+        buildConfig = true
     }
     packaging {
         resources {

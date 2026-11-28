@@ -61,6 +61,14 @@ class AppPreferences(private val settings: Settings) {
         _notificationPromptDismissed.value = true
     }
 
+    /**
+     * The last purchase state the store reported, so ads stay off for subscribers when the app starts
+     * offline. Not part of backups: only the store can grant it.
+     */
+    fun cachedEntitlements(): CachedEntitlements? = json.load<CachedEntitlements>(KEY_ENTITLEMENTS)
+
+    fun cacheEntitlements(value: CachedEntitlements) = json.save(KEY_ENTITLEMENTS, value)
+
     private val seenBadgeFlows = mutableMapOf<String, MutableStateFlow<Set<String>?>>()
 
     private fun seenFlow(userId: String) = seenBadgeFlows.getOrPut(userId) {
@@ -102,5 +110,6 @@ class AppPreferences(private val settings: Settings) {
         const val KEY_SEEN_BADGES_PREFIX = "seen_badges_"
         const val KEY_NOTIFICATIONS = "notifications"
         const val KEY_NOTIFICATION_PROMPT_DISMISSED = "notification_prompt_dismissed"
+        const val KEY_ENTITLEMENTS = "entitlements"
     }
 }
