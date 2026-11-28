@@ -130,7 +130,7 @@ private fun StoryWithPhotos(data: ShareCardData, style: ShareCardStyle, photos: 
                 Quote(it, colors, size = 40.sp, maxLines = 3)
             }
             Spacer(Modifier.weight(1f))
-            Footer(data, style, logoSize = 72)
+            Footer(style, logoSize = 72)
         }
     }
 }
@@ -155,7 +155,7 @@ private fun StoryTypographic(data: ShareCardData, style: ShareCardStyle) {
             Quote(it, colors, size = 46.sp, maxLines = 5, align = TextAlign.Center)
         }
         Spacer(Modifier.weight(1f))
-        Footer(data, style, logoSize = 72)
+        Footer(style, logoSize = 72)
     }
 }
 
@@ -178,7 +178,7 @@ private fun SquareWithPhotos(data: ShareCardData, style: ShareCardStyle, photos:
                 Quote(it, colors, size = 30.sp, maxLines = 4)
             }
             Spacer(Modifier.weight(1f))
-            Footer(data, style, logoSize = 56, stacked = true)
+            Footer(style, logoSize = 56)
         }
     }
 }
@@ -204,7 +204,7 @@ private fun SquareTypographic(data: ShareCardData, style: ShareCardStyle) {
             Quote(it, colors, size = 36.sp, maxLines = 3)
         }
         Spacer(Modifier.weight(1f))
-        Footer(data, style, logoSize = 64)
+        Footer(style, logoSize = 64)
     }
 }
 
@@ -353,41 +353,26 @@ private fun RingWithDay(data: ShareCardData, colors: CardColors, diameter: Int, 
     }
 }
 
-/** Logo, word mark and the app's address. [stacked] puts the address below, for narrow columns. */
+/** Logo and word mark. */
 @Composable
-private fun Footer(data: ShareCardData, style: ShareCardStyle, logoSize: Int, stacked: Boolean = false) {
+private fun Footer(style: ShareCardStyle, logoSize: Int) {
     val colors = style.colors
     val logo = painterResource(
         if (style == ShareCardStyle.FOREST) Res.drawable.logo_challengor else Res.drawable.logo_challengor_light,
     )
-    val wordSize = (logoSize * 0.5f).sp
-    val linkSize = (logoSize * 0.36f).sp
-    val wordMark = @Composable {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            // The logo's own background is the card colour, so it needs no clipping.
-            Image(logo, contentDescription = null, modifier = Modifier.size(logoSize.dp))
-            Spacer(Modifier.width((logoSize * 0.2f).dp))
-            Text(
-                "challengor",
-                style = TextStyle(color = colors.content, fontSize = wordSize, fontWeight = FontWeight.Medium, letterSpacing = 0.04.em),
-            )
-        }
-    }
-    val link = @Composable {
-        Text(data.link, style = TextStyle(color = colors.muted, fontSize = linkSize, letterSpacing = 0.02.em), maxLines = 1)
-    }
-    if (stacked) {
-        Column {
-            wordMark()
-            Spacer(Modifier.height(8.dp))
-            link()
-        }
-    } else {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            wordMark()
-            Spacer(Modifier.weight(1f))
-            link()
-        }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        // The logo's own background is the card colour, so it needs no clipping.
+        Image(logo, contentDescription = null, modifier = Modifier.size(logoSize.dp))
+        Spacer(Modifier.width((logoSize * 0.2f).dp))
+        Text(
+            "challengor",
+            style = TextStyle(
+                color = colors.content,
+                fontSize = (logoSize * 0.5f).sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.04.em,
+            ),
+        )
     }
 }
 

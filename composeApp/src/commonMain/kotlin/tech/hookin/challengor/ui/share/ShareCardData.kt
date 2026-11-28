@@ -11,7 +11,6 @@ import tech.hookin.challengor.data.progressOf
 import tech.hookin.challengor.domain.window
 import tech.hookin.challengor.model.MAX_PHOTOS_PER_DAY
 import tech.hookin.challengor.model.ProgressPhoto
-import tech.hookin.challengor.ui.utils.WEB_APP_URL
 import tech.hookin.challengor.ui.utils.safeFileName
 
 /** Size of a share image, in pixels. */
@@ -51,14 +50,9 @@ data class ShareCardData(
     val note: String?,
     /** Photos of [date], oldest first, at most [MAX_PHOTOS_PER_DAY]. */
     val photos: List<ProgressPhoto>,
-    /** Web address printed in the footer, without the scheme. */
-    val link: String = SHARE_LINK,
 ) {
     val hasPhotos: Boolean get() = photos.isNotEmpty()
 }
-
-/** The app's address as printed on share images, e.g. `annah00k.github.io/Challengor`. */
-val SHARE_LINK: String = WEB_APP_URL.removePrefix("https://").removeSuffix("/")
 
 /**
  * The share image content of [date] in the participation [participationId], with progress as of [today].

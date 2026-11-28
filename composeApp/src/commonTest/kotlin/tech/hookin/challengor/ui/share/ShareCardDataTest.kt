@@ -59,8 +59,6 @@ class ShareCardDataTest {
         assertFalse(data.dayComplete)
         assertNull(data.note)
         assertFalse(data.hasPhotos)
-        assertEquals(SHARE_LINK, data.link)
-        assertFalse(data.link.startsWith("https://"))
     }
 
     @Test
