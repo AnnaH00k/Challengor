@@ -21,6 +21,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.navigation.AdminRoute
@@ -28,6 +29,7 @@ import tech.hookin.challengor.ui.navigation.ChallengeRoute
 import tech.hookin.challengor.ui.navigation.CreateChallengeRoute
 import tech.hookin.challengor.ui.navigation.DashboardRoute
 import tech.hookin.challengor.ui.navigation.EditChallengeRoute
+import tech.hookin.challengor.ui.navigation.ShareRoute
 import tech.hookin.challengor.ui.navigation.SupportRoute
 import tech.hookin.challengor.ui.navigation.TimeStatsRoute
 import tech.hookin.challengor.ui.navigation.UserRoute
@@ -45,6 +47,8 @@ import tech.hookin.challengor.ui.screens.profile.ProfileViewModel
 import tech.hookin.challengor.ui.screens.stats.TimeStatsScreen
 import tech.hookin.challengor.ui.screens.support.SupportScreen
 import tech.hookin.challengor.ui.screens.stats.TimeStatsViewModel
+import tech.hookin.challengor.ui.share.ShareScreen
+import tech.hookin.challengor.ui.share.ShareViewModel
 import tech.hookin.challengor.ui.components.BackTopBar
 import tech.hookin.challengor.ui.theme.ChallengorTheme
 import tech.hookin.challengor.ui.theme.PlatformThemeEffect
@@ -134,6 +138,15 @@ fun App(
                             viewModel = viewModel { TimeStatsViewModel(container, me.id, challengeId) },
                             onBack = navController::goBack,
                             onOpenChallengeStats = { navController.navigate(TimeStatsRoute(it)) },
+                        )
+                    }
+                    composable<ShareRoute> { entry ->
+                        if (user == null) return@composable
+                        val route = entry.toRoute<ShareRoute>()
+                        val date = runCatching { LocalDate.parse(route.date) }.getOrNull() ?: return@composable
+                        ShareScreen(
+                            viewModel = viewModel { ShareViewModel(container, route.participationId, date) },
+                            onBack = navController::goBack,
                         )
                     }
                     composable<EditChallengeRoute> { entry ->

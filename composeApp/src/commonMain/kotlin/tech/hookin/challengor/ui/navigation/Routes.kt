@@ -1,5 +1,6 @@
 package tech.hookin.challengor.ui.navigation
 
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 
 // Typed destinations of the app's navigation graph.
@@ -43,3 +44,12 @@ data class EditChallengeRoute(val id: String)
 /** Tracked time of one challenge, or of all challenges together when [challengeId] is `null`. */
 @Serializable
 data class TimeStatsRoute(val challengeId: String? = null)
+
+/**
+ * The share image of one day of a participation. [date] is ISO (`2026-11-28`);
+ * use [shareRoute] to build it from a `LocalDate`.
+ */
+@Serializable
+data class ShareRoute(val participationId: String, val date: String)
+
+fun shareRoute(participationId: String, date: LocalDate) = ShareRoute(participationId, date.toString())
