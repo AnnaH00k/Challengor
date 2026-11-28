@@ -261,7 +261,7 @@ internal fun Title(text: String, colors: CardColors, size: TextUnit, maxLines: I
     )
 }
 
-/** "48% complete · 7-day streak" plus a hairline progress bar. */
+/** "48% complete" plus a hairline progress bar. */
 @Composable
 private fun ProgressLine(data: ShareCardData, colors: CardColors, size: TextUnit) {
     Column(Modifier.fillMaxWidth()) {
@@ -273,19 +273,14 @@ private fun ProgressLine(data: ShareCardData, colors: CardColors, size: TextUnit
     }
 }
 
-/** Percent done and the streak, with a small rust dot when there is a streak to be proud of. */
+/** Percent done, plus "Day complete" behind a small rust dot once every task of the day is done. */
 @Composable
 private fun Stats(data: ShareCardData, colors: CardColors, size: TextUnit, align: TextAlign = TextAlign.Start) {
     val text = buildAnnotatedString {
         append("${data.percent}% complete")
-        val extra = when {
-            data.streak > 0 -> "${data.streak}-day streak"
-            data.dayComplete -> "Day complete"
-            else -> null
-        }
-        if (extra != null) {
+        if (data.dayComplete) {
             withStyle(SpanStyle(color = colors.accent)) { append("   •   ") }
-            append(extra)
+            append("Day complete")
         }
     }
     Text(

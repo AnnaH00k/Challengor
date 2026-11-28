@@ -12,7 +12,9 @@ import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.DayNote
 import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.ProgressPhoto
+import tech.hookin.challengor.model.MAX_STREAK_FREEZES
 import tech.hookin.challengor.model.ScheduleMode
+import tech.hookin.challengor.model.StreakFreeze
 import tech.hookin.challengor.model.TaskCompletion
 import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.model.Timing
@@ -47,7 +49,7 @@ class GamificationTest {
 
     private fun List<BadgeStatus>.of(badge: Badge) = first { it.badge == badge }
 
-    /** Jan 1–3 all done in c1; Jan 5–6 done in c2, then Jan 7–9 missed. */
+    /** Jan 1–3 all done in c1; Jan 5–6 done in c2, then Jan 7–9 missed. Weekly freezes apply until Jan 20. */
     private val state = LocalState(
         challenges = listOf(challenge("c1"), challenge("c2"), challenge("mine", creator = "me")),
         tasks = listOf(task("c1"), task("c2"), task("mine")),
@@ -61,6 +63,7 @@ class GamificationTest {
             ProgressPhoto("ph1", "p1", day(2), null, null, 1, 1, createdAt = 0, updatedAt = 0),
             ProgressPhoto("ph2", "p2", day(5), null, null, 1, 1, createdAt = 0, updatedAt = 0, deleted = true),
         ),
+        adFreezesSince = day(20),
     )
 
     @Test
@@ -71,6 +74,43 @@ class GamificationTest {
         assertEquals(StreakDay.MISSED, info.days[day(8)])
         assertEquals(0, info.current)
         assertEquals(5, info.longest)
+    }
+
+    @Test
+    fun afterTheSwitchOnlyTheUsersEarnedFreezesBridgeMisses() {
+        val switched = state.copy(
+            adFreezesSince = day(1),
+            streakFreezes = listOf(
+                StreakFreeze("f1", "me", earnedOn = day(2)),
+                StreakFreeze("f2", "someone-else", earnedOn = day(2)),
+            ),
+        )
+        val info = switched.streakOf("me", today = day(10), timeZone = utc)
+        assertEquals(StreakDay.FROZEN, info.days[day(7)])
+        assertEquals(StreakDay.MISSED, info.days[day(8)])
+        assertEquals(0, info.freezesAvailable)
+
+        val none = state.copy(adFreezesSince = day(1)).streakOf("me", today = day(10), timeZone = utc)
+        assertEquals(StreakDay.MISSED, none.days[day(7)])
+    }
+
+    @Test
+    fun earningFreezesStopsAtTwoAndStartsAgainOnceOneIsUsed() {
+        val clock = FakeClock(day(5))
+        val app = testContainer(clock = clock)
+        app.store.update { state.copy(adFreezesSince = day(1)) }
+
+        assertTrue(app.gamification.earnFreeze("me"))
+        assertTrue(app.gamification.earnFreeze("me"))
+        assertFalse(app.gamification.earnFreeze("me"), "at most $MAX_STREAK_FREEZES")
+        assertEquals(2, app.store.current.streakOf("me", clock.today(), utc).freezesAvailable)
+        assertEquals(listOf(day(5), day(5)), app.store.current.streakFreezes.map { it.earnedOn })
+
+        // Jan 7 is missed and uses one, so another can be earned.
+        clock.advanceDays(3)
+        assertEquals(1, app.store.current.streakOf("me", clock.today(), utc).freezesAvailable)
+        assertTrue(app.gamification.earnFreeze("me"))
+        assertFalse(app.gamification.earnFreeze("me"))
     }
 
     @Test

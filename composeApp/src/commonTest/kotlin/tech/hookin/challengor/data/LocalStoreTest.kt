@@ -1,6 +1,8 @@
 package tech.hookin.challengor.data
 
 import com.russhwolf.settings.MapSettings
+import kotlinx.datetime.LocalDate
+import tech.hookin.challengor.model.StreakFreeze
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -16,6 +18,37 @@ class LocalStoreTest {
 
         assertEquals("u1", app.store.current.currentUserId)
         assertEquals(LocalState.SCHEMA_VERSION, app.store.current.schemaVersion)
+    }
+
+    @Test
+    fun schemaTwoKeepsWeeklyFreezesForTheDaysBeforeTheUpgrade() {
+        val settings = MapSettings()
+        settings.putString("state_v2", """{"accounts":[],"schemaVersion":2}""")
+        val clock = FakeClock(LocalDate(2026, 11, 28))
+
+        val app = testContainer(settings, clock)
+
+        assertEquals(3, app.store.current.schemaVersion)
+        assertEquals(clock.today(), app.store.current.adFreezesSince)
+        assertTrue(app.store.current.streakFreezes.isEmpty())
+        // Saved, so a later start doesn't move the cutover.
+        clock.advanceDays(5)
+        assertEquals(LocalDate(2026, 11, 28), testContainer(settings, clock).store.current.adFreezesSince)
+    }
+
+    @Test
+    fun schemaThreeIsLoadedAsIs() {
+        val settings = MapSettings()
+        settings.putString(
+            "state_v2",
+            """{"schemaVersion":3,"adFreezesSince":"2026-10-01",""" +
+                """"streakFreezes":[{"id":"f1","userId":"u1","earnedOn":"2026-10-05"}]}""",
+        )
+
+        val state = testContainer(settings).store.current
+
+        assertEquals(LocalDate(2026, 10, 1), state.adFreezesSince)
+        assertEquals(listOf(StreakFreeze("f1", "u1", LocalDate(2026, 10, 5))), state.streakFreezes)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package tech.hookin.challengor.data
 
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.DayNote
@@ -8,6 +9,7 @@ import tech.hookin.challengor.model.ProfileImage
 import tech.hookin.challengor.model.ProgressPhoto
 import tech.hookin.challengor.model.Role
 import tech.hookin.challengor.model.RunningTimer
+import tech.hookin.challengor.model.StreakFreeze
 import tech.hookin.challengor.model.TaskCompletion
 import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.model.TimeEntry
@@ -56,11 +58,19 @@ data class LocalState(
     val photos: List<ProgressPhoto> = emptyList(),
     /** Timelapses made from progress photos; exported videos live in `PhotoStorage` too. */
     val timelapses: List<Timelapse> = emptyList(),
+    /** Streak freezes earned by watching an ad, used ones included; see `StreakCalculator`. */
+    val streakFreezes: List<StreakFreeze> = emptyList(),
+    /**
+     * The day freezes started being earned by ads. Missed days before it keep the old rule of one
+     * free freeze per week, so nobody loses a streak over the switch. `null` = no weekly freezes at all.
+     */
+    val adFreezesSince: LocalDate? = null,
     val currentUserId: String? = null,
     /** Bumped when stored data needs an upgrade step; see `LocalStore.migrate`. */
     val schemaVersion: Int = 1,
 ) {
     companion object {
-        const val SCHEMA_VERSION = 2
+        /** 3: freezes come from ads, see [adFreezesSince]. */
+        const val SCHEMA_VERSION = 3
     }
 }

@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.datetime.LocalDate
 
 /**
  * Holds the [LocalState] in memory, exposes it as a flow and persists every change.
@@ -17,6 +18,7 @@ class LocalStore(
     private val settings: Settings,
     migration: LegacyMigration,
     nowMillis: () -> Long = { 0L },
+    private val today: () -> LocalDate = SystemClock::today,
 ) {
     private val store = JsonSettingsStore(settings)
 
@@ -32,21 +34,27 @@ class LocalStore(
 
     private fun initialState(migration: LegacyMigration, nowMillis: () -> Long): LocalState {
         val raw = settings.getStringOrNull(KEY_STATE)
-            ?: return migrate(migration.migrate(store)).also { store.save(KEY_STATE, it) }
+            ?: return migrate(migration.migrate(store), today()).also { store.save(KEY_STATE, it) }
         val decoded = runCatching { AppJson.decodeFromString<LocalState>(raw) }.getOrNull()
         if (decoded != null) {
-            return migrate(decoded).also { if (it != decoded) store.save(KEY_STATE, it) }
+            return migrate(decoded, today()).also { if (it != decoded) store.save(KEY_STATE, it) }
         }
         settings.putString("$KEY_CORRUPT_PREFIX${nowMillis()}", raw)
-        return LocalState().also { store.save(KEY_STATE, it) }
+        return LocalState(schemaVersion = LocalState.SCHEMA_VERSION).also { store.save(KEY_STATE, it) }
     }
 
-    /** Upgrades state written by an older schema version. */
-    private fun migrate(state: LocalState): LocalState =
-        if (state.schemaVersion >= LocalState.SCHEMA_VERSION) state
-        else state.copy(schemaVersion = LocalState.SCHEMA_VERSION)
-
     internal companion object {
+        /**
+         * Upgrades state written by an older schema version, on [today].
+         * - 3: freezes are only earned by ads from [today] on; missed days before it keep the weekly freeze.
+         */
+        fun migrate(state: LocalState, today: LocalDate): LocalState {
+            if (state.schemaVersion >= LocalState.SCHEMA_VERSION) return state
+            var upgraded = state
+            if (upgraded.schemaVersion < 3) upgraded = upgraded.copy(adFreezesSince = upgraded.adFreezesSince ?: today)
+            return upgraded.copy(schemaVersion = LocalState.SCHEMA_VERSION)
+        }
+
         const val KEY_STATE = "state_v2"
         const val KEY_CORRUPT_PREFIX = "state_v2_corrupt_"
     }

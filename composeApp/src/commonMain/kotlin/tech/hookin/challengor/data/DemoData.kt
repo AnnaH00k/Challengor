@@ -61,7 +61,8 @@ object DemoData {
         val yearAgo = today.minus(DatePeriod(years = 1))
         fun at(date: LocalDate, hour: Int, minute: Int = 0) = millisOf(date, hour, minute, timeZone)
 
-        var state = SampleData.seed(LocalState(), today, now)
+        // The demo year predates earned freezes, so its missed days keep the old weekly freeze.
+        var state = SampleData.seed(LocalState(adFreezesSince = today, schemaVersion = LocalState.SCHEMA_VERSION), today, now)
         val mia = LocalAccount(
             id = USER_ID,
             name = "Mia",

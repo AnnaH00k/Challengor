@@ -164,10 +164,10 @@ class TodayViewModel(
         selectedDate.value = container.clock.today()
     }
 
-    fun leave(challengeId: String) = container.challenges.leave(challengeId, userId)
-
-    /** Only works for the creator; deletes the challenge for everyone. */
-    fun delete(challengeId: String) = container.challenges.delete(challengeId, userId)
+    /** Adds a streak freeze, after the rewarded ad; does nothing at the cap. */
+    fun earnFreeze() {
+        container.gamification.earnFreeze(userId)
+    }
 
     fun setDone(participationId: String, taskId: String, date: LocalDate, done: Boolean) {
         container.challenges.setTaskDone(participationId, taskId, date, done)

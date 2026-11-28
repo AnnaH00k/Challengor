@@ -25,7 +25,7 @@ fun LocalState.streakOf(
     userId: String,
     today: LocalDate,
     timeZone: TimeZone = TimeZone.currentSystemDefault(),
-): StreakInfo = StreakCalculator.calculate(progressesOf(userId, today, timeZone).map { it.second }, today)
+): StreakInfo = streakFrom(progressesOf(userId, today, timeZone), userId, today)
 
 /** Every badge with the user's standing, in [tech.hookin.challengor.domain.Badge] order. */
 fun LocalState.badgesOf(
@@ -58,7 +58,7 @@ fun LocalState.badgeFactsOf(
     val noteDates = notes.filter { it.participationId in mineIds && !it.deleted && it.text.isNotBlank() }.map { it.date }
     val photoDates = photos.filter { it.participationId in mineIds && !it.deleted }.map { it.date }
     val createdDates = challenges.filter { it.creatorId == userId && !it.deleted }.map { it.createdAt.toDate(timeZone) }
-    val streak = StreakCalculator.calculate(progresses.map { it.second }, today)
+    val streak = streakFrom(progresses, userId, today)
 
     return BadgeFacts(
         joined = joined.size,
@@ -79,6 +79,18 @@ fun LocalState.badgeFactsOf(
         ),
     )
 }
+
+/** The streak over [progresses], with the freezes [userId] earned and the old weekly ones before [LocalState.adFreezesSince]. */
+private fun LocalState.streakFrom(
+    progresses: List<Pair<LocalDate, ChallengeProgress>>,
+    userId: String,
+    today: LocalDate,
+): StreakInfo = StreakCalculator.calculate(
+    progresses = progresses.map { it.second },
+    today = today,
+    earnedFreezes = streakFreezes.filter { it.userId == userId }.map { it.earnedOn },
+    weeklyFreezesUntil = adFreezesSince,
+)
 
 /**
  * Progress of every participation of [userId] whose challenge still exists, paired with its end date.

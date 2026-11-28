@@ -7,7 +7,6 @@ import tech.hookin.challengor.data.challenge
 import tech.hookin.challengor.data.notesOf
 import tech.hookin.challengor.data.photosOf
 import tech.hookin.challengor.data.progressOf
-import tech.hookin.challengor.data.streakOf
 import tech.hookin.challengor.domain.DayOutcome
 import tech.hookin.challengor.domain.window
 import tech.hookin.challengor.model.ProgressPhoto
@@ -28,8 +27,6 @@ data class JourneyCardData(
     val fraction: Float,
     /** Can go above 100 when more than planned was done. */
     val percent: Int,
-    /** Days in a row done on time over all challenges, see `streakOf`. */
-    val streak: Int,
     /** Days of this challenge done completely on the day itself. */
     val onTimeDays: Int,
     /** How every day of the window went, first day first; days after today are [DayOutcome.UPCOMING]. */
@@ -61,7 +58,6 @@ fun LocalState.journeyCardData(participationId: String, today: LocalDate): Journ
         totalDays = window.dayCount,
         fraction = progress.fraction,
         percent = progress.percent,
-        streak = streakOf(participation.userId, today).current,
         onTimeDays = progress.spread.onTimeDays,
         outcomes = progress.days.map { it.outcome },
         note = notesOf(participationId)

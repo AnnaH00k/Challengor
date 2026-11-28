@@ -13,7 +13,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,13 +30,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +41,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -60,8 +54,6 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.CheckCircle
 import com.adamglin.phosphoricons.regular.ShareNetwork
-import com.adamglin.phosphoricons.regular.SignOut
-import com.adamglin.phosphoricons.regular.Trash
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -76,11 +68,11 @@ import tech.hookin.challengor.ui.components.SectionTitle
 import tech.hookin.challengor.ui.components.diary.DayDiaryRow
 import tech.hookin.challengor.ui.components.diary.DiaryActions
 import tech.hookin.challengor.ui.components.gamification.StreakChip
+import tech.hookin.challengor.ui.components.gamification.StreakSheet
 import tech.hookin.challengor.ui.components.gamification.StreakWeekStrip
 import tech.hookin.challengor.ui.components.notifications.NotificationPermissionHint
 import tech.hookin.challengor.ui.components.rememberAdGate
 import tech.hookin.challengor.ui.components.rewardedAdsAvailable
-import tech.hookin.challengor.ui.screens.challenge.ConfirmDialog
 import tech.hookin.challengor.ui.theme.OnCard
 import tech.hookin.challengor.ui.theme.neumorphic
 import tech.hookin.challengor.ui.utils.long
@@ -94,9 +86,6 @@ fun TodayScreen(
     onShareDay: (participationId: String, date: LocalDate) -> Unit = { _, _ -> },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var pending by remember { mutableStateOf<Pair<CardAction, DayChecklist>?>(null) }
-    val onAction = { action: CardAction, item: DayChecklist -> pending = action to item }
-
     // One watched video hides the banners on Today until midnight.
     val container = LocalAppContainer.current
     val adFreeOn by container.preferences.todayAdFreeOn.collectAsStateWithLifecycle()
@@ -104,7 +93,11 @@ fun TodayScreen(
     val adGate = rememberAdGate(RewardedPlacement.TODAY_AD_FREE)
     val onHideAds = { adGate { container.preferences.setTodayAdFree(container.clock.today()) } }
 
-    // Horizontal swipes that don't start on a card switch the day; cards consume their own drags first.
+    // Tapping the streak shows it with its freezes; a freeze is earned by watching a video.
+    var streakOpen by remember { mutableStateOf(false) }
+    val freezeGate = rememberAdGate(RewardedPlacement.STREAK_FREEZE)
+
+    // Horizontal swipes switch the day. Cards don't swipe; leaving and deleting live on the challenge page.
     // While dragging, the page follows the finger (with some resistance) and fades slightly.
     val swipeThreshold = with(LocalDensity.current) { DaySwipeThreshold.toPx() }
     val shiftDays by rememberUpdatedState(viewModel::shiftDays)
@@ -149,13 +142,15 @@ fun TodayScreen(
                     alpha = 1f - (abs(dragOffset.value) / size.width).coerceAtMost(0.4f)
                 },
             ) {
-                dayContent(state, viewModel, onAction, onOpenChallenge, onCreate, onExplore, onShareDay, adFree, onHideAds)
+                dayContent(state, viewModel, onOpenChallenge, onCreate, onExplore, onShareDay, adFree, onHideAds) { streakOpen = true }
             }
         }
     }
 
-    pending?.let { (action, item) -> ConfirmCardAction(action, item, viewModel) { pending = null } }
     DiaryShortcut(uiState, viewModel)
+    if (streakOpen) {
+        StreakSheet(uiState.streak, onEarnFreeze = { freezeGate(viewModel::earnFreeze) }, onDismiss = { streakOpen = false })
+    }
 }
 
 /** The new day slides in from the side swiped towards; the old one drifts away, shrinking and fading. */
@@ -173,13 +168,13 @@ private fun dayTransition(forward: Boolean): ContentTransform {
 private fun LazyListScope.dayContent(
     state: TodayUiState,
     viewModel: TodayViewModel,
-    onAction: (CardAction, DayChecklist) -> Unit,
     onOpenChallenge: (String) -> Unit,
     onCreate: () -> Unit,
     onExplore: () -> Unit,
     onShareDay: (participationId: String, date: LocalDate) -> Unit,
     adFree: Boolean,
     onHideAds: () -> Unit,
+    onOpenStreak: () -> Unit,
 ) {
     if (state.isEmpty) {
         item {
@@ -205,7 +200,7 @@ private fun LazyListScope.dayContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
         ) {
-            StreakChip(state.streak)
+            StreakChip(state.streak, onClick = onOpenStreak)
             StreakWeekStrip(state.streak, selected = state.selectedDate, onSelect = viewModel::selectDate)
         }
     }
@@ -246,18 +241,16 @@ private fun LazyListScope.dayContent(
 
     state.active.forEach { item ->
         item(key = item.participation.id) {
-            SwipeableChallengeCard(item, onAction) {
-                ChecklistCard(
-                    item = item,
-                    isToday = state.isTodaySelected,
-                    onOpen = { onOpenChallenge(item.challenge.id) },
-                    onToggle = { taskId, done -> viewModel.setDone(item.participation.id, taskId, item.date, done) },
-                    onLogAmount = { taskId, amount -> viewModel.logAmount(item.participation.id, taskId, item.date, amount) },
-                    onShare = { onShareDay(item.participation.id, item.date) },
-                    timer = viewModel.timerActions(item.participation.id, item.date),
-                    diary = if (item.editable) viewModel.diaryActions(item.participation.id, item.date) else null,
-                )
-            }
+            ChecklistCard(
+                item = item,
+                isToday = state.isTodaySelected,
+                onOpen = { onOpenChallenge(item.challenge.id) },
+                onToggle = { taskId, done -> viewModel.setDone(item.participation.id, taskId, item.date, done) },
+                onLogAmount = { taskId, amount -> viewModel.logAmount(item.participation.id, taskId, item.date, amount) },
+                onShare = { onShareDay(item.participation.id, item.date) },
+                timer = viewModel.timerActions(item.participation.id, item.date),
+                diary = if (item.editable) viewModel.diaryActions(item.participation.id, item.date) else null,
+            )
         }
         adAfter(item.participation.id)
     }
@@ -266,107 +259,23 @@ private fun LazyListScope.dayContent(
         item { SectionTitle("Starting soon") }
         state.upcoming.forEach { item ->
             item(key = "upcoming-" + item.participation.id) {
-                SwipeableChallengeCard(item, onAction) {
-                    ChecklistCard(
-                        item = item,
-                        isToday = false,
-                        onOpen = { onOpenChallenge(item.challenge.id) },
-                        onToggle = { _, _ -> },
-                        onLogAmount = { _, _ -> },
-                        subtitle = "Starts ${item.participation.startDate.long()}",
-                    )
-                }
+                ChecklistCard(
+                    item = item,
+                    isToday = false,
+                    onOpen = { onOpenChallenge(item.challenge.id) },
+                    onToggle = { _, _ -> },
+                    onLogAmount = { _, _ -> },
+                    subtitle = "Starts ${item.participation.startDate.long()}",
+                )
             }
             adAfter("upcoming-" + item.participation.id)
         }
     }
 }
 
-@Composable
-private fun ConfirmCardAction(action: CardAction, item: DayChecklist, viewModel: TodayViewModel, onClose: () -> Unit) {
-    when (action) {
-        CardAction.DELETE -> ConfirmDialog(
-            title = "Delete challenge?",
-            text = "All data for \"${item.challenge.title}\" will be lost – for you and everyone taking part. This can't be undone.",
-            confirmLabel = "Delete",
-            onConfirm = { onClose(); viewModel.delete(item.challenge.id) },
-            onDismiss = onClose,
-        )
-        CardAction.LEAVE -> ConfirmDialog(
-            title = "Leave challenge?",
-            text = "\"${item.challenge.title}\" will disappear from your Today page. " +
-                "You can join again any time from the challenge page and start fresh.",
-            confirmLabel = "Leave",
-            onConfirm = { onClose(); viewModel.leave(item.challenge.id) },
-            onDismiss = onClose,
-        )
-    }
-}
-
 private val DaySwipeThreshold = 72.dp
 private const val DragResistance = 0.5f
 internal const val DayTransitionMillis = 300
-
-private enum class CardAction { LEAVE, DELETE }
-
-/**
- * Swipe right to leave; swipe left to delete your own challenge (or leave someone else's).
- * The card always snaps back – the action only happens after the confirm dialog.
- */
-@Composable
-private fun SwipeableChallengeCard(
-    item: DayChecklist,
-    onAction: (CardAction, DayChecklist) -> Unit,
-    content: @Composable () -> Unit,
-) {
-    val state = rememberSwipeToDismissBoxState(positionalThreshold = { it * 0.4f })
-    fun actionFor(direction: SwipeToDismissBoxValue) =
-        if (direction == SwipeToDismissBoxValue.EndToStart && item.isOwn) CardAction.DELETE else CardAction.LEAVE
-
-    // A completed swipe asks for confirmation and puts the card straight back.
-    LaunchedEffect(state.currentValue) {
-        val direction = state.currentValue
-        if (direction != SwipeToDismissBoxValue.Settled) {
-            onAction(actionFor(direction), item)
-            state.reset()
-        }
-    }
-
-    SwipeToDismissBox(
-        state = state,
-        backgroundContent = {
-            val direction = state.dismissDirection
-            if (direction != SwipeToDismissBoxValue.Settled) {
-                val delete = actionFor(direction) == CardAction.DELETE
-                val colors = MaterialTheme.colorScheme
-                val tint = if (delete) colors.onErrorContainer else colors.onSecondaryContainer
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(CardDefaults.shape)
-                        .background(if (delete) colors.errorContainer else colors.secondaryContainer)
-                        .padding(horizontal = 24.dp),
-                    contentAlignment = if (direction == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(
-                            imageVector = if (delete) PhosphorIcons.Regular.Trash else PhosphorIcons.Regular.SignOut,
-                            contentDescription = null,
-                            tint = tint,
-                        )
-                        Text(
-                            text = if (delete) "Delete" else "Leave",
-                            color = tint,
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
-                }
-            }
-        },
-    ) {
-        content()
-    }
-}
 
 @Composable
 private fun DayProgress(state: TodayUiState) {

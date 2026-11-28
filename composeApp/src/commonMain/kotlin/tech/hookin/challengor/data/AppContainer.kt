@@ -32,9 +32,10 @@ class AppContainer(
     videoEncoder: VideoEncoder = provideVideoEncoder(),
     billing: BillingClient = NoBilling(),
 ) {
-    val store = LocalStore(settings, LegacyMigration(passwordHasher, clock, AuthRepository::roleFor), clock::nowMillis)
+    val store = LocalStore(settings, LegacyMigration(passwordHasher, clock, AuthRepository::roleFor), clock::nowMillis, clock::today)
     val auth = AuthRepository(store, passwordHasher, clock)
     val challenges = ChallengeRepository(store, clock)
+    val gamification = GamificationRepository(store, clock)
     val preferences = AppPreferences(settings)
     val transfer = TransferRepository(store, preferences, clock)
     val diary = DiaryRepository(store, photoStorage, clock)
@@ -100,7 +101,8 @@ class AppContainer(
     /** Wipes everything stored on this device (photo files included) and starts fresh, with the sample challenges again. */
     fun deleteAllData() {
         val before = store.current
-        store.update { SampleData.seed(LocalState(), clock.today(), clock.nowMillis()) }
+        // A fresh start has no streak from before, so no weekly freezes either.
+        store.update { SampleData.seed(LocalState(schemaVersion = LocalState.SCHEMA_VERSION), clock.today(), clock.nowMillis()) }
         backgroundScope.launch {
             diary.deleteFiles(before.photos)
             profilePictures.deleteFiles(before.accounts)
