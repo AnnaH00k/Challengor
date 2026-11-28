@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		A1C0DE00000000000000AA02 /* CountdownWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1C0DE00000000000000AA01 /* CountdownWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AD5A0000000000000000AA03 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = AD5A0000000000000000AA02 /* GoogleMobileAds */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -98,6 +99,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AD5A0000000000000000AA03 /* GoogleMobileAds in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -155,6 +157,7 @@
 			);
 			name = iosApp;
 			packageProductDependencies = (
+				AD5A0000000000000000AA02 /* GoogleMobileAds */,
 			);
 			productName = iosApp;
 			productReference = 0EF4F167B6CBF3256B226094 /* Challengor.app */;
@@ -210,6 +213,9 @@
 			);
 			mainGroup = 4FE48D1C3FD2C97873B5577D;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				AD5A0000000000000000AA01 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 8B6789AC340F77379BDCE9DE /* Products */;
 			projectDirPath = "";
@@ -540,6 +546,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		AD5A0000000000000000AA01 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/swift-package-manager-google-mobile-ads.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.0.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		AD5A0000000000000000AA02 /* GoogleMobileAds */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AD5A0000000000000000AA01 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */;
+			productName = GoogleMobileAds;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = F908F2E65C53CFB884061F11 /* Project object */;
 }
