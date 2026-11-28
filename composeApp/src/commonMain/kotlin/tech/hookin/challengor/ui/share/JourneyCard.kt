@@ -253,14 +253,13 @@ private fun Bar(fraction: Float, colors: CardColors) {
 }
 
 /**
- * "38% complete • 7-day streak • 9 days on time", leaving out what is zero. [stacked] puts the
+ * "38% complete • 9 days on time", leaving out what is zero. [stacked] puts the
  * percentage on a line of its own, for narrow columns.
  */
 @Composable
 private fun JourneyStats(data: JourneyCardData, colors: CardColors, size: TextUnit, stacked: Boolean = false) {
     val parts = listOfNotNull(
         "${data.percent}% complete",
-        data.streak.takeIf { it > 0 }?.let { "$it-day streak" },
         data.onTimeDays.takeIf { it > 0 }?.let { if (it == 1) "1 day on time" else "$it days on time" },
     )
     val text = buildAnnotatedString {

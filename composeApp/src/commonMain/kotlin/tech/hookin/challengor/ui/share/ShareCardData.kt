@@ -2,7 +2,6 @@ package tech.hookin.challengor.ui.share
 
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
-import tech.hookin.challengor.data.streakOf
 import tech.hookin.challengor.data.LocalState
 import tech.hookin.challengor.data.challenge
 import tech.hookin.challengor.data.noteOf
@@ -42,8 +41,6 @@ data class ShareCardData(
     val fraction: Float,
     /** Can go above 100 when more than planned was done. */
     val percent: Int,
-    /** Days in a row done on time, see `SpreadStats.currentOnTimeStreak`. */
-    val streak: Int,
     /** Every task of [date] is done. */
     val dayComplete: Boolean,
     /** The day's diary line, `null` if there is none. */
@@ -73,7 +70,6 @@ fun LocalState.shareCardData(participationId: String, date: LocalDate, today: Lo
         totalDays = window.dayCount,
         fraction = progress.fraction,
         percent = progress.percent,
-        streak = streakOf(participation.userId, today).current,
         dayComplete = progress.days.find { it.date == day }?.isComplete == true,
         note = noteOf(participationId, day)?.text?.trim()?.takeIf { it.isNotEmpty() },
         photos = photosOf(participationId, day).take(MAX_PHOTOS_PER_DAY),

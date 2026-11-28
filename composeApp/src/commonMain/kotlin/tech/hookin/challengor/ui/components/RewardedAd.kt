@@ -32,6 +32,7 @@ enum class RewardedPlacement(val id: String, val unlocks: String) {
     FILE_IMPORT("file_import", "import a file"),
     JOIN_CHALLENGE("join_challenge", "join this challenge"),
     TODAY_AD_FREE("today_ad_free", "hide the ads on Today until midnight"),
+    STREAK_FREEZE("streak_freeze", "get a streak freeze"),
 }
 
 /**

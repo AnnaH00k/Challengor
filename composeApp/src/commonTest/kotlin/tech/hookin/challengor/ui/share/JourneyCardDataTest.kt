@@ -64,7 +64,6 @@ class JourneyCardDataTest {
         assertEquals(1, data.currentDay)
         assertEquals(5, data.totalDays)
         assertEquals(0, data.percent)
-        assertEquals(0, data.streak)
         assertEquals(0, data.onTimeDays)
         assertEquals(listOf(DayOutcome.OPEN) + List(4) { DayOutcome.UPCOMING }, data.outcomes)
         assertNull(data.note)
@@ -83,8 +82,6 @@ class JourneyCardDataTest {
         assertEquals(40, data.percent)
         assertEquals(0.4f, data.fraction, 0.001f)
         assertEquals(2, data.onTimeDays)
-        // The weekly freeze bridges the missed day.
-        assertEquals(2, data.streak)
         assertEquals(
             listOf(DayOutcome.ON_TIME, DayOutcome.MISSED, DayOutcome.ON_TIME, DayOutcome.UPCOMING, DayOutcome.UPCOMING),
             data.outcomes,

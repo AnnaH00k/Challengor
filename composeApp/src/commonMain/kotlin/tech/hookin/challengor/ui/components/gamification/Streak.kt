@@ -8,11 +8,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,15 +37,18 @@ import com.adamglin.phosphoricons.regular.Snowflake
 import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.domain.StreakDay
 import tech.hookin.challengor.domain.StreakInfo
+import tech.hookin.challengor.model.MAX_STREAK_FREEZES
+import tech.hookin.challengor.ui.components.rewardedAdsAvailable
 import tech.hookin.challengor.ui.theme.ChallengorColors
 import tech.hookin.challengor.ui.utils.plural
 
 /**
  * Slim pill with a flame and the current streak. Rust while today still needs doing, the primary
- * colour (sage on the dark theme) once it is done. A small snowflake shows that this week's freeze was used.
+ * colour (sage on the dark theme) once it is done. A small snowflake shows that a freeze bridged a day
+ * this week. With [onClick] the chip opens more, e.g. the [StreakSheet].
  */
 @Composable
-fun StreakChip(info: StreakInfo, modifier: Modifier = Modifier) {
+fun StreakChip(info: StreakInfo, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
     val accent = when {
         info.todayDone -> colors.primary
@@ -53,8 +60,9 @@ fun StreakChip(info: StreakInfo, modifier: Modifier = Modifier) {
         if (info.todayOpen) append(", today still open")
         if (info.freezeUsedThisWeek) append(", freeze used this week")
     }
+    val tap = if (onClick != null) Modifier.clip(CircleShape).clickable(onClick = onClick) else Modifier
     Surface(
-        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = description },
+        modifier = modifier.then(tap).semantics(mergeDescendants = true) { contentDescription = description },
         shape = CircleShape,
         color = colors.surface,
         contentColor = colors.onSurface,
@@ -141,6 +149,67 @@ private fun StreakDot(day: StreakDay?) {
             Box(Modifier.size(4.dp).clip(CircleShape).background(colors.onSurface.copy(alpha = 0.25f)))
         }
         null -> Box(dot.border(1.dp, colors.outlineVariant, CircleShape))
+    }
+}
+
+/**
+ * The streak with its week, best run and freezes, as a bottom sheet. [onEarnFreeze] gets another
+ * freeze (behind a rewarded ad); its button is hidden once [MAX_STREAK_FREEZES] are held.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StreakSheet(info: StreakInfo, onEarnFreeze: () -> Unit, onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("${plural(info.current, "day")} streak", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "Best: ${plural(info.longest, "day")}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                )
+            }
+            StreakWeekStrip(info)
+            StreakFreezes(info, onEarnFreeze)
+        }
+    }
+}
+
+/**
+ * "1/2 freezes" with what a freeze does and, below the cap, a button to earn one. Without rewarded
+ * ads (ad-free, or no ads on this platform) the button gives the freeze right away.
+ */
+@Composable
+fun StreakFreezes(info: StreakInfo, onEarnFreeze: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.semantics(mergeDescendants = true) {
+                contentDescription = "${info.freezesAvailable} of $MAX_STREAK_FREEZES streak freezes"
+            },
+        ) {
+            Icon(PhosphorIcons.Regular.Snowflake, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.primary)
+            Text(
+                "${info.freezesAvailable}/$MAX_STREAK_FREEZES freezes",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Text(
+            "A freeze saves your streak on a day you miss. You can hold $MAX_STREAK_FREEZES at a time.",
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.onSurface.copy(alpha = 0.7f),
+        )
+        if (info.canEarnFreeze) {
+            OutlinedButton(onClick = onEarnFreeze) {
+                Text(if (rewardedAdsAvailable) "Watch an ad for a freeze" else "Get a freeze")
+            }
+        }
     }
 }
 

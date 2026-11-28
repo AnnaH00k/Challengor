@@ -55,14 +55,13 @@ class ShareCardDataTest {
         assertEquals(1, data.dayNumber)
         assertEquals(5, data.totalDays)
         assertEquals(0, data.percent)
-        assertEquals(0, data.streak)
         assertFalse(data.dayComplete)
         assertNull(data.note)
         assertFalse(data.hasPhotos)
     }
 
     @Test
-    fun progressAndStreakFollowTickedDays() {
+    fun progressFollowsTickedDays() {
         val p = joined()
         tick(p)
         clock.advanceDays(1)
@@ -71,7 +70,6 @@ class ShareCardDataTest {
         assertEquals(2, data.dayNumber)
         assertEquals(40, data.percent)
         assertEquals(0.4f, data.fraction, 0.001f)
-        assertEquals(2, data.streak)
         assertTrue(data.dayComplete)
     }
 

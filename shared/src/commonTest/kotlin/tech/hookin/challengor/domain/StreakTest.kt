@@ -10,13 +10,17 @@ import tech.hookin.challengor.domain.DayOutcome.PARTLY_DONE
 import tech.hookin.challengor.domain.DayOutcome.REST
 import tech.hookin.challengor.domain.DayOutcome.SPREAD
 import tech.hookin.challengor.domain.DayOutcome.UPCOMING
+import tech.hookin.challengor.model.MAX_STREAK_FREEZES
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The overall streak: any challenge done counts, today open is fine, one freeze per ISO week. */
+/**
+ * The overall streak: any challenge done counts, today open is fine. Missed days are bridged by one
+ * freeze per ISO week before the switch to earned freezes, and by earned freezes after it.
+ */
 class StreakTest {
     /** A Monday. */
     private val mon = LocalDate(2026, 11, 23)
@@ -30,8 +34,16 @@ class StreakTest {
         },
     )
 
-    private fun calc(vararg progresses: ChallengeProgress, today: Int, freezes: Int = 1) =
-        StreakCalculator.calculate(progresses.toList(), day(today), freezes)
+    /**
+     * [earned] are the days freezes were earned on. Weekly freezes apply before day [weeklyUntil];
+     * by default that is far ahead, so the older tests below check the weekly rule.
+     */
+    private fun calc(
+        vararg progresses: ChallengeProgress,
+        today: Int,
+        earned: List<Int> = emptyList(),
+        weeklyUntil: Int? = 100,
+    ) = StreakCalculator.calculate(progresses.toList(), day(today), earned.map(::day), weeklyUntil?.let(::day))
 
     @Test
     fun noChallengesMeansNoStreak() {
@@ -40,7 +52,8 @@ class StreakTest {
         assertEquals(0, info.longest)
         assertFalse(info.todayDone)
         assertFalse(info.freezeUsedThisWeek)
-        assertEquals(1, info.freezesLeftThisWeek)
+        assertEquals(0, info.freezesAvailable)
+        assertTrue(info.canEarnFreeze)
         assertTrue(info.days.isEmpty())
     }
 
@@ -81,7 +94,6 @@ class StreakTest {
         assertEquals(StreakDay.FROZEN, info.days[day(2)])
         assertEquals(3, info.current, "the frozen day keeps the streak but doesn't add to it")
         assertTrue(info.freezeUsedThisWeek)
-        assertEquals(0, info.freezesLeftThisWeek)
     }
 
     @Test
@@ -131,16 +143,92 @@ class StreakTest {
         val info = calc(challenge(5, ON_TIME, MISSED, ON_TIME), today = 7)
         assertEquals(StreakDay.FROZEN, info.days[day(6)])
         assertFalse(info.freezeUsedThisWeek)
-        assertEquals(1, info.freezesLeftThisWeek)
         assertEquals(2, info.current)
     }
 
     @Test
     fun withoutFreezesEveryMissResets() {
-        val info = calc(challenge(0, ON_TIME, MISSED, ON_TIME), today = 2, freezes = 0)
+        val info = calc(challenge(0, ON_TIME, MISSED, ON_TIME), today = 2, weeklyUntil = null)
         assertEquals(StreakDay.MISSED, info.days[day(1)])
         assertEquals(1, info.current)
-        assertEquals(0, info.freezesLeftThisWeek)
+        assertEquals(0, info.freezesAvailable)
+    }
+
+    @Test
+    fun weeklyFreezesStopAtTheCutover() {
+        // Missed Tuesday (before the switch on Wednesday) is bridged; missed Thursday is not.
+        val info = calc(challenge(0, ON_TIME, MISSED, ON_TIME, MISSED, ON_TIME), today = 4, weeklyUntil = 2)
+        assertEquals(StreakDay.FROZEN, info.days[day(1)])
+        assertEquals(StreakDay.MISSED, info.days[day(3)])
+        assertEquals(1, info.current)
+    }
+
+    @Test
+    fun afterTheCutoverAnEarnedFreezeBridgesAMiss() {
+        // The weekly freeze of this week was never used, but it doesn't count any more.
+        val info = calc(challenge(0, ON_TIME, ON_TIME, MISSED, ON_TIME), today = 3, earned = listOf(0), weeklyUntil = 0)
+        assertEquals(StreakDay.FROZEN, info.days[day(2)])
+        assertEquals(3, info.current)
+        assertTrue(info.freezeUsedThisWeek)
+        assertEquals(0, info.freezesAvailable)
+    }
+
+    @Test
+    fun earnedFreezesAreUsedOldestFirstAndTheRestStaysAvailable() {
+        // Earned on day 0, 3 and 5; a miss on day 4 uses the one of day 0, not the newer one of day 3.
+        val info = calc(
+            challenge(0, ON_TIME, ON_TIME, ON_TIME, ON_TIME, MISSED, ON_TIME, MISSED, ON_TIME),
+            today = 7,
+            earned = listOf(5, 0, 3),
+            weeklyUntil = 0,
+        )
+        assertEquals(StreakDay.FROZEN, info.days[day(4)])
+        assertEquals(StreakDay.FROZEN, info.days[day(6)])
+        assertEquals(6, info.current)
+        assertEquals(1, info.freezesAvailable)
+        assertTrue(info.canEarnFreeze)
+    }
+
+    @Test
+    fun aFreezeEarnedAfterTheMissedDayDoesNotBridgeIt() {
+        val info = calc(challenge(0, ON_TIME, ON_TIME, MISSED, ON_TIME), today = 3, earned = listOf(3), weeklyUntil = 0)
+        assertEquals(StreakDay.MISSED, info.days[day(2)])
+        assertEquals(1, info.current)
+        assertEquals(1, info.freezesAvailable, "the freeze is kept for a later miss")
+    }
+
+    @Test
+    fun aFreezeEarnedOnTheMissedDayItselfBridgesIt() {
+        val info = calc(challenge(0, ON_TIME, MISSED, ON_TIME), today = 2, earned = listOf(1), weeklyUntil = 0)
+        assertEquals(StreakDay.FROZEN, info.days[day(1)])
+        assertEquals(2, info.current)
+    }
+
+    @Test
+    fun earnedFreezesAreNotSpentWithoutAStreak() {
+        val info = calc(challenge(0, MISSED, MISSED, ON_TIME, MISSED, OPEN), today = 4, earned = listOf(0, 0), weeklyUntil = 0)
+        assertEquals(StreakDay.MISSED, info.days[day(0)])
+        assertEquals(StreakDay.MISSED, info.days[day(1)])
+        assertEquals(StreakDay.FROZEN, info.days[day(3)])
+        assertEquals(1, info.current)
+        assertEquals(1, info.freezesAvailable)
+    }
+
+    @Test
+    fun twoMissesInARowUseTwoEarnedFreezes() {
+        val info = calc(challenge(0, ON_TIME, MISSED, MISSED, ON_TIME), today = 3, earned = listOf(0, 0), weeklyUntil = 0)
+        assertEquals(StreakDay.FROZEN, info.days[day(1)])
+        assertEquals(StreakDay.FROZEN, info.days[day(2)])
+        assertEquals(2, info.current)
+        assertEquals(0, info.freezesAvailable)
+    }
+
+    @Test
+    fun noMoreFreezesCanBeEarnedAtTheCap() {
+        val info = calc(challenge(0, ON_TIME), today = 0, earned = listOf(0, 0), weeklyUntil = 0)
+        assertEquals(MAX_STREAK_FREEZES, info.freezesAvailable)
+        assertFalse(info.canEarnFreeze)
+        assertEquals(2, StreakInfo.empty(day(0), freezesAvailable = 2).freezesAvailable)
     }
 
     @Test

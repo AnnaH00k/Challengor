@@ -63,6 +63,7 @@ object ImportLimits {
     const val MAX_NOTES = 200_000
     const val MAX_PHOTOS = 100_000
     const val MAX_TIMELAPSES = 10_000
+    const val MAX_FREEZE_ENTRIES = 10_000
 }
 
 private val SAFE_ID = Regex("^[A-Za-z0-9_:.-]{1,${ImportLimits.MAX_ID_LENGTH}}$")
@@ -125,6 +126,7 @@ internal fun sanitizeBackupState(
         check(state.notes.size, MAX_NOTES, "diary notes")
         check(state.photos.size, MAX_PHOTOS, "photos")
         check(state.timelapses.size, MAX_TIMELAPSES, "timelapses")
+        check(state.streakFreezes.size, MAX_FREEZE_ENTRIES, "streak freezes")
     }
     if (reasons.isNotEmpty()) return null
 
@@ -182,6 +184,9 @@ internal fun sanitizeBackupState(
         .flatMap { day -> day.filter { !it.deleted }.take(MAX_PHOTOS_PER_DAY) + day.filter { it.deleted } }
         .also { skipped += validPhotos.size - it.size }
     val timelapses = sanitizeTimelapses(state.timelapses, participations, photos).also { skipped += it.skipped }.kept
+    val streakFreezes = state.streakFreezes
+        .keep { isSafeId(it.id) && it.userId in accountIds }
+        .distinctBy { it.id }
     val runningTimers = state.runningTimers
         .keep { it.participationId in participationIds && it.taskTemplateId in taskIds }
         .distinctBy { timer -> userOfParticipation[timer.participationId] }
@@ -198,6 +203,7 @@ internal fun sanitizeBackupState(
             notes = notes,
             photos = photos,
             timelapses = timelapses,
+            streakFreezes = streakFreezes,
             currentUserId = state.currentUserId?.takeIf { it in accountIds },
         ),
         skipped = skipped,

@@ -21,7 +21,7 @@ enum class AdUnit(val android: String, val ios: String, val rewarded: Boolean = 
     /** Inline banners on Today, My challenges, the challenge page and the time stats. */
     DASHBOARD_INLINE(android = "3565988604", ios = "4687498582"),
 
-    /** Video before exporting, importing or joining. */
+    /** Video before exporting, importing or joining, and for earning a streak freeze. */
     EXPORT_IMPORT_VIDEO(android = "5260158313", ios = "2230670294", rewarded = true),
 
     /** Video that hides the ads on Today until midnight. */
@@ -74,6 +74,7 @@ object AdUnits {
         RewardedPlacement.FILE_EXPORT,
         RewardedPlacement.FILE_IMPORT,
         RewardedPlacement.JOIN_CHALLENGE,
+        RewardedPlacement.STREAK_FREEZE,
         -> AdUnit.EXPORT_IMPORT_VIDEO
         RewardedPlacement.TODAY_AD_FREE -> AdUnit.TODAY_AD_FREE
     }
