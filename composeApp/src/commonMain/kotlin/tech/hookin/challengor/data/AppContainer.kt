@@ -4,6 +4,9 @@ import com.russhwolf.settings.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import tech.hookin.challengor.notifications.NoNotifications
 import tech.hookin.challengor.notifications.NotificationCenter
@@ -21,6 +24,7 @@ class AppContainer(
     photoStorage: PhotoStorage = providePhotoStorage(),
     seedSamples: Boolean = true,
     notificationScheduler: NotificationScheduler = NoNotifications,
+    videoEncoder: VideoEncoder = provideVideoEncoder(),
 ) {
     val store = LocalStore(settings, LegacyMigration(passwordHasher, clock, AuthRepository::roleFor), clock::nowMillis)
     val auth = AuthRepository(store, passwordHasher, clock)
@@ -29,6 +33,7 @@ class AppContainer(
     val transfer = TransferRepository(store, preferences, clock)
     val diary = DiaryRepository(store, photoStorage, clock)
     val profilePictures = ProfilePictureRepository(store, photoStorage, clock)
+    val timelapses = TimelapseRepository(store, photoStorage, videoEncoder, clock)
     val notifications = NotificationCenter(store, preferences, challenges, clock, notificationScheduler)
 
     /** For file work that outlives a screen, e.g. removing photo files after "delete all data". */
@@ -38,11 +43,17 @@ class AppContainer(
         if (seedSamples) seedSamples()
         // Photo files can be missing after a backup restore (app or Android backup); don't show them as empty.
         backgroundScope.launch { forgetMissingFiles() }
+        // A deleted photo must not live on inside an exported timelapse video.
+        backgroundScope.launch {
+            store.state.map { s -> s.photos.count { it.deleted } }.distinctUntilChanged().drop(1)
+                .collect { timelapses.cleanUpVideos() }
+        }
     }
 
     private suspend fun forgetMissingFiles() {
         diary.forgetMissingFiles()
         profilePictures.forgetMissingFiles()
+        timelapses.cleanUpVideos()
     }
 
     /** Restores a backup file; see [TransferRepository.importBackup]. Photo files aren't part of backups yet. */
@@ -79,6 +90,7 @@ class AppContainer(
         backgroundScope.launch {
             diary.deleteFiles(before.photos)
             profilePictures.deleteFiles(before.accounts)
+            timelapses.deleteFiles(before.timelapses)
         }
     }
 }
