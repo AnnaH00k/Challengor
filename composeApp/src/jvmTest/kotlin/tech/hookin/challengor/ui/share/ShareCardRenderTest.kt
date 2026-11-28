@@ -1,5 +1,6 @@
 package tech.hookin.challengor.ui.share
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.geometry.Offset
@@ -15,6 +16,7 @@ import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.decodeToImageBitmap
+import tech.hookin.challengor.domain.DayOutcome
 import tech.hookin.challengor.model.ProgressPhoto
 import tech.hookin.challengor.ui.utils.encodeToPng
 import java.io.File
@@ -61,10 +63,44 @@ class ShareCardRenderTest {
         return bitmap
     }
 
-    private fun capture(format: ShareFormat, style: ShareCardStyle, data: ShareCardData): ByteArray {
+    /** A run of [totalDays] at [currentDay], with a mix of every kind of day so far. */
+    private fun journey(currentDay: Int, totalDays: Int, photoCount: Int, note: String?): JourneyCardData {
+        val pattern = listOf(
+            DayOutcome.ON_TIME, DayOutcome.ON_TIME, DayOutcome.SPREAD, DayOutcome.ON_TIME, DayOutcome.MISSED,
+            DayOutcome.ON_TIME, DayOutcome.REST, DayOutcome.ON_TIME, DayOutcome.PARTLY_DONE, DayOutcome.ON_TIME,
+        )
+        val outcomes = List(totalDays) { day ->
+            when {
+                day + 1 > currentDay -> DayOutcome.UPCOMING
+                day + 1 == currentDay -> DayOutcome.OPEN
+                else -> pattern[day % pattern.size]
+            }
+        }
+        return JourneyCardData(
+            challengeTitle = "Morning walk by the lake",
+            startDate = LocalDate(2026, 11, 1),
+            currentDay = currentDay,
+            totalDays = totalDays,
+            fraction = currentDay * 0.8f / totalDays,
+            percent = currentDay * 80 / totalDays,
+            streak = if (currentDay > 1) 7 else 0,
+            onTimeDays = outcomes.count { it == DayOutcome.ON_TIME },
+            outcomes = outcomes,
+            note = note,
+            photos = List(photoCount) { photo(it) },
+        )
+    }
+
+    private fun capture(format: ShareFormat, style: ShareCardStyle, data: ShareCardData): ByteArray =
+        capture(format, data.photos.size) { ShareCard(data, format, style = style, photos = it) }
+
+    private fun capture(format: ShareFormat, style: ShareCardStyle, data: JourneyCardData): ByteArray =
+        capture(format, data.photos.size) { JourneyCard(data, format, style = style, photos = it) }
+
+    private fun capture(format: ShareFormat, photoCount: Int, card: @Composable (List<ImageBitmap>) -> Unit): ByteArray {
         var layer: GraphicsLayer? = null
         val scale = 0.25f
-        val photos = data.photos.indices.map(::fakePhoto)
+        val photos = List(photoCount, ::fakePhoto)
         val scene = ImageComposeScene(
             width = (format.widthPx * scale).toInt(),
             height = (format.heightPx * scale).toInt(),
@@ -73,7 +109,7 @@ class ShareCardRenderTest {
             val graphicsLayer = rememberGraphicsLayer()
             SideEffect { layer = graphicsLayer }
             CapturedAtFullSize(format.widthPx, format.heightPx, scale, graphicsLayer) {
-                ShareCard(data, format, style = style, photos = photos)
+                card(photos)
             }
         }
         try {
@@ -107,6 +143,28 @@ class ShareCardRenderTest {
             assertEquals(format.heightPx, decoded.height)
             File(outDir, "${format.name.lowercase()}-${style.name.lowercase()}-$photos-${if (note != null) "note" else "plain"}.png")
                 .writeBytes(png)
+        }
+    }
+
+    @Test
+    fun everyJourneyVariantExportsAFullSizePng() {
+        // currentDay, totalDays, note
+        val runs = listOf(
+            Triple(1, 1, null),
+            Triple(1, 7, "First steps."),
+            Triple(12, 30, "Legs are tired, head is clear. The lake was glowing this morning."),
+            Triple(64, 100, null),
+            Triple(100, 100, "Done. Every single morning."),
+        )
+        for (format in ShareFormat.entries) for (style in ShareCardStyle.entries) for (photos in listOf(0, 1, 4, 9)) {
+            for ((current, total, note) in runs) {
+                val png = capture(format, style, journey(current, total, photos, note))
+                val decoded = png.decodeToImageBitmap()
+                assertEquals(format.widthPx, decoded.width)
+                assertEquals(format.heightPx, decoded.height)
+                File(outDir, "journey-${format.name.lowercase()}-${style.name.lowercase()}-$photos-$current-of-$total.png")
+                    .writeBytes(png)
+            }
         }
     }
 
