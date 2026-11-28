@@ -17,19 +17,26 @@ import tech.hookin.challengor.model.ProgressPhoto
 import tech.hookin.challengor.ui.LocalAppContainer
 
 /**
- * The frames of a timelapse for playing in the app. Uses the small previews (about 400 px), which
- * are plenty on a phone screen and decode fast enough for 60 fps.
+ * The frames of a collage video for playing in the app.
  *
- * Decoded frames take far more memory than their JPEG bytes, so only the bytes of all frames are
- * kept, plus up to [DECODED_FRAMES] decoded ones. Short timelapses are therefore fully decoded
- * up front; long ones decode just ahead of the playhead.
+ * Small players use the previews (about 400 px), which decode fast enough for 60 fps. Their bytes are
+ * all kept in memory, so short videos are fully decoded up front and long ones decode as they play.
+ *
+ * With [fullSize] (the full-screen player) the frames are the full photos, sharp on any screen. Those
+ * are read from storage as they play instead of all kept, since hundreds of them would not fit in
+ * memory; a slow decode just holds the frame a little longer.
+ *
+ * Decoded frames take far more memory than their JPEG bytes, so only up to [MAX_DECODED_PIXELS]
+ * pixels of decoded frames are kept, the most recently shown first.
  */
 class TimelapseFrames internal constructor(
     val photos: List<ProgressPhoto>,
     private val diary: DiaryRepository,
+    private val fullSize: Boolean = false,
 ) {
     private val bytes = arrayOfNulls<ByteArray>(photos.size)
     private val decoded = LinkedHashMap<Int, ImageBitmap>()
+    private var decodedPixels = 0L
     private val lock = Mutex()
 
     /** How many frames have been read so far; the player shows progress until all are there. */
@@ -39,11 +46,16 @@ class TimelapseFrames internal constructor(
     val size: Int get() = photos.size
     val isLoaded: Boolean get() = loadedCount >= photos.size
 
-    /** Reads every frame's bytes and decodes the first [DECODED_FRAMES]. */
+    /** Reads every preview's bytes and decodes the first ones; full-size frames are only read when shown. */
     internal suspend fun preload() = withContext(Dispatchers.Default) {
+        if (fullSize) {
+            frame(0)
+            loadedCount = photos.size
+            return@withContext
+        }
         photos.forEachIndexed { index, photo ->
             bytes[index] = runCatching { diary.imageOf(photo, thumbnail = true) }.getOrNull()
-            if (index < DECODED_FRAMES) frame(index)
+            if (decodedPixels < MAX_DECODED_PIXELS) frame(index)
             loadedCount = index + 1
         }
     }
@@ -56,25 +68,40 @@ class TimelapseFrames internal constructor(
             decoded[index] = bitmap
             return@withLock bitmap
         }
-        val data = bytes.getOrNull(index) ?: return@withLock null
+        val data = if (fullSize) {
+            val photo = photos.getOrNull(index) ?: return@withLock null
+            runCatching { diary.imageOf(photo) }.getOrNull()
+        } else {
+            bytes.getOrNull(index)
+        } ?: return@withLock null
         val bitmap = withContext(Dispatchers.Default) { runCatching { data.decodeToImageBitmap() }.getOrNull() }
             ?: return@withLock null
         decoded[index] = bitmap
-        while (decoded.size > DECODED_FRAMES) decoded.remove(decoded.keys.first())
+        decodedPixels += bitmap.pixels()
+        // Always keeps the frame just decoded, however big.
+        while (decodedPixels > MAX_DECODED_PIXELS && decoded.size > 1) {
+            val eldest = decoded.keys.first()
+            decodedPixels -= decoded.remove(eldest)?.pixels() ?: 0
+        }
         bitmap
     }
 
+    private fun ImageBitmap.pixels(): Long = width.toLong() * height
+
     private companion object {
-        /** About 60 MB of 400 x 300 previews. */
-        const val DECODED_FRAMES = 120
+        /** About 60 MB: 120 previews of 400 x 300, or a few full photos. */
+        const val MAX_DECODED_PIXELS = 15_000_000L
     }
 }
 
-/** Frames of [photos], loading in the background; a new list of photos starts over. */
+/**
+ * Frames of [photos], loading in the background; a new list of photos starts over.
+ * [fullSize] plays the full photos instead of the previews, for the full-screen player.
+ */
 @Composable
-fun rememberTimelapseFrames(photos: List<ProgressPhoto>): TimelapseFrames {
+fun rememberTimelapseFrames(photos: List<ProgressPhoto>, fullSize: Boolean = false): TimelapseFrames {
     val diary = LocalAppContainer.current.diary
-    val frames = remember(photos.map { it.id }) { TimelapseFrames(photos, diary) }
+    val frames = remember(photos.map { it.id }, fullSize) { TimelapseFrames(photos, diary, fullSize) }
     LaunchedEffect(frames) { frames.preload() }
     return frames
 }

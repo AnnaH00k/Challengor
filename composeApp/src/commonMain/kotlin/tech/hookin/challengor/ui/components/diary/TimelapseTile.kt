@@ -57,7 +57,7 @@ fun TimelapseTile(item: DiaryTimelapse, modifier: Modifier = Modifier, onClick: 
             Icon(PhosphorIcons.Regular.PlayCircle, contentDescription = null, tint = ChallengorColors.Sage, modifier = Modifier.size(28.dp))
         }
         Column {
-            Text("Timelapse", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            Text("Collage video", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(
                 "${plural(item.frames.size, "photo")} · ${item.timelapse.fps.roundToInt()} fps",
                 style = MaterialTheme.typography.bodySmall,
@@ -82,6 +82,7 @@ fun TimelapseDialog(frames: List<ProgressPhoto>, fps: Float, onDismiss: () -> Un
                 fps = speed,
                 onFpsChange = { speed = it },
                 contentColor = content,
+                fullSize = true,
                 modifier = Modifier.align(Alignment.Center).widthIn(max = 600.dp).padding(16.dp),
             )
             IconButton(

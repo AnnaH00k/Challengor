@@ -49,7 +49,7 @@ data class TimelapseEditorUiState(
 
     val attachedDay: AttachDay? get() = saved?.attachedDate?.let { date -> attachDays.find { it.date == date } }
 
-    fun videoFileName(): String = "${safeFileName(challengeTitle.orEmpty())}-timelapse.mp4"
+    fun videoFileName(): String = "${safeFileName(challengeTitle.orEmpty())}-collage.mp4"
 }
 
 /** What the editor is changing, before it's saved. */
@@ -108,11 +108,15 @@ class TimelapseEditorViewModel(
         return repo.attach(id, date)
     }
 
-    /** Saves pending changes first, then encodes the video in [format]; `null` if that failed. */
+    /**
+     * Saves pending changes first, then encodes the video in [format]; `null` if that failed.
+     * Users with ads get the Challengor watermark in the video.
+     */
     suspend fun exportVideo(format: ShareFormat): ByteArray? {
         if (uiState.value.dirty && save() != null) return null
         val id = draft.value.savedId ?: return null
-        return repo.exportVideo(id, format.widthPx, format.heightPx)
+        val watermark = !container.entitlements.entitlements.value.adFree
+        return repo.exportVideo(id, format.widthPx, format.heightPx, watermark)
     }
 
     suspend fun delete(): Boolean {

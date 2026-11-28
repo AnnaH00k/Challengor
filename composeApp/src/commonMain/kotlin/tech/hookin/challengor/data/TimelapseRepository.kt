@@ -118,14 +118,16 @@ class TimelapseRepository(
     /**
      * The timelapse as an MP4 of [width] x [height], encoded now or reused from the last export.
      * Finishes even if the screen that asked is closed, so no half-written video stays behind.
+     * [watermark] adds the Challengor watermark (users with ads get it); it is part of the saved
+     * video's format, so going ad-free encodes the video again without it.
      * Returns `null` if videos aren't supported here or encoding failed.
      */
-    suspend fun exportVideo(id: String, width: Int, height: Int): ByteArray? {
+    suspend fun exportVideo(id: String, width: Int, height: Int, watermark: Boolean): ByteArray? {
         if (!exportSupported) return null
         val existing = timelapse(id) ?: return null
         val frames = framesOf(existing)
         if (frames.size < MIN_TIMELAPSE_FRAMES) return null
-        val format = "${width}x$height"
+        val format = videoFormatKey(width, height, watermark)
 
         return withContext(NonCancellable + Dispatchers.Default) {
             reusableVideo(existing, frames, format)?.let { return@withContext it }
@@ -136,6 +138,7 @@ class TimelapseRepository(
                 fps = existing.fps,
                 width = width,
                 height = height,
+                watermark = watermark,
             ) ?: return@withContext null
             keepVideo(existing.id, video, format)
             video

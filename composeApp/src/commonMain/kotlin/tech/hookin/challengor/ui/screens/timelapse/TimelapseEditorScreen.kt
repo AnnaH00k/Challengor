@@ -88,12 +88,12 @@ fun TimelapseEditorScreen(viewModel: TimelapseEditorViewModel, onBack: () -> Uni
     Scaffold(
         topBar = {
             BackTopBar(
-                title = if (state.saved == null) "New timelapse" else "Timelapse",
+                title = if (state.saved == null) "New collage video" else "Collage video",
                 onBack = onBack,
                 actions = {
                     if (state.saved != null) {
                         IconButton(onClick = { confirmDelete = true }) {
-                            Icon(PhosphorIcons.Regular.Trash, contentDescription = "Delete timelapse")
+                            Icon(PhosphorIcons.Regular.Trash, contentDescription = "Delete collage video")
                         }
                     }
                 },
@@ -123,7 +123,7 @@ fun TimelapseEditorScreen(viewModel: TimelapseEditorViewModel, onBack: () -> Uni
                         onFormat = { format = it },
                         canShare = shareVideo != null && state.exportSupported,
                         onSave = {
-                            scope.launch { say(viewModel.save()?.message() ?: "Timelapse saved") }
+                            scope.launch { say(viewModel.save()?.message() ?: "Collage video saved") }
                         },
                         onShare = {
                             exporting = true
@@ -152,8 +152,8 @@ fun TimelapseEditorScreen(viewModel: TimelapseEditorViewModel, onBack: () -> Uni
 
     if (confirmDelete) {
         ConfirmDialog(
-            title = "Delete timelapse?",
-            text = "Your photos stay; only the timelapse and its video are removed.",
+            title = "Delete collage video?",
+            text = "Your photos stay; only the collage video is removed.",
             confirmLabel = "Delete",
             onConfirm = {
                 confirmDelete = false
@@ -171,7 +171,7 @@ private fun LazyGridScope.fullWidth(key: String, content: @Composable () -> Unit
 private fun Preview(state: TimelapseEditorUiState, viewModel: TimelapseEditorViewModel) {
     val frames = state.frames
     if (frames.size < MIN_TIMELAPSE_FRAMES) {
-        EmptyState("Pick at least $MIN_TIMELAPSE_FRAMES photos below to see your timelapse.")
+        EmptyState("Pick at least $MIN_TIMELAPSE_FRAMES photos below to see your collage video.")
         return
     }
     TimelapsePlayer(photos = frames, fps = state.fps, onFpsChange = viewModel::setFps)
@@ -191,7 +191,7 @@ private fun Actions(
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
         if (state.photosOff && state.saved == null) {
             Text(
-                "The creator of this challenge turned photos off, so no new timelapses can be made.",
+                "The creator of this challenge turned photos off, so no new collage videos can be made.",
                 color = MaterialTheme.colorScheme.error,
             )
         }
@@ -225,7 +225,7 @@ private fun Actions(
             }
         } else {
             Text(
-                "Videos can be made in the phone apps. Here you can watch your timelapse.",
+                "Videos can be made in the phone apps. Here you can watch your collage video.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -309,7 +309,7 @@ private fun FrameTile(photo: ProgressPhoto, selected: Boolean, onToggle: () -> U
 }
 
 private fun TimelapseError.message(): String = when (this) {
-    TimelapseError.NOT_FOUND -> "This timelapse doesn't exist anymore."
+    TimelapseError.NOT_FOUND -> "This collage video doesn't exist anymore."
     TimelapseError.PHOTOS_OFF -> "Photos are turned off for this challenge."
     TimelapseError.TOO_FEW_FRAMES -> "Pick at least $MIN_TIMELAPSE_FRAMES photos."
 }

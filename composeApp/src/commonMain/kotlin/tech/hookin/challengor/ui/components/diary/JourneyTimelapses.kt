@@ -16,7 +16,7 @@ import com.adamglin.phosphoricons.regular.FilmStrip
 import tech.hookin.challengor.model.MIN_TIMELAPSE_FRAMES
 
 /**
- * Under the journey: the participant's timelapses (tap to edit) and "Create timelapse", which is
+ * Under the journey: the participant's collage videos (tap to edit) and "Create collage video", which is
  * offered from [MIN_TIMELAPSE_FRAMES] photos on and only while the challenge allows photos.
  */
 @Composable
@@ -34,7 +34,7 @@ fun JourneyTimelapses(
         if (canCreate) {
             OutlinedButton(onClick = { onOpen(null) }, modifier = Modifier.fillMaxWidth()) {
                 Icon(PhosphorIcons.Regular.FilmStrip, contentDescription = null)
-                Text("Create timelapse", modifier = Modifier.padding(start = 8.dp))
+                Text("Create collage video", modifier = Modifier.padding(start = 8.dp))
             }
         }
     }

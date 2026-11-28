@@ -47,12 +47,14 @@ import tech.hookin.challengor.ui.theme.ChallengorColors
 import tech.hookin.challengor.ui.utils.short
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlin.time.TimeSource
 
 /**
  * Plays [photos] as a looping timelapse at [fps] frames per second, with play/pause, a scrub bar
  * and a speed slider from 1 to 60 fps. The speed slider changes only [fps] via [onFpsChange]; the
  * caller decides whether that is saved (editor) or just for this viewing (diary).
  * [contentColor] is the colour of the controls, for light pages and the dark full-screen view.
+ * [fullSize] plays the full photos instead of the previews, for the full-screen view.
  */
 @Composable
 fun TimelapsePlayer(
@@ -62,20 +64,26 @@ fun TimelapsePlayer(
     modifier: Modifier = Modifier,
     autoPlay: Boolean = true,
     contentColor: Color = MaterialTheme.colorScheme.onBackground,
+    fullSize: Boolean = false,
 ) {
-    val frames = rememberTimelapseFrames(photos)
+    val frames = rememberTimelapseFrames(photos, fullSize)
     var index by remember(frames) { mutableIntStateOf(0) }
     var playing by remember(frames) { mutableStateOf(autoPlay) }
     var shown by remember(frames) { mutableStateOf<ImageBitmap?>(null) }
     val safeFps = clampTimelapseFps(fps)
     val count = frames.size
 
-    // Plain delay per frame: at up to 60 fps this keeps pace with the screen, and a slow decode just holds the frame.
+    // The next frame is decoded before it's due, so at up to 60 fps this keeps pace with the screen,
+    // and a slow decode (full-size photos) just holds the current frame a little longer.
     LaunchedEffect(frames, playing, safeFps) {
         if (!playing || count < 2) return@LaunchedEffect
         while (isActive) {
-            delay((1000f / safeFps).roundToLong())
-            index = (index + 1) % count
+            val started = TimeSource.Monotonic.markNow()
+            val next = (index + 1) % count
+            frames.frame(next)
+            val wait = (1000f / safeFps).roundToLong() - started.elapsedNow().inWholeMilliseconds
+            if (wait > 0) delay(wait)
+            index = next
         }
     }
     LaunchedEffect(frames, index, frames.loadedCount > index) {
@@ -92,7 +100,7 @@ fun TimelapsePlayer(
             contentAlignment = Alignment.Center,
         ) {
             shown?.let {
-                Image(it, contentDescription = "Timelapse frame", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                Image(it, contentDescription = "Collage video frame", contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
             }
             if (shown == null) CircularProgressIndicator(color = ChallengorColors.Sage)
             photos.getOrNull(index)?.let { photo ->

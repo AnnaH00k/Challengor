@@ -124,7 +124,7 @@ internal fun sanitizeBackupState(
         check(state.timeEntries.size, MAX_TIME_ENTRIES, "time entries")
         check(state.notes.size, MAX_NOTES, "diary notes")
         check(state.photos.size, MAX_PHOTOS, "photos")
-        check(state.timelapses.size, MAX_TIMELAPSES, "timelapses")
+        check(state.timelapses.size, MAX_TIMELAPSES, "collage videos")
     }
     if (reasons.isNotEmpty()) return null
 

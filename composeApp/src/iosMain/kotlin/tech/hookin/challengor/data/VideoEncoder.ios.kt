@@ -25,20 +25,27 @@ import platform.AVFoundation.AVVideoCodecTypeH264
 import platform.AVFoundation.AVVideoCompressionPropertiesKey
 import platform.AVFoundation.AVVideoHeightKey
 import platform.AVFoundation.AVVideoMaxKeyFrameIntervalKey
+import platform.AVFoundation.AVVideoProfileLevelH264HighAutoLevel
+import platform.AVFoundation.AVVideoProfileLevelKey
 import platform.AVFoundation.AVVideoWidthKey
 import platform.CoreGraphics.CGBitmapContextCreate
+import platform.CoreGraphics.CGBlendMode
 import platform.CoreGraphics.CGColorSpaceCreateDeviceRGB
 import platform.CoreGraphics.CGColorSpaceRelease
 import platform.CoreGraphics.CGContextFillRect
 import platform.CoreGraphics.CGContextRelease
+import platform.CoreGraphics.CGContextRestoreGState
+import platform.CoreGraphics.CGContextSaveGState
 import platform.CoreGraphics.CGContextScaleCTM
 import platform.CoreGraphics.CGContextSetInterpolationQuality
 import platform.CoreGraphics.CGContextSetRGBFillColor
 import platform.CoreGraphics.CGContextTranslateCTM
 import platform.CoreGraphics.CGImageAlphaInfo
-import platform.CoreGraphics.kCGInterpolationHigh
+import platform.CoreGraphics.CGPointMake
 import platform.CoreGraphics.CGRectMake
+import platform.CoreGraphics.CGSizeMake
 import platform.CoreGraphics.kCGBitmapByteOrder32Little
+import platform.CoreGraphics.kCGInterpolationHigh
 import platform.CoreMedia.CMTimeMake
 import platform.CoreVideo.CVPixelBufferCreate
 import platform.CoreVideo.CVPixelBufferGetBaseAddress
@@ -52,13 +59,24 @@ import platform.CoreVideo.kCVPixelFormatType_32BGRA
 import platform.CoreVideo.kCVReturnSuccess
 import platform.Foundation.NSData
 import platform.Foundation.NSFileManager
+import platform.Foundation.NSString
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.create
 import platform.Foundation.dataWithContentsOfURL
+import platform.UIKit.NSFontAttributeName
+import platform.UIKit.NSForegroundColorAttributeName
+import platform.UIKit.NSShadow
+import platform.UIKit.NSShadowAttributeName
+import platform.UIKit.UIBezierPath
+import platform.UIKit.UIColor
+import platform.UIKit.UIFont
+import platform.UIKit.UIGraphicsGetCurrentContext
 import platform.UIKit.UIGraphicsPopContext
 import platform.UIKit.UIGraphicsPushContext
 import platform.UIKit.UIImage
+import platform.UIKit.drawAtPoint
+import platform.UIKit.sizeWithAttributes
 import platform.posix.memcpy
 import tech.hookin.challengor.model.newId
 import kotlin.coroutines.cancellation.CancellationException
@@ -70,7 +88,8 @@ actual fun provideVideoEncoder(): VideoEncoder = IosVideoEncoder
 
 /**
  * H.264 via AVAssetWriter: each frame is decoded as a UIImage (which applies the photo's
- * orientation), drawn letterboxed into a BGRA pixel buffer and appended at its frame time.
+ * orientation), drawn letterboxed into a BGRA pixel buffer (plus the watermark) and appended at its
+ * frame time.
  */
 @OptIn(ExperimentalForeignApi::class)
 private object IosVideoEncoder : VideoEncoder {
@@ -85,11 +104,13 @@ private object IosVideoEncoder : VideoEncoder {
         fps: Float,
         width: Int,
         height: Int,
+        watermark: Boolean,
     ): ByteArray? = withContext(Dispatchers.Default) {
         if (frameCount <= 0 || fps <= 0f || width <= 0 || height <= 0) return@withContext null
-        val url = NSURL.fileURLWithPath(NSTemporaryDirectory() + "timelapse-${newId()}.mp4")
+        val url = NSURL.fileURLWithPath(NSTemporaryDirectory() + "video-${newId()}.mp4")
         try {
-            encodeTo(url, frameCount, frame, fps, width, height)
+            val mark = if (watermark) Watermark(watermarkLogo()?.let { UIImage(data = it.toNSData()) }, width, height) else null
+            encodeTo(url, frameCount, frame, fps, width, height, mark)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -106,6 +127,7 @@ private object IosVideoEncoder : VideoEncoder {
         fps: Float,
         width: Int,
         height: Int,
+        watermark: Watermark?,
     ): ByteArray? {
         val writer = AVAssetWriter.assetWriterWithURL(url, fileType = AVFileTypeMPEG4, error = null) ?: return null
         val settings = mapOf<Any?, Any?>(
@@ -114,7 +136,10 @@ private object IosVideoEncoder : VideoEncoder {
             AVVideoHeightKey to height,
             AVVideoCompressionPropertiesKey to mapOf<Any?, Any?>(
                 AVVideoAverageBitRateKey to bitRate(width, height, fps),
-                AVVideoMaxKeyFrameIntervalKey to fps.roundToInt().coerceAtLeast(1),
+                // High profile compresses noticeably better than Baseline; every iPhone plays it.
+                AVVideoProfileLevelKey to AVVideoProfileLevelH264HighAutoLevel,
+                // A key frame every 2 seconds keeps scrubbing quick.
+                AVVideoMaxKeyFrameIntervalKey to (fps * 2).roundToInt().coerceAtLeast(1),
             ),
         )
         val input = AVAssetWriterInput.assetWriterInputWithMediaType(AVMediaTypeVideo, outputSettings = settings)
@@ -134,7 +159,7 @@ private object IosVideoEncoder : VideoEncoder {
             val image = UIImage(data = bytes.toNSData()) ?: continue
             val buffer = pixelBuffer(width, height) ?: continue
             try {
-                draw(image, buffer, width, height)
+                draw(image, buffer, width, height, watermark)
                 while (!input.readyForMoreMediaData) delay(5)
                 if (!adaptor.appendPixelBuffer(buffer, withPresentationTime = frameTime(written, fps))) break
                 written++
@@ -163,7 +188,7 @@ private object IosVideoEncoder : VideoEncoder {
     }
 
     /** Fills the buffer with the background colour and draws [image] centred, as large as it fits. */
-    private fun draw(image: UIImage, buffer: CVPixelBufferRef, width: Int, height: Int) {
+    private fun draw(image: UIImage, buffer: CVPixelBufferRef, width: Int, height: Int, watermark: Watermark?) {
         CVPixelBufferLockBaseAddress(buffer, 0u)
         val colorSpace = CGColorSpaceCreateDeviceRGB()
         val context = CGBitmapContextCreate(
@@ -191,6 +216,7 @@ private object IosVideoEncoder : VideoEncoder {
             val h = imageHeight * scale
             UIGraphicsPushContext(context)
             image.drawInRect(CGRectMake((width - w) / 2, (height - h) / 2, w, h))
+            watermark?.draw()
             UIGraphicsPopContext()
         } finally {
             CGContextRelease(context)
@@ -199,9 +225,61 @@ private object IosVideoEncoder : VideoEncoder {
         }
     }
 
-    /** Roughly 0.15 bits per pixel per frame, enough for photos that change every frame. */
+    /**
+     * The "Challengor" watermark for a [width] x [height] video: [logo] (left out if `null`) with
+     * rounded corners and the name right of it, bottom-right, half transparent. Draws into the
+     * current UIKit context, top-down.
+     */
+    private class Watermark(private val logo: UIImage?, width: Int, height: Int) {
+        private val layout = watermarkLayout(width, height)
+        private val text = NSString.create(string = WATERMARK_TEXT)
+        private val attributes = mapOf<Any?, Any?>(
+            NSFontAttributeName to UIFont.boldSystemFontOfSize(layout.textSize.toDouble()),
+            NSForegroundColorAttributeName to UIColor.whiteColor.colorWithAlphaComponent(WATERMARK_ALPHA.toDouble()),
+            // Keeps the name readable on light photos.
+            NSShadowAttributeName to NSShadow().apply {
+                shadowBlurRadius = layout.textSize * 0.2
+                shadowOffset = CGSizeMake(0.0, layout.textSize * 0.05)
+                shadowColor = UIColor.blackColor.colorWithAlphaComponent(0.55)
+            },
+        )
+        private val textX: Double
+        private val textY: Double
+        private val logoX: Double
+        private val logoY: Double
+
+        init {
+            val (textWidth, textHeight) = text.sizeWithAttributes(attributes).useContents { this.width to this.height }
+            val right = width - layout.margin.toDouble()
+            val bottom = height - layout.margin.toDouble()
+            textX = right - textWidth
+            // The name is centred on the logo's middle.
+            textY = bottom - layout.logoSize / 2.0 - textHeight / 2.0
+            logoX = textX - layout.gap - layout.logoSize
+            logoY = bottom - layout.logoSize
+        }
+
+        fun draw() {
+            val context = UIGraphicsGetCurrentContext()
+            if (logo != null && context != null) {
+                val size = layout.logoSize.toDouble()
+                val rect = CGRectMake(logoX, logoY, size, size)
+                // The rounded clip is for the logo only, not the name.
+                CGContextSaveGState(context)
+                UIBezierPath.bezierPathWithRoundedRect(rect, cornerRadius = size * 0.22).addClip()
+                logo.drawInRect(rect, blendMode = CGBlendMode.kCGBlendModeNormal, alpha = WATERMARK_ALPHA.toDouble())
+                CGContextRestoreGState(context)
+            }
+            text.drawAtPoint(CGPointMake(textX, textY), withAttributes = attributes)
+        }
+    }
+
+    /**
+     * Roughly 0.35 bits per pixel per frame: photos change completely every frame, so they need far
+     * more than filmed video. 10 to 20 Mbps, what phones record 1080p at.
+     */
     private fun bitRate(width: Int, height: Int, fps: Float): Long =
-        (width.toLong() * height * fps * 0.15).toLong().coerceIn(4_000_000L, 20_000_000L)
+        (width.toLong() * height * fps * 0.35).toLong().coerceIn(10_000_000L, 20_000_000L)
 
     private fun ByteArray.toNSData(): NSData = usePinned { pinned ->
         NSData.create(bytes = pinned.addressOf(0), length = size.convert())

@@ -45,10 +45,19 @@ private class MemoryStorage : PhotoStorage {
 /** Records what it was asked to encode and returns the frame bytes glued together. */
 private class RecordingEncoder : VideoEncoder {
     val calls = mutableListOf<List<Byte>>()
+    val watermarks = mutableListOf<Boolean>()
     override val isSupported = true
-    override suspend fun encode(frameCount: Int, frame: suspend (Int) -> ByteArray?, fps: Float, width: Int, height: Int): ByteArray {
+    override suspend fun encode(
+        frameCount: Int,
+        frame: suspend (Int) -> ByteArray?,
+        fps: Float,
+        width: Int,
+        height: Int,
+        watermark: Boolean,
+    ): ByteArray {
         val frames = (0 until frameCount).mapNotNull { frame(it)?.single() }
         calls += frames
+        watermarks += watermark
         return frames.toByteArray()
     }
 }
@@ -181,17 +190,65 @@ class TimelapseRepositoryTest {
         photo(p, 1, 2)
         val timelapse = saved(repo.create(p.id, fps = 8f))
 
-        val video = assertNotNull(repo.exportVideo(timelapse.id, 1080, 1920))
+        val video = assertNotNull(repo.exportVideo(timelapse.id, 1080, 1920, watermark = false))
         // Two frames at 8 fps loop until the video lasts 3 seconds: 24 frames.
         assertEquals(List(24) { if (it % 2 == 0) 1.toByte() else 2.toByte() }, encoder.calls.single())
         val file = assertNotNull(repo.timelapse(timelapse.id)?.videoFile)
         assertEquals("${timelapse.id}.mp4", file)
         assertEquals(video.toList(), storage.files[file]?.toList())
 
-        repo.exportVideo(timelapse.id, 1080, 1920)
+        repo.exportVideo(timelapse.id, 1080, 1920, watermark = false)
         assertEquals(1, encoder.calls.size, "The saved video is reused")
-        repo.exportVideo(timelapse.id, 1080, 1080)
+        repo.exportVideo(timelapse.id, 1080, 1080, watermark = false)
         assertEquals(2, encoder.calls.size, "Another format is encoded again")
+    }
+
+    @Test
+    fun theWatermarkIsPartOfTheSavedVideo() = runTest {
+        val p = joined()
+        photo(p, 1, 1)
+        photo(p, 1, 2)
+        val timelapse = saved(repo.create(p.id))
+
+        repo.exportVideo(timelapse.id, 1080, 1920, watermark = true)
+        assertEquals(listOf(true), encoder.watermarks)
+        assertEquals("1080x1920@v$VIDEO_ENCODER_VERSION+wm", repo.timelapse(timelapse.id)?.videoFormat)
+        repo.exportVideo(timelapse.id, 1080, 1920, watermark = true)
+        assertEquals(1, encoder.calls.size, "Reused while the watermark stays")
+
+        repo.exportVideo(timelapse.id, 1080, 1920, watermark = false)
+        assertEquals(listOf(true, false), encoder.watermarks, "Going ad-free encodes it again without the watermark")
+    }
+
+    @Test
+    fun videosOfAnOlderEncoderAreEncodedAgain() = runTest {
+        val p = joined()
+        photo(p, 1, 1)
+        photo(p, 1, 2)
+        val timelapse = saved(repo.create(p.id))
+        repo.exportVideo(timelapse.id, 1080, 1920, watermark = false)
+        // What version 1 saved: just the size.
+        app.store.update { s -> s.copy(timelapses = s.timelapses.map { it.copy(videoFormat = "1080x1920") }) }
+
+        repo.exportVideo(timelapse.id, 1080, 1920, watermark = false)
+        assertEquals(2, encoder.calls.size)
+        assertEquals(videoFormatKey(1080, 1920, watermark = false), repo.timelapse(timelapse.id)?.videoFormat)
+    }
+
+    @Test
+    fun videoFormatKeysTellSizeVersionAndWatermarkApart() {
+        assertEquals("1080x1920@v$VIDEO_ENCODER_VERSION", videoFormatKey(1080, 1920, watermark = false))
+        assertEquals("1080x1920@v$VIDEO_ENCODER_VERSION+wm", videoFormatKey(1080, 1920, watermark = true))
+        assertTrue(videoFormatKey(1080, 1080, watermark = false) != videoFormatKey(1080, 1920, watermark = false))
+    }
+
+    @Test
+    fun theWatermarkIsSmallAndInsideTheFrame() {
+        val layout = watermarkLayout(1080, 1920)
+        assertEquals(43f, layout.logoSize, "About 4 % of the width")
+        assertTrue(layout.textSize < layout.logoSize)
+        assertTrue(layout.margin > 0f && layout.gap > 0f)
+        assertEquals(12f, watermarkLayout(100, 100).logoSize, "Never too small to see")
     }
 
     @Test
@@ -200,14 +257,14 @@ class TimelapseRepositoryTest {
         photo(p, 1, 1)
         photo(p, 1, 2)
         val timelapse = saved(repo.create(p.id))
-        repo.exportVideo(timelapse.id, 1080, 1080)
+        repo.exportVideo(timelapse.id, 1080, 1080, watermark = false)
         val file = "${timelapse.id}.mp4"
 
         repo.setSpeed(timelapse.id, 30f)
         assertFalse(file in storage.files)
         assertNull(repo.timelapse(timelapse.id)?.videoFile)
 
-        repo.exportVideo(timelapse.id, 1080, 1080)
+        repo.exportVideo(timelapse.id, 1080, 1080, watermark = false)
         assertTrue(repo.delete(timelapse.id))
         assertFalse(file in storage.files)
         assertNull(repo.timelapse(timelapse.id))
@@ -221,13 +278,13 @@ class TimelapseRepositoryTest {
         val b = photo(p, 1, 2)
         photo(p, 1, 3)
         val timelapse = saved(repo.create(p.id))
-        repo.exportVideo(timelapse.id, 1080, 1080)
+        repo.exportVideo(timelapse.id, 1080, 1080, watermark = false)
 
         app.diary.deletePhoto(b.id)
         repo.cleanUpVideos()
         assertFalse("${timelapse.id}.mp4" in storage.files)
 
-        repo.exportVideo(timelapse.id, 1080, 1080)
+        repo.exportVideo(timelapse.id, 1080, 1080, watermark = false)
         assertFalse(2.toByte() in encoder.calls.last())
     }
 

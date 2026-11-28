@@ -18,9 +18,9 @@ actual fun providePhotoStorage(): PhotoStorage = FileKitPhotoStorage
 
 /** Stores photos as JPEG files in `<app files>/photos`. */
 private object FileKitPhotoStorage : PhotoStorage {
-    private const val FULL_SIZE = 1600
+    private const val FULL_SIZE = 2560
     private const val THUMBNAIL_SIZE = 400
-    private const val QUALITY = 80
+    private const val QUALITY = 90
 
     override val isSupported = true
 
