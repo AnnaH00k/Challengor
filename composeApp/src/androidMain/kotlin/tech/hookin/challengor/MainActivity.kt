@@ -1,8 +1,18 @@
 package tech.hookin.challengor
 
+import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.init
 import tech.hookin.challengor.data.AppPreferences
@@ -18,10 +28,24 @@ class MainActivity : ComponentActivity() {
         applySystemBars(storedTheme())
         super.onCreate(savedInstanceState)
 
+        if (savedInstanceState == null && shouldSeedDemo()) {
+            // Debug only: fill the app with a demo year first, then start it as usual.
+            setContent { Box(Modifier.fillMaxSize(), Alignment.Center) { Text("Creating demo data…") } }
+            lifecycleScope.launch {
+                withContext(Dispatchers.Default) { DemoSeeder.seed() }
+                setContent { App() }
+            }
+            return
+        }
+
         setContent {
             App()
         }
     }
+
+    private fun shouldSeedDemo(): Boolean =
+        (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 &&
+            intent.getBooleanExtra("seed_demo", false)
 
     override fun onStop() {
         super.onStop()
