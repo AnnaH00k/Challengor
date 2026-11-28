@@ -11,10 +11,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Standard AdMob sizes, so the layout already looks like it will with real ads. */
 enum class AdFormat(val width: Dp, val height: Dp) {
@@ -26,8 +30,7 @@ enum class AdFormat(val width: Dp, val height: Dp) {
 }
 
 /**
- * Every spot in the app where an ad can appear. Later each one gets its own AdMob ad unit,
- * so AdMob reports earnings per spot.
+ * Every spot in the app where an ad can appear. [AdUnits] maps each one to its AdMob ad unit.
  */
 enum class AdPlacement(val id: String) {
     TODAY_FEED("today_feed"),
@@ -39,16 +42,43 @@ enum class AdPlacement(val id: String) {
 }
 
 enum class AdMode {
-    /** Grey boxes in the size of the real ad. */
+    /** Grey boxes in the size of the real ad (desktop, web, previews). */
     PLACEHOLDER,
 
-    /** No ads and no space reserved for them. */
+    /** Real AdMob ads (Android, iOS); see `Ads.kt`. */
+    REAL,
+
+    /** No ads and no space reserved for them, e.g. for subscribers. */
     OFF,
-    // ADMOB comes here once the AdMob SDK is added (expect/actual, like ui/utils/Share.kt).
 }
 
+/**
+ * The one switch for all ads. Android and iOS start with [AdMode.REAL], desktop and web with
+ * [AdMode.PLACEHOLDER]. Set [mode] to [AdMode.OFF] (e.g. for subscribers) and every banner and
+ * rewarded-ad gate disappears at once; set it back to [defaultMode] to show them again.
+ *
+ * [mode] is Compose snapshot state, so screens recompose when it changes; code outside Compose
+ * can observe [modeFlow].
+ */
 object AdsConfig {
-    var mode: AdMode = AdMode.PLACEHOLDER
+    /** What this platform shows when ads are on. */
+    val defaultMode: AdMode get() = platformAdMode
+
+    private val modeState = mutableStateOf(platformAdMode)
+    private val _modeFlow = MutableStateFlow(platformAdMode)
+
+    /** Same as [mode], for code outside Compose. */
+    val modeFlow: StateFlow<AdMode> = _modeFlow.asStateFlow()
+
+    var mode: AdMode
+        get() = modeState.value
+        set(value) {
+            modeState.value = value
+            _modeFlow.value = value
+        }
+
+    /** Whether any ads are shown at all. */
+    val adsEnabled: Boolean get() = mode != AdMode.OFF
 
     /** In the Explore list, one ad after every this many challenges. */
     const val FEED_INTERVAL = 5
@@ -60,6 +90,7 @@ fun AdSlot(placement: AdPlacement, format: AdFormat, modifier: Modifier = Modifi
     when (AdsConfig.mode) {
         AdMode.OFF -> Unit
         AdMode.PLACEHOLDER -> AdPlaceholder(placement, format, modifier)
+        AdMode.REAL -> RealBanner(placement, format, modifier)
     }
 }
 

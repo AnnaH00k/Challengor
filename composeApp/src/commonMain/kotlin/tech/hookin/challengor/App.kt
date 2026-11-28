@@ -51,6 +51,7 @@ import tech.hookin.challengor.ui.screens.stats.TimeStatsViewModel
 import tech.hookin.challengor.ui.share.ShareScope
 import tech.hookin.challengor.ui.share.ShareScreen
 import tech.hookin.challengor.ui.share.ShareViewModel
+import tech.hookin.challengor.ui.components.AdsStartup
 import tech.hookin.challengor.ui.components.BackTopBar
 import tech.hookin.challengor.ui.theme.ChallengorTheme
 import tech.hookin.challengor.ui.theme.PlatformThemeEffect
@@ -69,6 +70,7 @@ fun App(
 ) {
     val theme by container.preferences.theme.collectAsStateWithLifecycle()
     PlatformThemeEffect(theme)
+    AdsStartup() // consent form where needed, then the ads SDK
 
     CompositionLocalProvider(LocalAppContainer provides container) {
         ChallengorTheme(theme) {
