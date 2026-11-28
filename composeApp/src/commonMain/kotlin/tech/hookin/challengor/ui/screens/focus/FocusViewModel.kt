@@ -7,6 +7,7 @@ import tech.hookin.challengor.data.LocalState
 import tech.hookin.challengor.data.challenge
 import tech.hookin.challengor.domain.canEditDay
 import tech.hookin.challengor.model.MILLIS_PER_MINUTE
+import tech.hookin.challengor.ui.components.worklapse.WorkLapseTarget
 import tech.hookin.challengor.ui.screens.today.dayTasksOf
 import tech.hookin.challengor.ui.uiStateOf
 
@@ -45,6 +46,9 @@ class FocusViewModel(
     val preferences = container.focusPreferences
 
     fun now(): Long = container.clock.nowMillis()
+
+    /** What a work timelapse started from focus mode is recorded for. */
+    val workLapseTarget: WorkLapseTarget get() = WorkLapseTarget(participationId, taskId, date)
 
     /** Starts this task's timer, stopping (and saving) any other running timer first. */
     fun start() {

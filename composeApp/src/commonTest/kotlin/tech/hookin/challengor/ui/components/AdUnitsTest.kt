@@ -27,6 +27,7 @@ class AdUnitsTest {
             RewardedPlacement.FILE_IMPORT,
             RewardedPlacement.JOIN_CHALLENGE,
             RewardedPlacement.STREAK_FREEZE,
+            RewardedPlacement.SAVE_VIDEO,
         )
         for (placement in video) assertEquals(AdUnit.EXPORT_IMPORT_VIDEO, AdUnits.forRewarded(placement))
     }

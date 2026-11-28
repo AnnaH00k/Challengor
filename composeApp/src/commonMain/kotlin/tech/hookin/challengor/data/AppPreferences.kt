@@ -61,6 +61,16 @@ class AppPreferences(private val settings: Settings) {
         _notificationPromptDismissed.value = true
     }
 
+    private val _askToRecordWorkLapse = MutableStateFlow(settings.getBoolean(KEY_ASK_WORK_LAPSE, true))
+
+    /** Offer a work timelapse when a task timer starts; off after "Don't ask again". */
+    val askToRecordWorkLapse: StateFlow<Boolean> = _askToRecordWorkLapse.asStateFlow()
+
+    fun setAskToRecordWorkLapse(ask: Boolean) {
+        settings.putBoolean(KEY_ASK_WORK_LAPSE, ask)
+        _askToRecordWorkLapse.value = ask
+    }
+
     /**
      * The last purchase state the store reported, so ads stay off for subscribers when the app starts
      * offline. Not part of backups: only the store can grant it.
@@ -111,5 +121,6 @@ class AppPreferences(private val settings: Settings) {
         const val KEY_NOTIFICATIONS = "notifications"
         const val KEY_NOTIFICATION_PROMPT_DISMISSED = "notification_prompt_dismissed"
         const val KEY_ENTITLEMENTS = "entitlements"
+        const val KEY_ASK_WORK_LAPSE = "ask_work_lapse"
     }
 }

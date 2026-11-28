@@ -17,6 +17,9 @@ import tech.hookin.challengor.notifications.NotificationCenter
 import tech.hookin.challengor.notifications.NotificationScheduler
 import tech.hookin.challengor.notifications.provideNotificationScheduler
 import tech.hookin.challengor.ui.components.syncAdFree
+import tech.hookin.challengor.worklapse.WorkLapseCapture
+import tech.hookin.challengor.worklapse.WorkLapseRecorder
+import tech.hookin.challengor.worklapse.provideWorkLapseRecorder
 
 /**
  * Builds the app's long-lived objects once. Hand-written instead of a DI library.
@@ -31,6 +34,7 @@ class AppContainer(
     notificationScheduler: NotificationScheduler = NoNotifications,
     videoEncoder: VideoEncoder = provideVideoEncoder(),
     billing: BillingClient = NoBilling(),
+    workLapseStorage: WorkLapseStorage = provideWorkLapseStorage(),
 ) {
     val store = LocalStore(settings, LegacyMigration(passwordHasher, clock, AuthRepository::roleFor), clock::nowMillis, clock::today)
     val auth = AuthRepository(store, passwordHasher, clock)
@@ -44,6 +48,11 @@ class AppContainer(
     val notifications = NotificationCenter(store, preferences, challenges, clock, notificationScheduler)
     val focusPreferences = FocusPreferences(settings)
     val entitlements = EntitlementRepository(billing, preferences, clock)
+    val workLapses = WorkLapseRepository(store, workLapseStorage, videoEncoder, clock)
+    val workLapseCapture = WorkLapseCapture(workLapses, workLapseStorage, clock)
+
+    /** Films work timelapses; created on first use, since it may touch the camera APIs. */
+    val workLapseRecorder: WorkLapseRecorder by lazy { provideWorkLapseRecorder(workLapseCapture) }
 
     /** For file work that outlives a screen, e.g. removing photo files after "delete all data". */
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -63,12 +72,16 @@ class AppContainer(
         diary.forgetMissingFiles()
         profilePictures.forgetMissingFiles()
         timelapses.cleanUpVideos()
+        workLapses.cleanUp()
     }
 
     /** Restores a backup file; see [TransferRepository.importBackup]. Photo files aren't part of backups yet. */
     fun importBackup(text: String): BackupImport =
         transfer.importBackup(text).also { result ->
-            if (result is BackupImport.Restored) backgroundScope.launch { forgetMissingFiles() }
+            if (result !is BackupImport.Restored) return@also
+            // A recording going on belonged to the data the backup replaced.
+            if (workLapseCapture.state.value.active) workLapseRecorder.stop()
+            backgroundScope.launch { forgetMissingFiles() }
         }
 
     /** Starts work that follows the data for the app's lifetime, like keeping notifications up to date. */
@@ -101,12 +114,15 @@ class AppContainer(
     /** Wipes everything stored on this device (photo files included) and starts fresh, with the sample challenges again. */
     fun deleteAllData() {
         val before = store.current
+        // A recording going on would otherwise save frames for data that no longer exists.
+        if (workLapseCapture.state.value.active) workLapseRecorder.stop()
         // A fresh start has no streak from before, so no weekly freezes either.
         store.update { SampleData.seed(LocalState(schemaVersion = LocalState.SCHEMA_VERSION), clock.today(), clock.nowMillis()) }
         backgroundScope.launch {
             diary.deleteFiles(before.photos)
             profilePictures.deleteFiles(before.accounts)
             timelapses.deleteFiles(before.timelapses)
+            workLapses.deleteFiles(before.workTimelapses)
         }
     }
 }

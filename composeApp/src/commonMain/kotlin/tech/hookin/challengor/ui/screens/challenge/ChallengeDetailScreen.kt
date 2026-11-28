@@ -76,6 +76,7 @@ import tech.hookin.challengor.ui.components.diary.DiaryActions
 import tech.hookin.challengor.ui.components.diary.DiaryDayCard
 import tech.hookin.challengor.ui.components.diary.JourneyMosaic
 import tech.hookin.challengor.ui.components.diary.JourneyTimelapses
+import tech.hookin.challengor.ui.components.worklapse.WorkLapseTiles
 import tech.hookin.challengor.ui.components.diary.JourneyTitle
 import tech.hookin.challengor.ui.components.notifications.ChallengeRemindersSetting
 import tech.hookin.challengor.ui.components.rememberAdGate
@@ -111,6 +112,7 @@ fun ChallengeDetailScreen(
     onShareDay: (participationId: String, date: LocalDate) -> Unit = { _, _ -> },
     onShareJourney: (participationId: String) -> Unit = {},
     onOpenTimelapse: (participationId: String, timelapseId: String?) -> Unit = { _, _ -> },
+    onOpenWorkLapse: (workTimelapseId: String) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -251,6 +253,9 @@ fun ChallengeDetailScreen(
                             onOpen = { onOpenTimelapse(checklist.participation.id, it) },
                         )
                     }
+                }
+                if (state.workLapses.isNotEmpty()) {
+                    item(key = "work-timelapses") { WorkLapseTiles(state.workLapses, onOpen = onOpenWorkLapse) }
                 }
                 val notesOn = state.challenge?.notesEnabled ?: true
                 val photosOn = state.challenge?.photosEnabled ?: true

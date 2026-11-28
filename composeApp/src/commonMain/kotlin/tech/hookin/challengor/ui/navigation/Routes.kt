@@ -63,5 +63,9 @@ fun focusRoute(participationId: String, taskId: String, date: LocalDate) = Focus
 @Serializable
 data class TimelapseRoute(val participationId: String, val timelapseId: String? = null)
 
+/** A work timelapse: its video, saving, sharing and deleting it. */
+@Serializable
+data class WorkLapseRoute(val id: String)
+
 fun shareRoute(participationId: String, date: LocalDate, journey: Boolean = false) =
     ShareRoute(participationId, date.toString(), journey)

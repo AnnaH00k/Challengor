@@ -25,6 +25,8 @@ import tech.hookin.challengor.ui.components.diary.DiaryDay
 import tech.hookin.challengor.ui.components.diary.DiaryTimelapse
 import tech.hookin.challengor.data.framesOf
 import tech.hookin.challengor.data.timelapsesOf
+import tech.hookin.challengor.data.workTimelapsesOf
+import tech.hookin.challengor.ui.components.worklapse.WorkLapseItem
 import tech.hookin.challengor.ui.components.diary.Journey
 import tech.hookin.challengor.ui.components.diary.diaryActionsFor
 import tech.hookin.challengor.ui.components.diary.diaryOf
@@ -54,6 +56,8 @@ data class ChallengeDetailUiState(
     val journey: Journey = Journey(),
     /** The viewer's timelapses of this challenge, newest first. */
     val timelapses: List<DiaryTimelapse> = emptyList(),
+    /** The viewer's work timelapses of this challenge, newest first. */
+    val workLapses: List<WorkLapseItem> = emptyList(),
 ) {
     /** The challenge has a task tracked with a timer, so it has time statistics. */
     val hasTimedTasks: Boolean get() = tasksByDay.values.any { tasks -> tasks.any { it.timed && it.isMeasurable } }
@@ -150,6 +154,9 @@ class ChallengeDetailViewModel(
             diary = participation?.let { state.diaryOf(it, today) }.orEmpty(),
             journey = participation?.let { state.journeyOf(it, today) } ?: Journey(),
             timelapses = participation?.let { p -> state.timelapsesOf(p.id).map { DiaryTimelapse(it, state.framesOf(it)) } }.orEmpty(),
+            workLapses = participation?.let { p ->
+                state.workTimelapsesOf(p.id).map { w -> WorkLapseItem(w, state.tasks.find { it.id == w.taskId }?.title.orEmpty()) }
+            }.orEmpty(),
         )
     }
 }

@@ -50,6 +50,7 @@ import kotlinx.coroutines.delay
 import tech.hookin.challengor.focus.FocusController
 import tech.hookin.challengor.focus.rememberFocusController
 import tech.hookin.challengor.ui.components.focus.SplitFlapDisplay
+import tech.hookin.challengor.ui.components.worklapse.rememberWorkLapseStarter
 import tech.hookin.challengor.ui.utils.formatDuration
 
 private val Board = Color(0xFF0E0E0E)
@@ -70,10 +71,15 @@ fun FocusScreen(viewModel: FocusViewModel, onExit: () -> Unit) {
     val pin by viewModel.preferences.pin.collectAsStateWithLifecycle()
     val controller = rememberFocusController()
     val running = state.runningSince != null
+    val workLapse = rememberWorkLapseStarter()
 
     // Opening focus starts the timer once; after that, pausing is the user's choice.
+    // A timer started here also offers a work timelapse, like the Play button does.
     LaunchedEffect(state.found) {
-        if (state.found && state.editable && !running) viewModel.start()
+        if (state.found && state.editable && !running) {
+            viewModel.start()
+            workLapse.offer(viewModel.workLapseTarget)
+        }
     }
 
     // The device side follows the timer: focused while it runs, back to normal during a break.

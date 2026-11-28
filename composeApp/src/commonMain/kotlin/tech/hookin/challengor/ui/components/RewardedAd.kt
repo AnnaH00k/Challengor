@@ -33,6 +33,7 @@ enum class RewardedPlacement(val id: String, val unlocks: String) {
     JOIN_CHALLENGE("join_challenge", "join this challenge"),
     TODAY_AD_FREE("today_ad_free", "hide the ads on Today until midnight"),
     STREAK_FREEZE("streak_freeze", "get a streak freeze"),
+    SAVE_VIDEO("save_video", "save the video to your gallery"),
 }
 
 /**

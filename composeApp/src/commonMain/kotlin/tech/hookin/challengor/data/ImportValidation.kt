@@ -14,6 +14,8 @@ import tech.hookin.challengor.model.MAX_TIMELAPSE_FRAMES
 import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.model.Timelapse
+import tech.hookin.challengor.model.WORK_LAPSE_START_INTERVAL_MS
+import tech.hookin.challengor.model.WorkTimelapse
 import tech.hookin.challengor.model.clampTimelapseFps
 import tech.hookin.challengor.domain.window
 
@@ -64,6 +66,7 @@ object ImportLimits {
     const val MAX_PHOTOS = 100_000
     const val MAX_TIMELAPSES = 10_000
     const val MAX_FREEZE_ENTRIES = 10_000
+    const val MAX_WORK_TIMELAPSES = 10_000
 }
 
 private val SAFE_ID = Regex("^[A-Za-z0-9_:.-]{1,${ImportLimits.MAX_ID_LENGTH}}$")
@@ -127,6 +130,7 @@ internal fun sanitizeBackupState(
         check(state.photos.size, MAX_PHOTOS, "photos")
         check(state.timelapses.size, MAX_TIMELAPSES, "collage videos")
         check(state.streakFreezes.size, MAX_FREEZE_ENTRIES, "streak freezes")
+        check(state.workTimelapses.size, MAX_WORK_TIMELAPSES, "work timelapses")
     }
     if (reasons.isNotEmpty()) return null
 
@@ -184,6 +188,10 @@ internal fun sanitizeBackupState(
         .flatMap { day -> day.filter { !it.deleted }.take(MAX_PHOTOS_PER_DAY) + day.filter { it.deleted } }
         .also { skipped += validPhotos.size - it.size }
     val timelapses = sanitizeTimelapses(state.timelapses, participations, photos).also { skipped += it.skipped }.kept
+    val workTimelapses = state.workTimelapses
+        .keep { isSafeId(it.id) && it.participationId in participationIds && it.taskId in taskIds }
+        .distinctBy { it.id }
+        .map { it.cleaned() }
     val streakFreezes = state.streakFreezes
         .keep { isSafeId(it.id) && it.userId in accountIds }
         .distinctBy { it.id }
@@ -203,6 +211,7 @@ internal fun sanitizeBackupState(
             notes = notes,
             photos = photos,
             timelapses = timelapses,
+            workTimelapses = workTimelapses,
             streakFreezes = streakFreezes,
             currentUserId = state.currentUserId?.takeIf { it in accountIds },
         ),
@@ -242,6 +251,23 @@ private fun sanitizeTimelapses(
         skipped = timelapses.size - kept.size,
     )
 }
+
+/**
+ * A work timelapse from a backup: its frames aren't in the file, so it can't go on recording here
+ * and counts as finished. Numbers are kept in range, and the video name can only be its own
+ * (deleting it deletes that file).
+ */
+private fun WorkTimelapse.cleaned(): WorkTimelapse = copy(
+    frameCount = frameCount.coerceIn(0, WORK_LAPSE_MAX_FRAMES),
+    captureIntervalMs = captureIntervalMs.coerceIn(WORK_LAPSE_START_INTERVAL_MS, MAX_WORK_LAPSE_INTERVAL_MS),
+    recordedMs = recordedMs.coerceIn(0, MAX_WORK_LAPSE_INTERVAL_MS * WORK_LAPSE_MAX_FRAMES),
+    finished = true,
+    videoFile = videoFile?.takeIf { it == WorkLapseRepository.videoFileName(id) },
+    videoFormat = videoFormat?.let { cleanText(it, 20) },
+)
+
+/** A frame a day: far more than any real session ever reaches by doubling. */
+private const val MAX_WORK_LAPSE_INTERVAL_MS = 86_400_000L
 
 private fun ProfileImage.isSafe(): Boolean = isSafeId(id) && localFile.isSafeFileOrNull()
 

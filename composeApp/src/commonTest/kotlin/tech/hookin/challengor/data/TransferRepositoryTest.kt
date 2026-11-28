@@ -7,6 +7,9 @@ import tech.hookin.challengor.model.DayNote
 import tech.hookin.challengor.model.ProfileImage
 import tech.hookin.challengor.model.ProgressPhoto
 import tech.hookin.challengor.model.Role
+import tech.hookin.challengor.model.CameraFacing
+import tech.hookin.challengor.model.WORK_LAPSE_START_INTERVAL_MS
+import tech.hookin.challengor.model.WorkTimelapse
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -171,6 +174,49 @@ class TransferRepositoryTest {
         assertTrue(fresh.store.current.tasks.none { it.id == "orphan-task" })
         assertTrue(fresh.store.current.notes.none { it.participationId == "no-such-participation" })
         assertNull(fresh.store.current.currentUserId)
+    }
+
+    @Test
+    fun workTimelapsesAreCheckedAndCountAsFinished() {
+        val backup = craftedBackup { state ->
+            val participation = state.participations.first()
+            val task = state.tasks.first()
+            fun work(id: String, participationId: String = participation.id, taskId: String = task.id) = WorkTimelapse(
+                id = id, participationId = participationId, taskId = taskId, date = participation.startDate,
+                camera = CameraFacing.FRONT, frameCount = 5_000, captureIntervalMs = -1, startedAt = 0, recordedMs = -5,
+                videoFile = "../../shared_prefs/app_prefs.xml",
+            )
+            state.copy(
+                workTimelapses = listOf(
+                    work("good"),
+                    work("../evil"),
+                    work("orphan", participationId = "no-such-participation"),
+                    work("no-task", taskId = "no-such-task"),
+                ),
+            )
+        }
+
+        val fresh = testContainer()
+        val result = assertIs<BackupImport.Restored>(fresh.transfer.importBackup(backup))
+
+        val kept = fresh.store.current.workTimelapses.single()
+        assertEquals("good", kept.id)
+        assertTrue(kept.finished, "a backup can't go on recording here")
+        assertNull(kept.videoFile)
+        assertEquals(WORK_LAPSE_MAX_FRAMES, kept.frameCount)
+        assertEquals(WORK_LAPSE_START_INTERVAL_MS, kept.captureIntervalMs)
+        assertEquals(0, kept.recordedMs)
+        assertEquals(3, result.skipped)
+    }
+
+    @Test
+    fun backupWithTooManyWorkTimelapsesIsRefused() {
+        val backup = craftedBackup { state ->
+            val p = state.participations.first()
+            val one = WorkTimelapse(id = "w", participationId = p.id, taskId = state.tasks.first().id, date = p.startDate, camera = CameraFacing.BACK, startedAt = 0)
+            state.copy(workTimelapses = List(ImportLimits.MAX_WORK_TIMELAPSES + 1) { one.copy(id = "w$it") })
+        }
+        assertIs<BackupImport.Invalid>(testContainer().transfer.importBackup(backup))
     }
 
     // --- Crafted challenge files ---

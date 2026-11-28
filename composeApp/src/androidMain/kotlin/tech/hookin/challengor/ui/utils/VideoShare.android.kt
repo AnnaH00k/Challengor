@@ -37,7 +37,7 @@ actual fun rememberVideoSharer(): ((fileName: String, mp4: ByteArray) -> Unit)? 
                     clipData = ClipData.newRawUri(null, uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                context.startActivity(Intent.createChooser(send, "Share collage video"))
+                context.startActivity(Intent.createChooser(send, "Share video"))
             }
         }
     }

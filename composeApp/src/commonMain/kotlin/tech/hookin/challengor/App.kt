@@ -43,6 +43,11 @@ import tech.hookin.challengor.ui.screens.timelapse.TimelapseEditorScreen
 import tech.hookin.challengor.ui.screens.timelapse.TimelapseEditorViewModel
 import tech.hookin.challengor.ui.navigation.UserRoute
 import tech.hookin.challengor.ui.navigation.WelcomeRoute
+import tech.hookin.challengor.ui.navigation.WorkLapseRoute
+import tech.hookin.challengor.ui.components.worklapse.RecordingBubble
+import tech.hookin.challengor.ui.components.worklapse.WorkLapseLeftovers
+import tech.hookin.challengor.ui.screens.worklapse.WorkLapseScreen
+import tech.hookin.challengor.ui.screens.worklapse.WorkLapseViewModel
 import tech.hookin.challengor.ui.screens.WelcomeScreen
 import tech.hookin.challengor.ui.screens.admin.AdminBoardScreen
 import tech.hookin.challengor.ui.screens.admin.AdminViewModel
@@ -150,6 +155,7 @@ fun App(
                             onShareDay = { pid, date -> navController.navigate(shareRoute(pid, date)) },
                             onShareJourney = { pid -> navController.navigate(shareRoute(pid, container.clock.today(), journey = true)) },
                             onOpenTimelapse = { pid, timelapseId -> navController.navigate(TimelapseRoute(pid, timelapseId)) },
+                            onOpenWorkLapse = { navController.navigate(WorkLapseRoute(it)) },
                         )
                     }
                     composable<TimelapseRoute> { entry ->
@@ -157,6 +163,14 @@ fun App(
                         val route = entry.toRoute<TimelapseRoute>()
                         TimelapseEditorScreen(
                             viewModel = viewModel { TimelapseEditorViewModel(container, route.participationId, route.timelapseId) },
+                            onBack = navController::goBack,
+                        )
+                    }
+                    composable<WorkLapseRoute> { entry ->
+                        if (user == null) return@composable
+                        val id = entry.toRoute<WorkLapseRoute>().id
+                        WorkLapseScreen(
+                            viewModel = viewModel { WorkLapseViewModel(container, id) },
                             onBack = navController::goBack,
                         )
                     }
@@ -242,6 +256,11 @@ fun App(
                             onExit = navController::goBack,
                         )
                     }
+                }
+                // A running work timelapse floats above every screen, focus mode included.
+                if (user != null) {
+                    RecordingBubble(onStopped = { navController.navigate(WorkLapseRoute(it)) })
+                    WorkLapseLeftovers(onFinished = { navController.navigate(WorkLapseRoute(it)) })
                 }
             }
             }

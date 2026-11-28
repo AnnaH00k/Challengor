@@ -1,15 +1,21 @@
 package tech.hookin.challengor.ui.screens.today
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.ui.components.AmountTaskRow
 import tech.hookin.challengor.ui.components.TaskCheckRow
+import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.components.TimedTaskRow
+import tech.hookin.challengor.ui.components.worklapse.WorkLapseTarget
+import tech.hookin.challengor.ui.components.worklapse.rememberWorkLapseStarter
 
 /**
  * The tasks of one day: checkboxes for simple tasks, an amount field for measurable ones and
  * a timer for timed ones. Without [timer], timed tasks only show their logged time.
+ * Starting a timer offers a work timelapse where the device can record one.
  */
 @Composable
 fun DayTaskList(
@@ -20,6 +26,8 @@ fun DayTaskList(
     timer: TimerActions? = null,
 ) {
     val focus = LocalFocusLauncher.current
+    val workLapse = rememberWorkLapseStarter()
+    val recording by LocalAppContainer.current.workLapseCapture.state.collectAsStateWithLifecycle()
     tasks.forEach { dayTask ->
         val task = dayTask.task
         when {
@@ -29,12 +37,19 @@ fun DayTaskList(
                 entries = dayTask.entries,
                 runningSince = dayTask.runningSince,
                 enabled = editable && timer != null,
-                onStart = { timer?.start(task.id) },
+                onStart = {
+                    timer?.let {
+                        it.start(task.id)
+                        workLapse.offer(WorkLapseTarget(it.participationId, task.id, it.date))
+                    }
+                },
                 onStop = { timer?.stop() },
                 onAddMinutes = { timer?.addMinutes(task.id, it) },
                 onDeleteEntry = { timer?.deleteEntry(it) },
                 now = timer?.now ?: { 0L },
                 onFocus = focus?.let { open -> timer?.let { { open(it.participationId, task.id, it.date) } } },
+                onRecord = timer?.takeIf { workLapse.available && !recording.active }
+                    ?.let { { workLapse.ask(WorkLapseTarget(it.participationId, task.id, it.date)) } },
             )
             task.isMeasurable -> AmountTaskRow(
                 title = task.title,

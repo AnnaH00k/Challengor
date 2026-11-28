@@ -28,6 +28,7 @@ internal object AndroidNotifications {
     const val CHANNEL_REMINDERS = "reminders"
     const val CHANNEL_COUNTDOWN = "countdown"
     const val CHANNEL_FOCUS = "focus"
+    const val CHANNEL_WORKLAPSE = "worklapse"
 
     /** Extra on the [MainActivity] intent: open the Today tab. */
     const val EXTRA_OPEN_TODAY = "open_today"
@@ -48,6 +49,9 @@ internal object AndroidNotifications {
                 },
                 NotificationChannel(CHANNEL_FOCUS, "Focus mode", NotificationManager.IMPORTANCE_LOW).apply {
                     description = "Shows the running focus timer"
+                },
+                NotificationChannel(CHANNEL_WORKLAPSE, "Work timelapse", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "Shows that the camera is recording a work timelapse, with Pause and Stop"
                 },
             ),
         )

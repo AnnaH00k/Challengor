@@ -44,6 +44,7 @@ import com.adamglin.phosphoricons.regular.Play
 import com.adamglin.phosphoricons.regular.Stop
 import com.adamglin.phosphoricons.regular.Target
 import com.adamglin.phosphoricons.regular.Trash
+import com.adamglin.phosphoricons.regular.VideoCamera
 import kotlinx.coroutines.delay
 import tech.hookin.challengor.model.MILLIS_PER_MINUTE
 import tech.hookin.challengor.model.TimeEntry
@@ -58,6 +59,7 @@ private const val MAX_MANUAL_HOUR_DIGITS = 2
 /**
  * A task done in time segments, e.g. "Journal 10 min a day". Start and stop the timer as often
  * as you like; each run becomes an entry. Entries can be removed, and time can be added by hand.
+ * [onFocus] opens focus mode and [onRecord] starts a work timelapse; each button only shows when set.
  */
 @Composable
 fun TimedTaskRow(
@@ -73,6 +75,7 @@ fun TimedTaskRow(
     now: () -> Long,
     modifier: Modifier = Modifier,
     onFocus: (() -> Unit)? = null,
+    onRecord: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     // Ticks once a second while the timer runs.
@@ -99,6 +102,9 @@ fun TimedTaskRow(
             }
             if (totalMillis >= targetMillis) {
                 Icon(PhosphorIcons.Regular.CheckCircle, contentDescription = "Daily target reached", tint = colors.primary)
+            }
+            if (onRecord != null && enabled) {
+                IconButton(onClick = onRecord) { Icon(PhosphorIcons.Regular.VideoCamera, contentDescription = "Record a work timelapse") }
             }
             if (onFocus != null && enabled) {
                 IconButton(onClick = onFocus) { Icon(PhosphorIcons.Regular.Target, contentDescription = "Focus mode") }

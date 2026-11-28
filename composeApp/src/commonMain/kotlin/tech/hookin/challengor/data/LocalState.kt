@@ -15,6 +15,7 @@ import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.model.TimeEntry
 import tech.hookin.challengor.model.Timelapse
 import tech.hookin.challengor.model.UserProfile
+import tech.hookin.challengor.model.WorkTimelapse
 
 /** An account stored on this device. Moves to the server once sync exists. */
 @Serializable
@@ -58,6 +59,8 @@ data class LocalState(
     val photos: List<ProgressPhoto> = emptyList(),
     /** Timelapses made from progress photos; exported videos live in `PhotoStorage` too. */
     val timelapses: List<Timelapse> = emptyList(),
+    /** Recordings of the user at work; frames and videos live in `WorkLapseStorage`. */
+    val workTimelapses: List<WorkTimelapse> = emptyList(),
     /** Streak freezes earned by watching an ad, used ones included; see `StreakCalculator`. */
     val streakFreezes: List<StreakFreeze> = emptyList(),
     /**

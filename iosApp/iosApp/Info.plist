@@ -5,9 +5,9 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Take progress photos for your challenge diary.</string>
+	<string>Take progress photos for your challenge diary and record work timelapses while you work on a timed task.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Save your timelapse videos and share images to Photos.</string>
+	<string>Save your work timelapses, collage videos and share images to Photos.</string>
 	<key>RevenueCatApiKey</key>
 	<string>$(REVENUECAT_IOS_KEY)</string>
 	<key>NSSupportsLiveActivities</key>
