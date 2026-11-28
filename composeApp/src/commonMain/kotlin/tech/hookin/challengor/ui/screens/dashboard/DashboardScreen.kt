@@ -286,6 +286,7 @@ fun DashboardScreen(
                         onThemeChange = container.preferences::setTheme,
                         onExportBackup = container.transfer::exportBackup,
                         onImportBackup = container::importBackup,
+                        onOpenSupport = onOpenSupport,
                     )
                 }
             }

@@ -35,8 +35,8 @@ enum class RewardedPlacement(val id: String, val unlocks: String) {
 }
 
 /**
- * Whether rewarded ads can be offered at all; screens hide the offer otherwise.
- * Follows [AdsConfig.mode], so reading it in a composable recomposes when ads are switched off.
+ * Whether rewarded ads can be offered at all; screens hide the offer otherwise. `false` for ad-free
+ * users. Follows [AdsConfig], so reading it in a composable recomposes when ads are switched off.
  */
 val rewardedAdsAvailable: Boolean get() = AdsConfig.adsEnabled
 
@@ -51,7 +51,7 @@ fun RewardedAdDialog(
     onRewarded: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    when (AdsConfig.mode) {
+    when (AdsConfig.activeMode) {
         AdMode.OFF -> Unit
         AdMode.REAL -> RealRewardedAd(placement, onRewarded, onDismiss)
         AdMode.PLACEHOLDER -> PlaceholderRewardedAd(placement, onRewarded, onDismiss)
@@ -109,7 +109,7 @@ private fun PlaceholderRewardedAd(
 /**
  * Puts a short video ad in front of an action. Call the returned function with the action:
  * the user is asked first, and the action only runs after the ad was watched to the end.
- * Without ads ([AdMode.OFF]) the action runs right away.
+ * Without ads ([AdMode.OFF], or [AdsConfig.adFree]) the action runs right away.
  */
 @Composable
 fun rememberAdGate(placement: RewardedPlacement): (action: () -> Unit) -> Unit {

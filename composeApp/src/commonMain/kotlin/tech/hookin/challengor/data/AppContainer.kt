@@ -9,10 +9,14 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import tech.hookin.challengor.focus.FocusPreferences
+import tech.hookin.challengor.data.billing.BillingClient
+import tech.hookin.challengor.data.billing.NoBilling
+import tech.hookin.challengor.data.billing.provideBillingClient
 import tech.hookin.challengor.notifications.NoNotifications
 import tech.hookin.challengor.notifications.NotificationCenter
 import tech.hookin.challengor.notifications.NotificationScheduler
 import tech.hookin.challengor.notifications.provideNotificationScheduler
+import tech.hookin.challengor.ui.components.syncAdFree
 
 /**
  * Builds the app's long-lived objects once. Hand-written instead of a DI library.
@@ -26,6 +30,7 @@ class AppContainer(
     seedSamples: Boolean = true,
     notificationScheduler: NotificationScheduler = NoNotifications,
     videoEncoder: VideoEncoder = provideVideoEncoder(),
+    billing: BillingClient = NoBilling(),
 ) {
     val store = LocalStore(settings, LegacyMigration(passwordHasher, clock, AuthRepository::roleFor), clock::nowMillis)
     val auth = AuthRepository(store, passwordHasher, clock)
@@ -37,6 +42,7 @@ class AppContainer(
     val timelapses = TimelapseRepository(store, photoStorage, videoEncoder, clock)
     val notifications = NotificationCenter(store, preferences, challenges, clock, notificationScheduler)
     val focusPreferences = FocusPreferences(settings)
+    val entitlements = EntitlementRepository(billing, preferences, clock)
 
     /** For file work that outlives a screen, e.g. removing photo files after "delete all data". */
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -67,6 +73,9 @@ class AppContainer(
     /** Starts work that follows the data for the app's lifetime, like keeping notifications up to date. */
     private fun startBackgroundWork() {
         notifications.start(backgroundScope)
+        // Purchases: the ad-free subscription switches all ads off (AdsConfig.adFree).
+        backgroundScope.syncAdFree(entitlements.entitlements)
+        entitlements.start(backgroundScope)
     }
 
     companion object {
@@ -75,7 +84,10 @@ class AppContainer(
          * two containers would each hold their own copy of the data and overwrite each other's changes.
          */
         val shared: AppContainer by lazy {
-            AppContainer(notificationScheduler = provideNotificationScheduler()).also { it.startBackgroundWork() }
+            AppContainer(
+                notificationScheduler = provideNotificationScheduler(),
+                billing = provideBillingClient(),
+            ).also { it.startBackgroundWork() }
         }
     }
 
