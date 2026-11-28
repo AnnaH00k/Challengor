@@ -48,6 +48,7 @@ import tech.hookin.challengor.ui.screens.profile.ProfileViewModel
 import tech.hookin.challengor.ui.screens.stats.TimeStatsScreen
 import tech.hookin.challengor.ui.screens.support.SupportScreen
 import tech.hookin.challengor.ui.screens.stats.TimeStatsViewModel
+import tech.hookin.challengor.ui.share.ShareScope
 import tech.hookin.challengor.ui.share.ShareScreen
 import tech.hookin.challengor.ui.share.ShareViewModel
 import tech.hookin.challengor.ui.components.BackTopBar
@@ -148,7 +149,10 @@ fun App(
                         val route = entry.toRoute<ShareRoute>()
                         val date = runCatching { LocalDate.parse(route.date) }.getOrNull() ?: return@composable
                         ShareScreen(
-                            viewModel = viewModel { ShareViewModel(container, route.participationId, date) },
+                            viewModel = viewModel {
+                                val scope = if (route.journey) ShareScope.JOURNEY else ShareScope.DAY
+                                ShareViewModel(container, route.participationId, date, scope)
+                            },
                             onBack = navController::goBack,
                         )
                     }

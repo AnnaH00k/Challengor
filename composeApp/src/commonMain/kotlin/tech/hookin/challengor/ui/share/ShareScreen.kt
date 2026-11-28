@@ -41,7 +41,8 @@ import tech.hookin.challengor.ui.utils.encodeToPng
 import tech.hookin.challengor.ui.utils.rememberImageSharer
 
 /**
- * Preview of a day's share image with a format (Story / Square) and colour choice, and a button
+ * Preview of the share image of a day or of the whole journey so far, with a format
+ * (Story / Square) and colour choice, and a button
  * that hands the full-size PNG to the share sheet (save dialog on desktop, download on the web).
  */
 @Composable
@@ -56,21 +57,22 @@ fun ShareScreen(viewModel: ShareViewModel, onBack: () -> Unit) {
         topBar = { BackTopBar(title = "Share", onBack = onBack) },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
-        val data = state.data
-        if (data == null) {
-            Box(Modifier.padding(padding)) { EmptyState("This challenge day can't be shared any more.") }
+        val fileName = state.fileName
+        if (fileName == null) {
+            Box(Modifier.padding(padding)) { EmptyState("This challenge can't be shared any more.") }
             return@Scaffold
         }
         Column(
             Modifier.padding(padding).fillMaxSize().padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            ScopeChoice(state, viewModel)
             Choices(state, viewModel)
             BoxWithConstraints(
                 Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                CardPreview(state, data, layer, maxWidthPx = constraints.maxWidth, maxHeightPx = constraints.maxHeight)
+                CardPreview(state, layer, maxWidthPx = constraints.maxWidth, maxHeightPx = constraints.maxHeight)
             }
             MainButton(
                 text = if (exporting) "Preparing…" else "Share",
@@ -83,10 +85,25 @@ fun ShareScreen(viewModel: ShareViewModel, onBack: () -> Unit) {
                             val bitmap = layer.toImageBitmap()
                             withContext(Dispatchers.Default) { bitmap.encodeToPng() }
                         }
-                            .onSuccess { shareImage(data.fileName(), it) }
+                            .onSuccess { shareImage(fileName, it) }
                         exporting = false
                     }
                 },
+            )
+        }
+    }
+}
+
+/** "This day" or "Whole journey". */
+@Composable
+private fun ScopeChoice(state: ShareUiState, viewModel: ShareViewModel) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+        ShareScope.entries.forEach { scope ->
+            FilterChip(
+                selected = state.scope == scope,
+                onClick = { viewModel.setScope(scope) },
+                label = { Text(scope.label) },
+                colors = chipColors(),
             )
         }
     }
@@ -118,7 +135,7 @@ private fun Choices(state: ShareUiState, viewModel: ShareViewModel) {
 
 /** The card at full pixel size, shrunk to fit the available space and recorded into [layer]. */
 @Composable
-private fun CardPreview(state: ShareUiState, data: ShareCardData, layer: GraphicsLayer, maxWidthPx: Int, maxHeightPx: Int) {
+private fun CardPreview(state: ShareUiState, layer: GraphicsLayer, maxWidthPx: Int, maxHeightPx: Int) {
     val format = state.format
     val scale = minOf(maxWidthPx.toFloat() / format.widthPx, maxHeightPx.toFloat() / format.heightPx)
         .coerceAtMost(1f)
@@ -131,6 +148,12 @@ private fun CardPreview(state: ShareUiState, data: ShareCardData, layer: Graphic
         layer = layer,
         modifier = Modifier.shadow(12.dp, shape).clip(shape),
     ) {
-        ShareCard(data = data, format = format, style = state.style, photos = state.photos)
+        val journey = state.journey
+        val day = state.data
+        when {
+            state.scope == ShareScope.JOURNEY && journey != null ->
+                JourneyCard(data = journey, format = format, style = state.style, photos = state.photos)
+            day != null -> ShareCard(data = day, format = format, style = state.style, photos = state.photos)
+        }
     }
 }

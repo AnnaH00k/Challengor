@@ -87,13 +87,13 @@ fun ShareCard(
 private const val MAX_COLLAGE_PHOTOS = 4
 
 /** Colours of one [ShareCardStyle]. */
-private class CardColors(val background: Color, val content: Color) {
+internal class CardColors(val background: Color, val content: Color) {
     val muted = content.copy(alpha = 0.62f)
     val track = content.copy(alpha = 0.16f)
     val accent = ChallengorColors.Rust
 }
 
-private val ShareCardStyle.colors: CardColors
+internal val ShareCardStyle.colors: CardColors
     get() = when (this) {
         ShareCardStyle.FOREST -> CardColors(ChallengorColors.ForestGreen, ChallengorColors.Sage)
         ShareCardStyle.SAGE -> CardColors(ChallengorColors.Sage, ChallengorColors.ForestGreen)
@@ -245,7 +245,7 @@ private fun DayHeadline(data: ShareCardData, colors: CardColors, size: TextUnit)
 }
 
 @Composable
-private fun Title(text: String, colors: CardColors, size: TextUnit, maxLines: Int, align: TextAlign = TextAlign.Start) {
+internal fun Title(text: String, colors: CardColors, size: TextUnit, maxLines: Int, align: TextAlign = TextAlign.Start) {
     Text(
         text,
         style = TextStyle(
@@ -299,7 +299,7 @@ private fun Stats(data: ShareCardData, colors: CardColors, size: TextUnit, align
 
 /** The diary line as a quote, in an italic serif. */
 @Composable
-private fun Quote(text: String, colors: CardColors, size: TextUnit, maxLines: Int, align: TextAlign = TextAlign.Start) {
+internal fun Quote(text: String, colors: CardColors, size: TextUnit, maxLines: Int, align: TextAlign = TextAlign.Start) {
     Text(
         "“$text”",
         style = TextStyle(
@@ -355,7 +355,7 @@ private fun RingWithDay(data: ShareCardData, colors: CardColors, diameter: Int, 
 
 /** Logo and word mark. */
 @Composable
-private fun Footer(style: ShareCardStyle, logoSize: Int) {
+internal fun Footer(style: ShareCardStyle, logoSize: Int) {
     val colors = style.colors
     val logo = painterResource(
         if (style == ShareCardStyle.FOREST) Res.drawable.logo_challengor else Res.drawable.logo_challengor_light,
@@ -424,6 +424,6 @@ private fun Split(
 }
 
 @Composable
-private fun Photo(bitmap: ImageBitmap, modifier: Modifier) {
+internal fun Photo(bitmap: ImageBitmap, modifier: Modifier) {
     Image(bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
 }

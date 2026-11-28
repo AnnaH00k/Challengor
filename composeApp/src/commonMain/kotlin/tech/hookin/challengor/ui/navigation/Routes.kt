@@ -46,10 +46,12 @@ data class EditChallengeRoute(val id: String)
 data class TimeStatsRoute(val challengeId: String? = null)
 
 /**
- * The share image of one day of a participation. [date] is ISO (`2026-11-28`);
- * use [shareRoute] to build it from a `LocalDate`.
+ * The share image of one day of a participation, or of the whole journey so far if [journey]
+ * (the user can switch on the screen). [date] is ISO (`2026-11-28`); use [shareRoute] to build it
+ * from a `LocalDate`.
  */
 @Serializable
-data class ShareRoute(val participationId: String, val date: String)
+data class ShareRoute(val participationId: String, val date: String, val journey: Boolean = false)
 
-fun shareRoute(participationId: String, date: LocalDate) = ShareRoute(participationId, date.toString())
+fun shareRoute(participationId: String, date: LocalDate, journey: Boolean = false) =
+    ShareRoute(participationId, date.toString(), journey)
