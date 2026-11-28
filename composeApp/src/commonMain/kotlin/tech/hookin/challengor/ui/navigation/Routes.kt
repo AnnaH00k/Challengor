@@ -59,5 +59,9 @@ data class FocusRoute(val participationId: String, val taskId: String, val date:
 
 fun focusRoute(participationId: String, taskId: String, date: LocalDate) = FocusRoute(participationId, taskId, date.toString())
 
+/** Creates a timelapse from a participation's photos, or edits the timelapse [timelapseId]. */
+@Serializable
+data class TimelapseRoute(val participationId: String, val timelapseId: String? = null)
+
 fun shareRoute(participationId: String, date: LocalDate, journey: Boolean = false) =
     ShareRoute(participationId, date.toString(), journey)

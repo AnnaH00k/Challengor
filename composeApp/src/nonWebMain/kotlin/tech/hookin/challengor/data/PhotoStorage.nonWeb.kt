@@ -50,6 +50,10 @@ private object FileKitPhotoStorage : PhotoStorage {
         inFolder(file)?.let { runCatching { it.delete(mustExist = false) } }
     }
 
+    override suspend fun write(file: String, bytes: ByteArray): Boolean = inFolder(file)?.let { path ->
+        runCatchingNonCancel { path.write(bytes) }.isSuccess
+    } ?: false
+
     /** The file inside the photo folder, or `null` for names that could point elsewhere (`../`, absolute paths). */
     private fun inFolder(file: String): PlatformFile? = if (PhotoFileNames.isSafe(file)) folder / file else null
 

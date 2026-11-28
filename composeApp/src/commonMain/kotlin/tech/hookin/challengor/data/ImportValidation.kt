@@ -10,7 +10,12 @@ import tech.hookin.challengor.model.MAX_PHOTOS_PER_DAY
 import tech.hookin.challengor.model.ProfileImage
 import tech.hookin.challengor.model.ProgressPhoto
 import tech.hookin.challengor.model.Role
+import tech.hookin.challengor.model.MAX_TIMELAPSE_FRAMES
+import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.TaskTemplate
+import tech.hookin.challengor.model.Timelapse
+import tech.hookin.challengor.model.clampTimelapseFps
+import tech.hookin.challengor.domain.window
 
 /** What kind of Challengor file a text is, judged only by its top-level `format` field. */
 enum class FileKind { CHALLENGE, BACKUP, UNKNOWN }
@@ -57,6 +62,7 @@ object ImportLimits {
     const val MAX_TIME_ENTRIES = 500_000
     const val MAX_NOTES = 200_000
     const val MAX_PHOTOS = 100_000
+    const val MAX_TIMELAPSES = 10_000
 }
 
 private val SAFE_ID = Regex("^[A-Za-z0-9_:.-]{1,${ImportLimits.MAX_ID_LENGTH}}$")
@@ -118,6 +124,7 @@ internal fun sanitizeBackupState(
         check(state.timeEntries.size, MAX_TIME_ENTRIES, "time entries")
         check(state.notes.size, MAX_NOTES, "diary notes")
         check(state.photos.size, MAX_PHOTOS, "photos")
+        check(state.timelapses.size, MAX_TIMELAPSES, "timelapses")
     }
     if (reasons.isNotEmpty()) return null
 
@@ -174,6 +181,7 @@ internal fun sanitizeBackupState(
         .values
         .flatMap { day -> day.filter { !it.deleted }.take(MAX_PHOTOS_PER_DAY) + day.filter { it.deleted } }
         .also { skipped += validPhotos.size - it.size }
+    val timelapses = sanitizeTimelapses(state.timelapses, participations, photos).also { skipped += it.skipped }.kept
     val runningTimers = state.runningTimers
         .keep { it.participationId in participationIds && it.taskTemplateId in taskIds }
         .distinctBy { timer -> userOfParticipation[timer.participationId] }
@@ -189,9 +197,43 @@ internal fun sanitizeBackupState(
             runningTimers = runningTimers,
             notes = notes,
             photos = photos,
+            timelapses = timelapses,
             currentUserId = state.currentUserId?.takeIf { it in accountIds },
         ),
         skipped = skipped,
+    )
+}
+
+private class KeptTimelapses(val kept: List<Timelapse>, val skipped: Int)
+
+/**
+ * Timelapses survive an import only with a safe id, a known participation and a sane frame count.
+ * Frames must be photos of the same participation; the speed is clamped, a diary day outside the
+ * window is dropped, and the video name can only be the timelapse's own (deleting a timelapse
+ * deletes that file, so a crafted name could otherwise point at a photo).
+ */
+private fun sanitizeTimelapses(
+    timelapses: List<Timelapse>,
+    participations: List<Participation>,
+    photos: List<ProgressPhoto>,
+): KeptTimelapses {
+    val participationById = participations.associateBy { it.id }
+    val photoOwner = photos.associate { it.id to it.participationId }
+    val kept = timelapses
+        .filter { isSafeId(it.id) && it.participationId in participationById && it.photoIds.size <= MAX_TIMELAPSE_FRAMES }
+        .distinctBy { it.id }
+    return KeptTimelapses(
+        kept = kept.map { t ->
+            val window = participationById.getValue(t.participationId).window
+            t.copy(
+                photoIds = t.photoIds.filter { photoOwner[it] == t.participationId }.distinct(),
+                fps = clampTimelapseFps(t.fps),
+                videoFile = t.videoFile?.takeIf { it == TimelapseRepository.videoFileName(t.id) && PhotoFileNames.isSafe(it) },
+                videoFormat = t.videoFormat?.let { cleanText(it, 20) },
+                attachedDate = t.attachedDate?.takeIf { it in window },
+            )
+        },
+        skipped = timelapses.size - kept.size,
     )
 }
 

@@ -51,6 +51,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.model.CatchUpMode
 import tech.hookin.challengor.model.MILLIS_PER_MINUTE
+import tech.hookin.challengor.model.MIN_TIMELAPSE_FRAMES
 import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.ui.LocalAppContainer
@@ -74,6 +75,7 @@ import tech.hookin.challengor.ui.components.diary.DayDiaryRow
 import tech.hookin.challengor.ui.components.diary.DiaryActions
 import tech.hookin.challengor.ui.components.diary.DiaryDayCard
 import tech.hookin.challengor.ui.components.diary.JourneyMosaic
+import tech.hookin.challengor.ui.components.diary.JourneyTimelapses
 import tech.hookin.challengor.ui.components.diary.JourneyTitle
 import tech.hookin.challengor.ui.components.notifications.ChallengeRemindersSetting
 import tech.hookin.challengor.ui.components.rememberAdGate
@@ -108,6 +110,7 @@ fun ChallengeDetailScreen(
     onOpenTimeStats: () -> Unit = {},
     onShareDay: (participationId: String, date: LocalDate) -> Unit = { _, _ -> },
     onShareJourney: (participationId: String) -> Unit = {},
+    onOpenTimelapse: (participationId: String, timelapseId: String?) -> Unit = { _, _ -> },
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -238,6 +241,16 @@ fun ChallengeDetailScreen(
                         JourneyTitle(state.journey, onShare = { onShareJourney(checklist.participation.id) })
                     }
                     item(key = "journey") { JourneyMosaic(state.journey, onDeletePhoto = { viewModel.deletePhoto(it.id) }) }
+                }
+                if (state.timelapses.isNotEmpty() || state.journey.photoCount >= MIN_TIMELAPSE_FRAMES) {
+                    item(key = "timelapses") {
+                        JourneyTimelapses(
+                            journey = state.journey,
+                            timelapses = state.timelapses,
+                            photosEnabled = state.challenge?.photosEnabled ?: true,
+                            onOpen = { onOpenTimelapse(checklist.participation.id, it) },
+                        )
+                    }
                 }
                 val notesOn = state.challenge?.notesEnabled ?: true
                 val photosOn = state.challenge?.photosEnabled ?: true

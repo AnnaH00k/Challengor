@@ -11,6 +11,7 @@ import tech.hookin.challengor.model.RunningTimer
 import tech.hookin.challengor.model.TaskCompletion
 import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.model.TimeEntry
+import tech.hookin.challengor.model.Timelapse
 import tech.hookin.challengor.model.UserProfile
 
 /** An account stored on this device. Moves to the server once sync exists. */
@@ -53,6 +54,8 @@ data class LocalState(
     val notes: List<DayNote> = emptyList(),
     /** Progress photo metadata; the image files live in `PhotoStorage`. */
     val photos: List<ProgressPhoto> = emptyList(),
+    /** Timelapses made from progress photos; exported videos live in `PhotoStorage` too. */
+    val timelapses: List<Timelapse> = emptyList(),
     val currentUserId: String? = null,
     /** Bumped when stored data needs an upgrade step; see `LocalStore.migrate`. */
     val schemaVersion: Int = 1,

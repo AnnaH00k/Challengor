@@ -25,6 +25,12 @@ interface PhotoStorage {
 
     /** Does nothing if the file doesn't exist. */
     suspend fun delete(file: String)
+
+    /**
+     * Saves [bytes] unchanged as [file] (e.g. an exported timelapse video). Returns `false` if the name
+     * isn't a safe photo file name or nothing could be written. Defaults to unsupported.
+     */
+    suspend fun write(file: String, bytes: ByteArray): Boolean = false
 }
 
 /** Platform photo storage: app files folder on phones and desktop, none on the web. */
