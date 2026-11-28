@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.LocalState
+import tech.hookin.challengor.data.SampleData
 import tech.hookin.challengor.data.account
 import tech.hookin.challengor.data.activeParticipation
 import tech.hookin.challengor.data.challenge
@@ -31,6 +32,8 @@ data class ChallengeDetailUiState(
     /** Daily tasks under key `null`, day-plan tasks under their day index. */
     val tasksByDay: Map<Int?, List<TaskTemplate>> = emptyMap(),
     val canJoin: Boolean = false,
+    /** Pre-made challenge that comes with the app; joining it costs one short video ad. */
+    val isSample: Boolean = false,
     /** Set when the viewer takes part: the checklist of [selectedDay] incl. overall progress. */
     val checklist: DayChecklist? = null,
 ) {
@@ -111,6 +114,7 @@ class ChallengeDetailViewModel(
             participants = participantIds.mapNotNull { state.account(it)?.toProfile() },
             tasksByDay = state.tasksOf(challengeId).sortedBy { it.position }.groupBy { it.dayIndex },
             canJoin = participation == null && challenge.isOpenToJoin(today),
+            isSample = SampleData.isSample(challenge.id),
             checklist = if (participation != null && day != null) state.checklistFor(participation, day, today) else null,
         )
     }

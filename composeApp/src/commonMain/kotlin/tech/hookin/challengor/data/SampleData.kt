@@ -26,6 +26,9 @@ object SampleData {
     private const val SAMPLE_PREFIX = "sample-"
     private const val SAMPLE_USER_PREFIX = "sample-user-"
 
+    /** Whether the challenge is one of the pre-made ones that come with the app. */
+    fun isSample(challengeId: String): Boolean = challengeId.startsWith(SAMPLE_PREFIX)
+
     const val HOOKINTECH = "sample-user-hookintech"
     const val HOOKBOOK = "sample-user-hookbook"
     const val CHALLENGOR = "sample-user-challengor"

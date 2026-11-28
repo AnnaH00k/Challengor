@@ -13,6 +13,7 @@ import tech.hookin.challengor.model.Timing
 import tech.hookin.challengor.model.Visibility
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -172,4 +173,10 @@ class SampleDataTest {
         joinedAt = 0,
         updatedAt = 0,
     )
+
+    @Test
+    fun onlyPreMadeChallengesCountAsSamples() {
+        assertTrue(SampleData.isSample("sample-outdoorsy"))
+        assertFalse(SampleData.isSample("3f2a9c1e-my-own-challenge"))
+    }
 }
