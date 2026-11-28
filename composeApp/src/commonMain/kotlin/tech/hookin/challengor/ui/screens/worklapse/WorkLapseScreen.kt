@@ -3,6 +3,7 @@ package tech.hookin.challengor.ui.screens.worklapse
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -105,8 +106,11 @@ fun WorkLapseScreen(viewModel: WorkLapseViewModel, onBack: () -> Unit) {
             Box(Modifier.padding(padding)) { EmptyState("This work timelapse doesn't exist anymore.") }
             return@Scaffold
         }
+        BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+        // The video fits the screen with the buttons below it, instead of pushing them out of sight.
+        val videoMaxHeight = (maxHeight - VideoReservedHeight).coerceIn(240.dp, 560.dp)
         Column(
-            modifier = Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -130,9 +134,8 @@ fun WorkLapseScreen(viewModel: WorkLapseViewModel, onBack: () -> Unit) {
             Box(
                 modifier = Modifier
                     .widthIn(max = 360.dp)
-                    .fillMaxWidth()
-                    .heightIn(max = 560.dp)
-                    .aspectRatio(9f / 16f)
+                    .heightIn(max = videoMaxHeight)
+                    .aspectRatio(9f / 16f, matchHeightConstraintsFirst = true)
                     .clip(RoundedCornerShape(16.dp))
                     .background(ChallengorColors.NearBlack),
                 contentAlignment = Alignment.Center,
@@ -183,6 +186,7 @@ fun WorkLapseScreen(viewModel: WorkLapseViewModel, onBack: () -> Unit) {
                 }
             }
         }
+        }
     }
 
     if (confirmDelete) {
@@ -198,6 +202,9 @@ fun WorkLapseScreen(viewModel: WorkLapseViewModel, onBack: () -> Unit) {
         )
     }
 }
+
+/** Room for the titles above the video and the buttons below it. */
+private val VideoReservedHeight = 230.dp
 
 @Composable
 private fun Message(text: String) {

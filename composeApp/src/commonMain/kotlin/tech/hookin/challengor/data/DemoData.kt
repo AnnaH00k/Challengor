@@ -10,17 +10,21 @@ import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
+import tech.hookin.challengor.model.CameraFacing
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.DayNote
 import tech.hookin.challengor.model.MILLIS_PER_MINUTE
 import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.Role
+import tech.hookin.challengor.model.RunningTimer
 import tech.hookin.challengor.model.ScheduleMode
+import tech.hookin.challengor.model.StreakFreeze
 import tech.hookin.challengor.model.TaskCompletion
 import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.model.TimeEntry
 import tech.hookin.challengor.model.Timing
 import tech.hookin.challengor.model.Visibility
+import tech.hookin.challengor.model.WorkTimelapse
 import kotlin.random.Random
 import kotlin.time.ExperimentalTime
 
@@ -32,6 +36,20 @@ object DemoData {
     const val USER_ID = "demo-mia"
     private const val SEED = 2025
     private const val STRETCH_ID = "demo-morning-stretch"
+
+    /** The second round of "100 days of writing", going on now; its timed task films well. */
+    const val WRITING_RUN_ID = "demo-run-writing-2"
+    const val WRITING_TASK_ID = "sample-write-habit-100-task-d-0"
+
+    /** The challenge with the richest journey: many photos, notes and a collage video. */
+    const val JOURNEY_CHALLENGE_ID = "sample-micro-adventures-52"
+    const val JOURNEY_RUN_ID = "demo-run-micro"
+
+    /** Yesterday's writing session, filmed as a work timelapse (frames drawn by the platform seeder). */
+    const val WORK_LAPSE_ID = "demo-worklapse"
+
+    /** A collage video of the journey's photos (made by the platform seeder, which knows the photo ids). */
+    const val COLLAGE_ID = "demo-collage"
 
     enum class PhotoTheme { OUTDOORS, READING, WRITING, ADVENTURE, STRETCH, CITY }
 
@@ -178,6 +196,19 @@ object DemoData {
                 chance = { d -> if (d == today) 0.0 else 0.9 },
                 notes = stretchNotes, noteChance = 0.15, theme = PhotoTheme.STRETCH, photoChance = 0.08,
             ),
+            // Back to writing for a second round; yesterday's session was filmed, today's is still to do.
+            Run(
+                WRITING_RUN_ID, "sample-write-habit-100", today.minus(DatePeriod(days = 33)), 100,
+                chance = { d ->
+                    when (d) {
+                        today -> 0.0
+                        today.minus(DatePeriod(days = 1)) -> 1.0
+                        else -> usual(d)
+                    }
+                },
+                // No photos: its sessions are filmed instead (the work timelapse).
+                notes = writingNotes, noteChance = 0.2, theme = null, photoChance = 0.0,
+            ),
         )
 
         val participations = mutableListOf<Participation>()
@@ -271,14 +302,61 @@ object DemoData {
             }
         }
 
+        // Yesterday's writing session, filmed with the front camera. Its frames are drawn by the seeder.
+        val yesterday = today.minus(DatePeriod(days = 1))
+        val session = timeEntries.firstOrNull { it.participationId == WRITING_RUN_ID && it.date == yesterday }
+        val workLapse = session?.let {
+            val progress = workLapseProgressAfter(it.durationMillis)
+            WorkTimelapse(
+                id = WORK_LAPSE_ID,
+                participationId = WRITING_RUN_ID,
+                taskId = WRITING_TASK_ID,
+                date = yesterday,
+                camera = CameraFacing.FRONT,
+                frameCount = progress.frameCount,
+                captureIntervalMs = progress.intervalMs,
+                startedAt = it.startedAt,
+                recordedMs = it.durationMillis,
+                finished = true,
+                updatedAt = it.startedAt + it.durationMillis,
+            )
+        }
+
         state = state.copy(
-            participations = state.participations + participations,
+            // The writing round first: on Today it leads with its timer and camera buttons.
+            participations = state.participations + participations.sortedBy { it.id != WRITING_RUN_ID },
             completions = completions,
             timeEntries = timeEntries,
             notes = notes.distinctBy { it.id },
+            workTimelapses = listOfNotNull(workLapse),
+            // Two freezes earned by watching ads lately, so the streak sheet shows the full 2 of 2.
+            streakFreezes = listOf(
+                StreakFreeze("demo-freeze-1", USER_ID, today.minus(DatePeriod(days = 9))),
+                StreakFreeze("demo-freeze-2", USER_ID, today.minus(DatePeriod(days = 3))),
+            ),
         )
         return Result(state, photos)
     }
+
+    /** The frames a recording of [recordedMs] ends with, by the same rules as a real one. */
+    fun workLapseProgressAfter(recordedMs: Long): WorkLapseProgress {
+        var progress = WorkLapseProgress()
+        while (WorkLapseFrames.isFrameDue(progress, recordedMs)) {
+            progress = WorkLapseFrames.afterFrame(progress)
+            if (progress.needsHalving) progress = WorkLapseFrames.halved(progress)
+        }
+        return progress
+    }
+
+    /**
+     * For the focus-mode screenshot: today's writing timer running for [minutes] already.
+     * The recording bubble beside it is faked by the platform (no camera in a demo).
+     */
+    fun withRunningWritingTimer(state: LocalState, today: LocalDate, now: Long, minutes: Int): LocalState =
+        state.copy(
+            // One timer at a time, like starting it in the app.
+            runningTimers = listOf(RunningTimer(WRITING_RUN_ID, WRITING_TASK_ID, today, now - minutes * MILLIS_PER_MINUTE)),
+        )
 
     @OptIn(ExperimentalTime::class)
     private fun millisOf(date: LocalDate, hour: Int, minute: Int, timeZone: TimeZone): Long =

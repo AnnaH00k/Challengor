@@ -58,7 +58,7 @@ class EntitlementRepository(
     val prices: StateFlow<Map<SupportProduct, ProductPrice>> = _prices.asStateFlow()
 
     /** `false` when purchases can't work in this build; the support page says "not available yet" then. */
-    val isAvailable: Boolean get() = billing.isConfigured
+    val isAvailable: Boolean get() = billing.isConfigured || demoOverride != null
 
     val store: BillingStore get() = billing.store
 
@@ -66,6 +66,21 @@ class EntitlementRepository(
     val allowsExternalDonations: Boolean get() = billing.allowsExternalDonations
 
     private var managementUrl: String? = null
+
+    /** Debug demos only, see [overrideForDemo]: wins over whatever the store says. */
+    private var demoOverride: Entitlements? = null
+
+    /**
+     * Debug builds only (demos and store screenshots): pretends the user is ad-free, or not, whatever
+     * the store says, until the app is closed. Not cached, so a normal start forgets it. The support
+     * page then shows the products at their fallback prices, as if the store were there; buying
+     * anything just says it's a demo.
+     */
+    fun overrideForDemo(adFree: Boolean) {
+        val entitlements = Entitlements(adFree = adFree, supporter = adFree)
+        demoOverride = entitlements
+        _entitlements.value = entitlements
+    }
 
     /** Where the user manages or cancels the subscription: the store's account page. */
     val manageSubscriptionUrl: String?
@@ -85,12 +100,17 @@ class EntitlementRepository(
 
     /** Reads the purchase state from the store. Returns `false` when offline or not configured; the cache stays then. */
     suspend fun refresh(): Boolean {
+        if (demoOverride != null) return true
         if (!billing.isConfigured) return false
         return storeCall { apply(billing.customerStatus()) } != null
     }
 
     /** Loads the localized prices. Returns `false` if the store couldn't be reached. */
     suspend fun loadPrices(): Boolean {
+        if (demoOverride != null) {
+            _prices.value = SupportProduct.entries.associateWith { ProductPrice(it, it.fallbackPrice) }
+            return true
+        }
         if (!billing.isConfigured) return false
         val prices = storeCall { billing.prices() } ?: return false
         _prices.value = prices.associateBy { it.product }
@@ -98,6 +118,7 @@ class EntitlementRepository(
     }
 
     suspend fun purchase(product: SupportProduct): PurchaseResult {
+        if (demoOverride != null) return PurchaseResult.Failed(DEMO_MESSAGE)
         if (!billing.isConfigured) return PurchaseResult.NotConfigured
         val result = try {
             billing.purchase(product)
@@ -114,6 +135,7 @@ class EntitlementRepository(
     }
 
     suspend fun restore(): RestoreResult {
+        if (demoOverride != null) return RestoreResult.Failed(DEMO_MESSAGE)
         if (!billing.isConfigured) return RestoreResult.NotConfigured
         return try {
             RestoreResult.Restored(apply(billing.restore()))
@@ -127,6 +149,7 @@ class EntitlementRepository(
     private fun apply(status: CustomerStatus): Entitlements = apply(status, tipped = false)
 
     private fun apply(status: CustomerStatus, tipped: Boolean): Entitlements {
+        demoOverride?.let { return it }
         val adFree = AD_FREE_ENTITLEMENT in status.activeEntitlements
         val boughtTip = status.purchasedProductIds.any { id -> SupportProduct.forStoreId(id)?.kind == SupportProduct.Kind.TIP }
         val boughtAdFree = status.purchasedProductIds.any { SupportProduct.forStoreId(it) == SupportProduct.AD_FREE_MONTHLY }
@@ -163,5 +186,7 @@ class EntitlementRepository(
 
         /** How long a cached ad-free state still counts after the paid period, while the store can't be reached. */
         const val OFFLINE_GRACE_MILLIS = 3L * 24 * 60 * 60 * 1000
+
+        private const val DEMO_MESSAGE = "This is a demo: nothing can be bought here."
     }
 }

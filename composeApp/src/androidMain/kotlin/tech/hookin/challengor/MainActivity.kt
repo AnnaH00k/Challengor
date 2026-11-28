@@ -20,6 +20,9 @@ import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.AppPreferences
 import tech.hookin.challengor.data.initAppContext
 import tech.hookin.challengor.data.provideSettings
+import tech.hookin.challengor.demo.DemoLauncher
+import tech.hookin.challengor.demo.DemoOptions
+import tech.hookin.challengor.ui.navigation.ScreenshotRoute
 import tech.hookin.challengor.notifications.AndroidNotifications
 import tech.hookin.challengor.ui.navigation.AppLinks
 import tech.hookin.challengor.ui.theme.applySystemBars
@@ -32,14 +35,18 @@ class MainActivity : ComponentActivity() {
         applySystemBars(storedTheme())
         super.onCreate(savedInstanceState)
 
-        if (savedInstanceState == null && shouldSeedDemo()) {
-            // Debug only: fill the app with a demo year first, then start it as usual.
-            setContent { Box(Modifier.fillMaxSize(), Alignment.Center) { Text("Creating demo data…") } }
-            lifecycleScope.launch {
-                withContext(Dispatchers.Default) { DemoSeeder.seed() }
-                setContent { App() }
+        val demo = if (savedInstanceState == null) demoOptions() else null
+        if (demo != null) {
+            // Debug only: demo data, ad-free or not, a screen to open (store screenshots).
+            DemoLauncher.applyNow(demo)
+            if (demo.needsPreparing) {
+                setContent { Box(Modifier.fillMaxSize(), Alignment.Center) { Text(if (demo.seed) "Creating demo data…" else "") } }
+                lifecycleScope.launch {
+                    withContext(Dispatchers.Default) { DemoLauncher.prepare(demo) }
+                    setContent { App() }
+                }
+                return
             }
-            return
         }
 
         setContent {
@@ -63,9 +70,21 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(AndroidNotifications.EXTRA_OPEN_TODAY, false) == true) AppLinks.openToday()
     }
 
-    private fun shouldSeedDemo(): Boolean =
-        (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0 &&
-            intent.getBooleanExtra("seed_demo", false)
+    /**
+     * Debug builds only: the demo and screenshot extras, e.g.
+     * `adb shell am start -n tech.hookin.challengor/.MainActivity --ez seed_demo true --ez demo_ad_free false
+     * --es demo_ads placeholder --es screenshot_route focus`. See [DemoOptions].
+     */
+    private fun demoOptions(): DemoOptions? {
+        if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0) return null
+        val intent = intent ?: return null
+        return DemoOptions(
+            seed = intent.getBooleanExtra("seed_demo", false),
+            adFree = if (intent.hasExtra("demo_ad_free")) intent.getBooleanExtra("demo_ad_free", false) else null,
+            placeholderAds = intent.getStringExtra("demo_ads") == "placeholder",
+            route = ScreenshotRoute.parse(intent.getStringExtra("screenshot_route")),
+        ).takeIf { it.any }
+    }
 
     override fun onStop() {
         super.onStop()

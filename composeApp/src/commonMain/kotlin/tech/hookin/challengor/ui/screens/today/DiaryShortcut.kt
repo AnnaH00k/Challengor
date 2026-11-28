@@ -42,6 +42,7 @@ import tech.hookin.challengor.ui.components.diary.DiaryActions
 import tech.hookin.challengor.ui.components.diary.rememberPhotoPicker
 import tech.hookin.challengor.ui.navigation.AppLinks
 import tech.hookin.challengor.ui.navigation.DiaryRequest
+import tech.hookin.challengor.ui.theme.SheetSystemBarsEffect
 
 /**
  * Starts the diary entry asked for from outside the app (the note and camera buttons of the Live
@@ -105,6 +106,7 @@ private fun NoteSheet(item: DayChecklist, diary: DiaryActions, onClose: () -> Un
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = save, sheetState = sheetState) {
+        SheetSystemBarsEffect()
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp).imePadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),

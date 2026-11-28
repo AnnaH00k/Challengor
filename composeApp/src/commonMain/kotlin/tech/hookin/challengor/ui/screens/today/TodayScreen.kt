@@ -58,6 +58,8 @@ import kotlin.math.abs
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.ui.LocalAppContainer
+import tech.hookin.challengor.ui.navigation.DemoLaunch
+import tech.hookin.challengor.ui.navigation.ScreenshotRoute
 import tech.hookin.challengor.ui.components.AdFormat
 import tech.hookin.challengor.ui.components.AdPlacement
 import tech.hookin.challengor.ui.components.AdSlot
@@ -94,7 +96,8 @@ fun TodayScreen(
     val onHideAds = { adGate { container.preferences.setTodayAdFree(container.clock.today()) } }
 
     // Tapping the streak shows it with its freezes; a freeze is earned by watching a video.
-    var streakOpen by remember { mutableStateOf(false) }
+    // Open from the start for the debug screenshot of the streak sheet.
+    var streakOpen by remember { mutableStateOf(DemoLaunch.route == ScreenshotRoute.STREAK) }
     val freezeGate = rememberAdGate(RewardedPlacement.STREAK_FREEZE)
 
     // Horizontal swipes switch the day. Cards don't swipe; leaving and deleting live on the challenge page.

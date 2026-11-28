@@ -24,8 +24,13 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.delay
+import tech.hookin.challengor.ui.navigation.DemoLaunch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -170,7 +175,22 @@ fun ChallengeDetailScreen(
             return@Scaffold
         }
 
-        ContentList(Modifier.padding(padding)) {
+        // Debug screenshots of the journey open the page scrolled to it.
+        val listState = rememberLazyListState()
+        LaunchedEffect(Unit) {
+            if (!DemoLaunch.scrollToJourney) return@LaunchedEffect
+            DemoLaunch.scrollToJourney = false
+            repeat(30) {
+                delay(200)
+                val journey = listState.layoutInfo.visibleItemsInfo.find { it.key == "journey-title" }
+                if (journey != null) {
+                    listState.scrollToItem(journey.index)
+                    return@LaunchedEffect
+                }
+                listState.scrollBy(listState.layoutInfo.viewportSize.height * 0.7f)
+            }
+        }
+        ContentList(Modifier.padding(padding), state = listState) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (challenge.description.isNotBlank()) Text(challenge.description)

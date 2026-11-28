@@ -58,6 +58,11 @@ import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.utils.formatElapsed
 import tech.hookin.challengor.worklapse.RecorderStatus
 import tech.hookin.challengor.worklapse.WorkLapseCameraPreview
+import tech.hookin.challengor.worklapse.WorkLapseCapture
+import tech.hookin.challengor.ui.navigation.DemoLaunch
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import org.jetbrains.compose.resources.decodeToImageBitmap
 import kotlin.math.roundToInt
 
 private val Recording = Color(0xFFE5484D)
@@ -92,7 +97,8 @@ fun RecordingBubble(onStopped: (workTimelapseId: String) -> Unit) {
         val maxY = with(density) { (maxHeight - height).toPx() }.coerceAtLeast(0f)
         val position = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
         // Starts top right, below the app bars.
-        var corner by remember { mutableStateOf(Corner.TOP_END) }
+        // The faked recording of the debug screenshots sits bottom right, clear of focus mode's clock.
+        var corner by remember { mutableStateOf(if (state.id == WorkLapseCapture.DEMO_RECORDING_ID) Corner.BOTTOM_END else Corner.TOP_END) }
         var placed by remember { mutableStateOf(false) }
 
         fun target(c: Corner) = Offset(if (c.end) maxX else 0f, if (c.bottom) maxY else with(density) { 56.dp.toPx() }.coerceAtMost(maxY))
@@ -130,7 +136,13 @@ fun RecordingBubble(onStopped: (workTimelapseId: String) -> Unit) {
                 }
                 .clickable { expanded = !expanded },
         ) {
-            WorkLapseCameraPreview(Modifier.fillMaxSize())
+            val demoFrame = remember { DemoLaunch.bubbleFrame?.let { runCatching { it.decodeToImageBitmap() }.getOrNull() } }
+            if (demoFrame != null && state.id == WorkLapseCapture.DEMO_RECORDING_ID) {
+                // Debug screenshots: a faked recording has no camera, so it shows a drawn frame.
+                Image(demoFrame, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            } else {
+                WorkLapseCameraPreview(Modifier.fillMaxSize())
+            }
             val paused = state.status == RecorderStatus.PAUSED
             if (paused) {
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)), contentAlignment = Alignment.Center) {

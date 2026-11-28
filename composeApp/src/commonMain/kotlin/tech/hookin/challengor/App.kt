@@ -28,6 +28,9 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.data.AppContainer
+import tech.hookin.challengor.data.DemoData
+import tech.hookin.challengor.ui.navigation.DemoLaunch
+import tech.hookin.challengor.ui.navigation.ScreenshotRoute
 import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.navigation.AdminRoute
 import tech.hookin.challengor.ui.navigation.ChallengeRoute
@@ -106,6 +109,16 @@ fun App(
                     pendingChallengeId = null
                     navController.navigate(ChallengeRoute(challengeId))
                 }
+            }
+
+            // Debug builds: a screenshot route opens its screen right away (see DemoLaunch).
+            LaunchedEffect(user?.id) {
+                if (user == null) return@LaunchedEffect
+                val destination = DemoLaunch.route?.let { demoDestination(it, container.clock.today()) } ?: return@LaunchedEffect
+                DemoLaunch.scrollToJourney = DemoLaunch.route == ScreenshotRoute.CHALLENGE
+                DemoLaunch.scrollToOffers = DemoLaunch.route == ScreenshotRoute.SUPPORT
+                DemoLaunch.route = null
+                navController.navigate(destination)
             }
 
             // Tapping anywhere outside a text field closes the keyboard.
@@ -266,6 +279,16 @@ fun App(
             }
         }
     }
+}
+
+/** The screen a [ScreenshotRoute] opens on top of the dashboard; `null` for the ones on the dashboard itself. */
+private fun demoDestination(route: ScreenshotRoute, today: LocalDate): Any? = when (route) {
+    ScreenshotRoute.CHALLENGE -> ChallengeRoute(DemoData.JOURNEY_CHALLENGE_ID)
+    ScreenshotRoute.FOCUS -> focusRoute(DemoData.WRITING_RUN_ID, DemoData.WRITING_TASK_ID, today)
+    ScreenshotRoute.WORK_LAPSE -> WorkLapseRoute(DemoData.WORK_LAPSE_ID)
+    ScreenshotRoute.SHARE -> shareRoute(DemoData.JOURNEY_RUN_ID, today, journey = true)
+    ScreenshotRoute.SUPPORT -> SupportRoute
+    ScreenshotRoute.TODAY, ScreenshotRoute.STREAK, ScreenshotRoute.MOMENTS -> null
 }
 
 /**

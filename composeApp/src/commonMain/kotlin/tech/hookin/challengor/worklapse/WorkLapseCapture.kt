@@ -44,6 +44,22 @@ class WorkLapseCapture(
         unsavedFrames = 0
     }
 
+    /**
+     * Debug screenshots only: shows a recording that has been going for [recordedMs], without any
+     * camera or record behind it. Stopping it saves nothing.
+     */
+    fun showDemoRecording(camera: CameraFacing, recordedMs: Long) {
+        _state.value = WorkLapseRecorderState(
+            status = RecorderStatus.RECORDING,
+            id = DEMO_RECORDING_ID,
+            camera = camera,
+            intervalMs = WorkLapseProgress().intervalMs,
+            recordedMs = recordedMs,
+            resumedAt = clock.nowMillis(),
+        )
+        unsavedFrames = 0
+    }
+
     /** [auto]: the app paused it on its own (iOS going to the background), not the user. */
     fun pause(auto: Boolean = false) {
         val now = clock.nowMillis()
@@ -123,8 +139,11 @@ class WorkLapseCapture(
         return result
     }
 
-    private companion object {
-        const val SAVE_EVERY_FRAMES = 15
+    companion object {
+        private const val SAVE_EVERY_FRAMES = 15
+
+        /** The id of [showDemoRecording]'s recording; there is no record with it. */
+        const val DEMO_RECORDING_ID = "demo-recording"
     }
 }
 

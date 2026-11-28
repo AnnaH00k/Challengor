@@ -94,7 +94,8 @@ object AdsConsent {
 /** Put once at the root of the app: asks for ad consent where needed and starts the ads SDK. */
 @Composable
 fun AdsStartup() {
-    if (platformAdMode == AdMode.REAL) PlatformAdsStartup()
+    // Not while a debug demo shows placeholders instead (store screenshots): no consent form then.
+    if (platformAdMode == AdMode.REAL && AdsConfig.mode == AdMode.REAL) PlatformAdsStartup()
 }
 
 private fun AdUnit.platformId(): String? = adPlatform?.let { id(it, isDebugAdBuild) }

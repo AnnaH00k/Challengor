@@ -298,6 +298,13 @@ actual fun rememberCameraPermission(): CameraPermission {
     }
 }
 
+/**
+ * The file URL of [path]. FileKit's `absolutePath()` is already a `file://` URL string on iOS;
+ * `fileURLWithPath` would turn that into a path that doesn't exist (nothing played or saved).
+ */
+private fun fileUrl(path: String): NSURL =
+    if (path.startsWith("file:")) NSURL(string = path) else NSURL.fileURLWithPath(path)
+
 /** Saves to Photos (asks for add-only access the first time; `NSPhotoLibraryAddUsageDescription`). */
 @Composable
 actual fun rememberVideoGallerySaver(): ((fileName: String, mp4: ByteArray, onDone: (saved: Boolean) -> Unit) -> Unit)? {
@@ -309,7 +316,7 @@ actual fun rememberVideoGallerySaver(): ((fileName: String, mp4: ByteArray, onDo
                 val saved = runCatching {
                     file.write(mp4)
                     if (!photosAccess()) return@runCatching false
-                    saveToPhotos(NSURL.fileURLWithPath(file.absolutePath()))
+                    saveToPhotos(fileUrl(file.absolutePath()))
                 }.getOrDefault(false)
                 runCatching { file.delete(mustExist = false) }
                 onDone(saved)
@@ -335,7 +342,7 @@ private suspend fun saveToPhotos(url: NSURL): Boolean = suspendCancellableCorout
 @Composable
 actual fun LoopingVideoPlayer(path: String, modifier: Modifier) {
     val player = remember(path) {
-        AVPlayer(playerItem = AVPlayerItem(uRL = NSURL.fileURLWithPath(path))).apply { muted = true }
+        AVPlayer(playerItem = AVPlayerItem(uRL = fileUrl(path))).apply { muted = true }
     }
     DisposableEffect(player) {
         // Plays on a loop: back to the start at the end.

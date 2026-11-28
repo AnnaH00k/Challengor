@@ -110,7 +110,8 @@ fun LocalState.todayUiState(
         active = mine
             .filter { selectedDate in it.window }
             .mapNotNull { checklistFor(it, selectedDate, today) }
-            .sortedBy { it.allDone },
+            // Open tasks first, then rest days (nothing to do), then what's done.
+            .sortedBy { if (it.allDone) 2 else if (it.tasks.isEmpty()) 1 else 0 },
         upcoming = if (selectedDate != today) emptyList() else mine
             .filter { it.startDate > today }
             .sortedBy { it.startDate }

@@ -40,6 +40,7 @@ import tech.hookin.challengor.domain.StreakInfo
 import tech.hookin.challengor.model.MAX_STREAK_FREEZES
 import tech.hookin.challengor.ui.components.rewardedAdsAvailable
 import tech.hookin.challengor.ui.theme.ChallengorColors
+import tech.hookin.challengor.ui.theme.SheetSystemBarsEffect
 import tech.hookin.challengor.ui.utils.plural
 
 /**
@@ -160,6 +161,7 @@ private fun StreakDot(day: StreakDay?) {
 @Composable
 fun StreakSheet(info: StreakInfo, onEarnFreeze: () -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
+        SheetSystemBarsEffect()
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

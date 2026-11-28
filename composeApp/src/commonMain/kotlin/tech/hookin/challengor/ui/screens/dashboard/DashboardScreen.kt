@@ -59,6 +59,8 @@ import tech.hookin.challengor.ui.components.RewardedPlacement
 import tech.hookin.challengor.ui.components.gamification.BadgeCelebrationHost
 import tech.hookin.challengor.ui.components.rememberAdGate
 import tech.hookin.challengor.ui.navigation.AppLinks
+import tech.hookin.challengor.ui.navigation.DemoLaunch
+import tech.hookin.challengor.ui.navigation.ScreenshotRoute
 import tech.hookin.challengor.ui.screens.explore.ExploreScreen
 import tech.hookin.challengor.ui.screens.explore.ExploreViewModel
 import tech.hookin.challengor.ui.screens.mychallenges.MyChallengesScreen
@@ -105,7 +107,10 @@ fun DashboardScreen(
     onShareDay: (participationId: String, date: LocalDate) -> Unit = { _, _ -> },
 ) {
     BadgeCelebrationHost(user.id)
-    var section by rememberSaveable { mutableStateOf(DashboardSection.TODAY) }
+    // Debug screenshots of the moments start on the profile.
+    var section by rememberSaveable {
+        mutableStateOf(if (DemoLaunch.route == ScreenshotRoute.MOMENTS) DashboardSection.PROFILE else DashboardSection.TODAY)
+    }
     val wide = isWideScreen()
     val container = LocalAppContainer.current
     // Shared by the top bar's day navigation and the Today tab.

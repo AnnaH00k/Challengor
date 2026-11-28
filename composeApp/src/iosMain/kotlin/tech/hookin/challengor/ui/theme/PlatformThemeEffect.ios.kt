@@ -31,6 +31,11 @@ actual fun PlatformThemeEffect(theme: AppTheme) {
     }
 }
 
+@Composable
+actual fun SheetSystemBarsEffect() {
+    // The windows already follow the app theme, see applyInterfaceStyle.
+}
+
 /**
  * Pins the windows to light or dark mode to match the app theme, so the status bar
  * shows dark icons on the sage theme and light icons on the forest theme,

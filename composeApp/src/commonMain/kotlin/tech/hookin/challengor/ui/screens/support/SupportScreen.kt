@@ -19,7 +19,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
+import tech.hookin.challengor.ui.navigation.DemoLaunch
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,10 +66,20 @@ fun SupportScreen(viewModel: SupportViewModel) {
 
     state.message?.let { MessageDialog(it, onDismiss = viewModel::dismissMessage) }
 
-    ContentList {
+    // Debug screenshots open the page at the ways to help.
+    val listState = rememberLazyListState()
+    val thanks = state.entitlements.adFree || state.entitlements.supporter
+    LaunchedEffect(Unit) {
+        if (!DemoLaunch.scrollToOffers) return@LaunchedEffect
+        DemoLaunch.scrollToOffers = false
+        delay(300)
+        listState.scrollToItem(if (thanks) 2 else 1)
+    }
+
+    ContentList(state = listState) {
         item { Intro() }
 
-        if (state.entitlements.adFree || state.entitlements.supporter) {
+        if (thanks) {
             item { ThankYouCard(state, onManage = state.manageSubscriptionUrl?.let { url -> { open(url) } }) }
         }
 
