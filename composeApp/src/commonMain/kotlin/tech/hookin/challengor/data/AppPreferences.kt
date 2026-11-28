@@ -37,8 +37,24 @@ class AppPreferences(private val settings: Settings) {
 
     fun isTodayAdFree(today: LocalDate): Boolean = _todayAdFreeOn.value == today
 
+    private val _seenBadges = MutableStateFlow(
+        settings.getStringOrNull(KEY_SEEN_BADGES)?.split(',')?.filter { it.isNotBlank() }?.toSet().orEmpty(),
+    )
+
+    /** Ids of badges whose celebration was already shown on this device, see `Badge.id`. */
+    val seenBadges: StateFlow<Set<String>> = _seenBadges.asStateFlow()
+
+    /** Remembers [badgeIds] as celebrated, in addition to the ones seen before. */
+    fun markBadgesSeen(badgeIds: Collection<String>) {
+        val seen = _seenBadges.value + badgeIds.filter { it.isNotBlank() }
+        if (seen == _seenBadges.value) return
+        settings.putString(KEY_SEEN_BADGES, seen.sorted().joinToString(","))
+        _seenBadges.value = seen
+    }
+
     private companion object {
         const val KEY_THEME = "theme"
         const val KEY_TODAY_AD_FREE_ON = "today_ad_free_on"
+        const val KEY_SEEN_BADGES = "seen_badges"
     }
 }
