@@ -8,6 +8,7 @@ struct iOSApp: App {
         LiveActivityActions.handler = { payload in LiveActivitiesKt.handleLiveActivityAction(payload: payload) }
         LiveActivityActions.openLink = { link in IosAppKt.openAppLink(url: link) }
         IosAppKt.setUpIosApp(liveActivities: LiveActivities())
+        AdsBridgeKt.setUpAds(adsBridge: ChallengorAds()) // AdMob + consent, see Ads.swift
     }
 
     var body: some Scene {

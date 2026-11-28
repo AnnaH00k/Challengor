@@ -26,6 +26,8 @@ phosphorIcon = "1.0.0"
 kotlincryptoHash = "0.7.1"
 navigationCompose = "2.9.0"
 filekit = "0.12.0"
+playServicesAds = "24.9.0"
+userMessagingPlatform = "3.2.0"
 
 
 [libraries]
@@ -53,6 +55,8 @@ phosphor-icon = { module = "com.adamglin:phosphor-icon", version.ref = "phosphor
 kotlincrypto-sha2 = { module = "org.kotlincrypto.hash:sha2", version.ref = "kotlincryptoHash" }
 navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
 filekit-dialogs-compose = { module = "io.github.vinceglb:filekit-dialogs-compose", version.ref = "filekit" }
+play-services-ads = { module = "com.google.android.gms:play-services-ads", version.ref = "playServicesAds" }
+user-messaging-platform = { module = "com.google.android.ump:user-messaging-platform", version.ref = "userMessagingPlatform" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }

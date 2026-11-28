@@ -60,6 +60,8 @@ kotlin {
         androidMain.dependencies {
             implementation(compose.preview)
             implementation(libs.androidx.activity.compose)
+            implementation(libs.play.services.ads)
+            implementation(libs.user.messaging.platform)
             implementation(libs.androidx.core.ktx)
         }
         commonMain.dependencies {
@@ -102,6 +104,8 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "1.0"
+        // AdMob app ID, used in AndroidManifest.xml.
+        manifestPlaceholders["admobAppId"] = "ca-app-pub-8710642569603774~6431136730"
     }
     packaging {
         resources {

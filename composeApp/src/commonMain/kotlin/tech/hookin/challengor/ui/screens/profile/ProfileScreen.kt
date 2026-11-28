@@ -46,6 +46,8 @@ import tech.hookin.challengor.ui.components.ContentList
 import tech.hookin.challengor.ui.components.EmptyState
 import tech.hookin.challengor.ui.components.MainTextInput
 import tech.hookin.challengor.ui.components.RewardedPlacement
+import tech.hookin.challengor.ui.components.AdPrivacyOptionsSetting
+import tech.hookin.challengor.ui.components.AdsConsent
 import tech.hookin.challengor.ui.components.SectionTitle
 import tech.hookin.challengor.ui.components.gamification.BadgeMedallion
 import tech.hookin.challengor.ui.components.gamification.BadgeShelf
@@ -89,6 +91,7 @@ fun ProfileScreen(
         return
     }
 
+    val adPrivacyOptions by AdsConsent.privacyOptionsRequired.collectAsStateWithLifecycle()
     var renaming by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     if (renaming && onRename != null) {
@@ -186,6 +189,7 @@ fun ProfileScreen(
             item { SectionTitle("Settings") }
             item { ThemeSetting(theme, onThemeChange) }
             item { NotificationSettingsSection() }
+            if (adPrivacyOptions) item { AdPrivacyOptionsSetting() }
         }
 
         if (state.isMe && onExportBackup != null && onImportBackup != null) {

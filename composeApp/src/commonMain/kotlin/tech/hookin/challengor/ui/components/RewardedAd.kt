@@ -25,7 +25,7 @@ import kotlinx.coroutines.delay
 
 /**
  * Spots where the user watches a short video ad to unlock something.
- * Later each one gets its own AdMob rewarded ad unit. [unlocks] completes "Watch a short ad to …".
+ * [AdUnits.forRewarded] maps each one to its AdMob rewarded ad unit. [unlocks] completes "Watch a short ad to …".
  */
 enum class RewardedPlacement(val id: String, val unlocks: String) {
     FILE_EXPORT("file_export", "export the file"),
@@ -34,13 +34,16 @@ enum class RewardedPlacement(val id: String, val unlocks: String) {
     TODAY_AD_FREE("today_ad_free", "hide the ads on Today until midnight"),
 }
 
-/** Whether rewarded ads can be offered at all; screens hide the offer otherwise. */
-val rewardedAdsAvailable: Boolean get() = AdsConfig.mode != AdMode.OFF
+/**
+ * Whether rewarded ads can be offered at all; screens hide the offer otherwise.
+ * Follows [AdsConfig.mode], so reading it in a composable recomposes when ads are switched off.
+ */
+val rewardedAdsAvailable: Boolean get() = AdsConfig.adsEnabled
 
 /**
  * Plays a rewarded ad. [onRewarded] is called only once the ad was watched to the end;
- * closing it early just calls [onDismiss]. Until AdMob is added this is a placeholder
- * with a short countdown in place of the video.
+ * closing it early just calls [onDismiss]. With real ads, an ad that can't be loaded also
+ * counts as watched (see [RealRewardedAd]). As a placeholder it's a short countdown.
  */
 @Composable
 fun RewardedAdDialog(
@@ -48,7 +51,19 @@ fun RewardedAdDialog(
     onRewarded: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    if (!rewardedAdsAvailable) return
+    when (AdsConfig.mode) {
+        AdMode.OFF -> Unit
+        AdMode.REAL -> RealRewardedAd(placement, onRewarded, onDismiss)
+        AdMode.PLACEHOLDER -> PlaceholderRewardedAd(placement, onRewarded, onDismiss)
+    }
+}
+
+@Composable
+private fun PlaceholderRewardedAd(
+    placement: RewardedPlacement,
+    onRewarded: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     var secondsLeft by remember(placement) { mutableIntStateOf(PLACEHOLDER_SECONDS) }
     LaunchedEffect(placement) {
         while (secondsLeft > 0) {
@@ -106,7 +121,13 @@ fun rememberAdGate(placement: RewardedPlacement): (action: () -> Unit) -> Unit {
             pending = null
             playing = false
         }
-        if (playing) {
+        if (!rewardedAdsAvailable) {
+            // Ads were switched off (e.g. a subscription) while asking: just do it.
+            LaunchedEffect(action) {
+                close()
+                action()
+            }
+        } else if (playing) {
             RewardedAdDialog(
                 placement = placement,
                 onRewarded = {
