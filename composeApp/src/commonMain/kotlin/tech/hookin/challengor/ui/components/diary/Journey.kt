@@ -19,7 +19,7 @@ data class JourneyPhoto(
 
 /** Every photo of one run of a challenge, so the whole process can be seen at a glance. */
 data class Journey(
-    /** Oldest day first; photos of one day in the order they were taken. */
+    /** Newest day first; within a day, the newest photo first. */
     val photos: List<JourneyPhoto> = emptyList(),
 ) {
     val photoCount: Int get() = photos.size
@@ -30,11 +30,11 @@ data class Journey(
     val isEmpty: Boolean get() = photos.isEmpty()
 }
 
-/** The photo journey of a participation: all its shown photos, oldest first. */
+/** The photo journey of a participation: all its shown photos, newest first. */
 fun LocalState.journeyOf(participation: Participation, today: LocalDate): Journey =
     Journey(
         photosOf(participation.id)
-            .sortedWith(compareBy<ProgressPhoto> { it.date }.thenBy { it.createdAt })
+            .sortedWith(compareByDescending<ProgressPhoto> { it.date }.thenByDescending { it.createdAt })
             .map { photo ->
                 JourneyPhoto(
                     photo = photo,

@@ -43,7 +43,6 @@ sealed interface MosaicTile {
 }
 
 private const val EXTRA_PHOTOS_PER_CHALLENGE = 2
-private const val MAX_TILES = 30
 
 /**
  * A Tumblr-like mix of the user's challenges, most recently active first: a titled cover per challenge
@@ -68,4 +67,3 @@ fun LocalState.mosaicOf(userId: String, today: LocalDate): List<MosaicTile> =
             listOf(MosaicTile.Cover(challenge.id, challenge.title, cover, label)) +
                 newestFirst.drop(1).take(EXTRA_PHOTOS_PER_CHALLENGE).map { MosaicTile.Extra(challenge.id, it) }
         }
-        .take(MAX_TILES)

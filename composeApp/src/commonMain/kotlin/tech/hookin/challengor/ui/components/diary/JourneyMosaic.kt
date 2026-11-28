@@ -13,6 +13,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,15 +26,13 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.ShareNetwork
 import tech.hookin.challengor.model.ProgressPhoto
+import tech.hookin.challengor.ui.components.mosaic.MOSAIC_PAGE
 import tech.hookin.challengor.ui.components.mosaic.MosaicPhoto
 import tech.hookin.challengor.ui.components.mosaic.MosaicShade
 import tech.hookin.challengor.ui.components.mosaic.StaggeredGrid
 import tech.hookin.challengor.ui.components.mosaic.photoAspect
 import tech.hookin.challengor.ui.theme.ChallengorColors
 import tech.hookin.challengor.ui.utils.plural
-
-/** Tiles shown before "Show all", so a long journey doesn't push the rest of the page away. */
-private const val COLLAPSED_TILES = 24
 
 /** "Journey" heading with "12 photos · 9 days" underneath and, if [onShare] is set, a share button. */
 @Composable
@@ -61,8 +60,9 @@ fun JourneyTitle(journey: Journey, modifier: Modifier = Modifier, onShare: (() -
 }
 
 /**
- * All photos of a [Journey] as a two-column staggered mosaic, oldest first, each labelled with its day.
- * Long journeys start collapsed to [COLLAPSED_TILES] tiles. Tapping a tile opens [PhotoViewer] over the whole
+ * All photos of a [Journey] as a two-column staggered mosaic, newest first, each labelled with its day.
+ * Shows [MOSAIC_PAGE] tiles at first and more on request, so a long journey doesn't push the rest of the
+ * page away. Tapping a tile opens [PhotoViewer] over the whole
  * journey; [onDeletePhoto] is offered there while every photo's day is still editable.
  */
 @Composable
@@ -71,9 +71,9 @@ fun JourneyMosaic(
     modifier: Modifier = Modifier,
     onDeletePhoto: ((ProgressPhoto) -> Unit)? = null,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var shownCount by rememberSaveable { mutableIntStateOf(MOSAIC_PAGE) }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
-    val shown = if (expanded) journey.photos else journey.photos.take(COLLAPSED_TILES)
+    val shown = journey.photos.take(shownCount)
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         StaggeredGrid(shown, aspect = { photoAspect(it.photo) }) { item ->
@@ -88,8 +88,8 @@ fun JourneyMosaic(
             )
         }
         if (journey.photoCount > shown.size) {
-            TextButton(onClick = { expanded = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text("Show all ${journey.photoCount} photos")
+            TextButton(onClick = { shownCount += MOSAIC_PAGE }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                Text("Show more")
             }
         }
     }

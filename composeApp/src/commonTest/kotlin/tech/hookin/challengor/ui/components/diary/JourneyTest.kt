@@ -46,15 +46,15 @@ class JourneyTest {
     }
 
     @Test
-    fun photosAreOldestDayFirstWithTheirDayNumber() = runTest {
+    fun photosAreNewestDayFirstWithTheirDayNumber() = runTest {
         clock.date = jan3
         val late = addPhoto(jan3, 1)
         val early = addPhoto(jan1, 2)
         val alsoEarly = addPhoto(jan1, 3)
 
         val journey = journey()
-        assertEquals(listOf(early.id, alsoEarly.id, late.id), journey.photos.map { it.photo.id })
-        assertEquals(listOf(1, 1, 3), journey.photos.map { it.dayNumber })
+        assertEquals(listOf(late.id, alsoEarly.id, early.id), journey.photos.map { it.photo.id })
+        assertEquals(listOf(3, 1, 1), journey.photos.map { it.dayNumber })
         assertEquals(3, journey.photoCount)
         assertEquals(2, journey.dayCount)
     }

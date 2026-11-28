@@ -25,6 +25,9 @@ import tech.hookin.challengor.ui.components.diary.PhotoShape
 import tech.hookin.challengor.ui.components.diary.rememberPhotoBitmap
 import tech.hookin.challengor.ui.theme.ChallengorColors
 
+/** Tiles a mosaic shows at first, and how many more each "Show more" tap adds. */
+const val MOSAIC_PAGE = 10
+
 /**
  * A Tumblr-like mosaic: [items] spread over [columns] staggered columns, each tile as tall as its [aspect]
  * (height relative to width) and clipped to [PhotoShape]. Not lazy, so it can sit inside a list; callers cap
