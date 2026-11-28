@@ -52,6 +52,7 @@ import tech.hookin.challengor.ui.components.gamification.BadgeShelf
 import tech.hookin.challengor.ui.components.notifications.NotificationSettingsSection
 import tech.hookin.challengor.ui.components.rememberAdGate
 import tech.hookin.challengor.ui.screens.explore.ChallengeListItem
+import tech.hookin.challengor.ui.screens.support.AdFreeSetting
 import tech.hookin.challengor.ui.theme.OnCard
 import tech.hookin.challengor.ui.theme.neumorphic
 import tech.hookin.challengor.ui.utils.ClearFocusOnTapOutside
@@ -82,6 +83,7 @@ fun ProfileScreen(
     onThemeChange: (AppTheme) -> Unit = {},
     onExportBackup: (() -> String)? = null,
     onImportBackup: ((String) -> BackupImport)? = null,
+    onOpenSupport: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val profile = state.profile ?: run {
@@ -186,6 +188,7 @@ fun ProfileScreen(
             item { SectionTitle("Settings") }
             item { ThemeSetting(theme, onThemeChange) }
             item { NotificationSettingsSection() }
+            if (onOpenSupport != null) item { AdFreeSetting(onOpenSupport) }
         }
 
         if (state.isMe && onExportBackup != null && onImportBackup != null) {
