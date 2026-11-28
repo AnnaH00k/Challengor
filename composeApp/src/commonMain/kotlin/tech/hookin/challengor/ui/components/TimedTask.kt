@@ -42,6 +42,7 @@ import com.adamglin.phosphoricons.regular.CaretUp
 import com.adamglin.phosphoricons.regular.CheckCircle
 import com.adamglin.phosphoricons.regular.Play
 import com.adamglin.phosphoricons.regular.Stop
+import com.adamglin.phosphoricons.regular.Target
 import com.adamglin.phosphoricons.regular.Trash
 import kotlinx.coroutines.delay
 import tech.hookin.challengor.model.MILLIS_PER_MINUTE
@@ -71,6 +72,7 @@ fun TimedTaskRow(
     onDeleteEntry: (String) -> Unit,
     now: () -> Long,
     modifier: Modifier = Modifier,
+    onFocus: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     // Ticks once a second while the timer runs.
@@ -97,6 +99,9 @@ fun TimedTaskRow(
             }
             if (totalMillis >= targetMillis) {
                 Icon(PhosphorIcons.Regular.CheckCircle, contentDescription = "Daily target reached", tint = colors.primary)
+            }
+            if (onFocus != null && enabled) {
+                IconButton(onClick = onFocus) { Icon(PhosphorIcons.Regular.Target, contentDescription = "Focus mode") }
             }
             if (runningSince != null) {
                 Text(formatElapsed(runningMillis), fontWeight = FontWeight.SemiBold, color = colors.primary)

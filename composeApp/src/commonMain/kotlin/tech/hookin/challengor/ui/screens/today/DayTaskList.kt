@@ -1,6 +1,8 @@
 package tech.hookin.challengor.ui.screens.today
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.ui.components.AmountTaskRow
 import tech.hookin.challengor.ui.components.TaskCheckRow
 import tech.hookin.challengor.ui.components.TimedTaskRow
@@ -17,6 +19,7 @@ fun DayTaskList(
     onLogAmount: (taskId: String, amount: Int) -> Unit,
     timer: TimerActions? = null,
 ) {
+    val focus = LocalFocusLauncher.current
     tasks.forEach { dayTask ->
         val task = dayTask.task
         when {
@@ -31,6 +34,7 @@ fun DayTaskList(
                 onAddMinutes = { timer?.addMinutes(task.id, it) },
                 onDeleteEntry = { timer?.deleteEntry(it) },
                 now = timer?.now ?: { 0L },
+                onFocus = focus?.let { open -> timer?.let { { open(it.participationId, task.id, it.date) } } },
             )
             task.isMeasurable -> AmountTaskRow(
                 title = task.title,
@@ -50,3 +54,6 @@ fun DayTaskList(
         }
     }
 }
+
+/** Opens focus mode for a timed task; provided by the app's navigation, `null` where focus isn't offered. */
+val LocalFocusLauncher = staticCompositionLocalOf<((participationId: String, taskId: String, date: LocalDate) -> Unit)?> { null }

@@ -1,5 +1,10 @@
 package tech.hookin.challengor
 
+import tech.hookin.challengor.ui.screens.today.LocalFocusLauncher
+import tech.hookin.challengor.ui.screens.focus.FocusViewModel
+import tech.hookin.challengor.ui.screens.focus.FocusScreen
+import tech.hookin.challengor.ui.navigation.focusRoute
+import tech.hookin.challengor.ui.navigation.FocusRoute
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -94,6 +99,11 @@ fun App(
             }
 
             // Tapping anywhere outside a text field closes the keyboard.
+            // Timed tasks on any screen can open focus mode.
+            val openFocus = remember(navController) {
+                { pid: String, taskId: String, date: LocalDate -> navController.navigate(focusRoute(pid, taskId, date)) }
+            }
+            CompositionLocalProvider(LocalFocusLauncher provides openFocus) {
             ClearFocusOnTapOutside(Modifier.fillMaxSize()) {
                 NavHost(
                     navController = navController,
@@ -209,7 +219,17 @@ fun App(
                             onBack = navController::goBack,
                         )
                     }
+                    composable<FocusRoute> { entry ->
+                        val me = user ?: return@composable
+                        val route = entry.toRoute<FocusRoute>()
+                        val date = runCatching { LocalDate.parse(route.date) }.getOrNull() ?: return@composable
+                        FocusScreen(
+                            viewModel = viewModel { FocusViewModel(container, me.id, route.participationId, route.taskId, date) },
+                            onExit = navController::goBack,
+                        )
+                    }
                 }
+            }
             }
         }
     }

@@ -53,5 +53,11 @@ data class TimeStatsRoute(val challengeId: String? = null)
 @Serializable
 data class ShareRoute(val participationId: String, val date: String, val journey: Boolean = false)
 
+/** Focus mode for one timed task of a participation's day. [date] is ISO, see [focusRoute]. */
+@Serializable
+data class FocusRoute(val participationId: String, val taskId: String, val date: String)
+
+fun focusRoute(participationId: String, taskId: String, date: LocalDate) = FocusRoute(participationId, taskId, date.toString())
+
 fun shareRoute(participationId: String, date: LocalDate, journey: Boolean = false) =
     ShareRoute(participationId, date.toString(), journey)

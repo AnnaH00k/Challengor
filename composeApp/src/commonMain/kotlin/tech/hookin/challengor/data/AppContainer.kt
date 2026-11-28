@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import tech.hookin.challengor.focus.FocusPreferences
 import tech.hookin.challengor.notifications.NoNotifications
 import tech.hookin.challengor.notifications.NotificationCenter
 import tech.hookin.challengor.notifications.NotificationScheduler
@@ -15,7 +16,7 @@ import tech.hookin.challengor.notifications.provideNotificationScheduler
  * [seedSamples] adds the built-in [SampleData] challenges on start; tests turn it off.
  */
 class AppContainer(
-    settings: Settings = provideSettings(),
+    private val settings: Settings = provideSettings(),
     val clock: AppClock = SystemClock,
     passwordHasher: PasswordHasher = PasswordHasher(),
     photoStorage: PhotoStorage = providePhotoStorage(),
@@ -30,6 +31,7 @@ class AppContainer(
     val diary = DiaryRepository(store, photoStorage, clock)
     val profilePictures = ProfilePictureRepository(store, photoStorage, clock)
     val notifications = NotificationCenter(store, preferences, challenges, clock, notificationScheduler)
+    val focusPreferences = FocusPreferences(settings)
 
     /** For file work that outlives a screen, e.g. removing photo files after "delete all data". */
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

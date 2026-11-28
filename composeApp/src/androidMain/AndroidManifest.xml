@@ -5,6 +5,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Alarms don't survive a reboot; schedule them again afterwards. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Focus mode turns Do Not Disturb on and off (the user allows it once in the system settings). -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <application
         android:name=".ChallengorApp"
@@ -69,6 +71,10 @@
                 <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
         </receiver>
+        <!-- The Stop button of the focus notification. -->
+        <receiver
+            android:name=".focus.FocusStopReceiver"
+            android:exported="false" />
 
         <!-- Shares the progress images ("Share" screen) with other apps. -->
         <provider

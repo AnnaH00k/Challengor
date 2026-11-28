@@ -198,6 +198,8 @@ class TodayViewModel(
 
 /** Starting, stopping and editing the time entries of timed tasks of one participation and day. */
 data class TimerActions(
+    val participationId: String,
+    val date: LocalDate,
     val start: (taskId: String) -> Unit,
     val stop: () -> Unit,
     val addMinutes: (taskId: String, minutes: Int) -> Unit,
@@ -206,6 +208,8 @@ data class TimerActions(
 )
 
 fun timerActionsFor(container: AppContainer, userId: String, participationId: String, date: LocalDate) = TimerActions(
+    participationId = participationId,
+    date = date,
     start = { container.challenges.startTimer(participationId, it, date) },
     stop = { container.challenges.stopTimer(userId) },
     addMinutes = { taskId, minutes -> container.challenges.addManualMinutes(participationId, taskId, date, minutes) },
