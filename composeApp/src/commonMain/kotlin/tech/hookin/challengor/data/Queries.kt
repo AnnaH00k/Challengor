@@ -5,6 +5,7 @@ import tech.hookin.challengor.domain.CatchUpPlan
 import tech.hookin.challengor.domain.CatchUpPlanner
 import tech.hookin.challengor.domain.ChallengeProgress
 import tech.hookin.challengor.domain.ProgressCalculator
+import tech.hookin.challengor.domain.isActiveFrom
 import tech.hookin.challengor.domain.normalizeTopic
 import tech.hookin.challengor.domain.windowFor
 import tech.hookin.challengor.model.Challenge
@@ -43,10 +44,13 @@ fun LocalState.activeParticipation(challengeId: String, userId: String): Partici
         .filter { it.challengeId == challengeId && it.userId == userId && !it.left }
         .maxByOrNull { it.joinedAt }
 
-/** The most recent participation per challenge of a user, including ones they left. */
+/**
+ * The most recent participation per challenge of a user, including ones they left.
+ * The hidden personal challenge isn't one of them.
+ */
 fun LocalState.latestParticipationsOf(userId: String): List<Participation> =
     participations
-        .filter { it.userId == userId && challenge(it.challengeId) != null }
+        .filter { it.userId == userId && challenge(it.challengeId)?.personal == false }
         .groupBy { it.challengeId }
         .map { (_, entries) -> entries.maxBy { it.joinedAt } }
 
@@ -81,7 +85,7 @@ fun LocalState.catchUpPlanOf(participation: Participation, today: LocalDate): Ca
 fun Challenge.isOpenToJoin(today: LocalDate): Boolean = timing.windowFor(today) != null
 
 fun LocalState.publicChallenges(): List<Challenge> =
-    challenges.filter { !it.deleted && it.visibility == Visibility.PUBLIC }
+    challenges.filter { !it.deleted && !it.personal && it.visibility == Visibility.PUBLIC }
 
 /**
  * Public challenges matching [query] (title, description or topic) and, if set, exactly [topic].
@@ -124,9 +128,23 @@ fun LocalState.searchUsers(query: String): List<LocalAccount> {
 /** Challenges a user created that [viewerId] may see: all of them for the creator, else only public ones. */
 fun LocalState.createdBy(userId: String, viewerId: String?): List<Challenge> =
     challenges
-        .filter { it.creatorId == userId && !it.deleted }
+        .filter { it.creatorId == userId && !it.deleted && !it.personal }
         .filter { userId == viewerId || it.visibility == Visibility.PUBLIC }
         .sortedByDescending { it.createdAt }
+
+/** The hidden challenge holding [userId]'s own everyday tasks, if they added any yet. */
+fun LocalState.personalChallengeOf(userId: String): Challenge? =
+    challenges.find { it.personal && it.creatorId == userId && !it.deleted }
+
+/** [userId]'s participation in their personal challenge, if it exists. */
+fun LocalState.personalParticipationOf(userId: String): Participation? =
+    personalChallengeOf(userId)?.let { activeParticipation(it.id, userId) }
+
+/** [userId]'s everyday tasks that still count on [today] or later, in display order. */
+fun LocalState.personalTasksOf(userId: String, today: LocalDate): List<TaskTemplate> {
+    val challenge = personalChallengeOf(userId) ?: return emptyList()
+    return tasksOf(challenge.id).filter { it.isActiveFrom(today) }.sortedBy { it.position }
+}
 
 /** The running timer of a user, if any. */
 fun LocalState.runningTimerOf(userId: String): RunningTimer? {

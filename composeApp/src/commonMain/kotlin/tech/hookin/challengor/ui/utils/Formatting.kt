@@ -36,6 +36,7 @@ fun formatDate(epochMillis: Long): String = LocalDate.fromEpochMillis(epochMilli
 fun Timing.describe(): String = when (this) {
     is Timing.Relative -> "$durationDays ${if (durationDays == 1) "day" else "days"} · starts when you join"
     is Timing.Fixed -> "${startDate.long()} – ${endDate.long()}"
+    is Timing.Ongoing -> "Ongoing since ${startDate.long()}"
 }
 
 val ScheduleMode.label: String

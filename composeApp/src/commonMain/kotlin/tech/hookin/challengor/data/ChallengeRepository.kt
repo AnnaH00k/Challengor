@@ -5,6 +5,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import tech.hookin.challengor.domain.ChallengeDraft
 import tech.hookin.challengor.domain.DateWindow
+import tech.hookin.challengor.domain.ONGOING_END
 import tech.hookin.challengor.domain.canEditDay
 import tech.hookin.challengor.domain.windowFor
 import tech.hookin.challengor.model.Challenge
@@ -42,6 +43,7 @@ class ChallengeRepository(
             notesEnabled = draft.notesEnabled,
             photosEnabled = draft.photosEnabled,
         )
+        val anchor = draft.timing.recurrenceAnchor()
         val tasks = draft.cleanTasks.flatMap { (dayIndex, drafts) ->
             drafts.mapIndexed { position, task ->
                 TaskTemplate(
@@ -54,6 +56,7 @@ class ChallengeRepository(
                     target = task.targetValue,
                     unit = task.unitValue,
                     timed = task.isTimed,
+                    recurrence = task.repeat.toRecurrence(anchor),
                 )
             }
         }
@@ -69,7 +72,9 @@ class ChallengeRepository(
      */
     fun update(challengeId: String, draft: ChallengeDraft, userId: String): Challenge? {
         if (draft.validate() != null) return null
-        val old = store.current.challenge(challengeId)?.takeIf { it.creatorId == userId } ?: return null
+        // The personal challenge is edited task by task, see PersonalTaskRepository.
+        val old = store.current.challenge(challengeId)?.takeIf { it.creatorId == userId && !it.personal } ?: return null
+        val anchor = draft.timing.recurrenceAnchor()
         val now = clock.nowMillis()
         val updated = old.copy(
             title = draft.title.trim(),
@@ -97,6 +102,7 @@ class ChallengeRepository(
                         target = task.targetValue,
                         unit = task.unitValue,
                         timed = task.isTimed,
+                        recurrence = task.repeat.toRecurrence(anchor),
                         updatedAt = now,
                         deleted = false,
                     )
@@ -131,8 +137,16 @@ class ChallengeRepository(
                 if (start > new.endDate) return this
                 DateWindow(start, new.endDate)
             }
+            is Timing.Ongoing -> DateWindow(maxOf(new.startDate, startDate), ONGOING_END)
         }
         return copy(startDate = window.start, endDate = window.end, updatedAt = now)
+    }
+
+    /** Day 0 of new every-n-days rules: the fixed start, else the day the task is saved. */
+    private fun Timing.recurrenceAnchor(): LocalDate = when (this) {
+        is Timing.Fixed -> startDate
+        is Timing.Ongoing -> startDate
+        is Timing.Relative -> clock.today()
     }
 
     /**
@@ -318,7 +332,7 @@ class ChallengeRepository(
 
     /** Only the creator can delete. Deletion is soft so it can sync later. */
     fun delete(challengeId: String, userId: String): Boolean {
-        val challenge = store.current.challenge(challengeId)?.takeIf { it.creatorId == userId } ?: return false
+        val challenge = store.current.challenge(challengeId)?.takeIf { it.creatorId == userId && !it.personal } ?: return false
         val deleted = challenge.copy(deleted = true, updatedAt = clock.nowMillis())
         store.update { state ->
             state.copy(challenges = state.challenges.map { if (it.id == deleted.id) deleted else it })

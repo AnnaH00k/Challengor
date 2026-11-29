@@ -8,6 +8,7 @@ import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.TaskCompletion
 import tech.hookin.challengor.model.TaskTemplate
+import tech.hookin.challengor.model.Timing
 import kotlin.math.floor
 import kotlin.math.min
 
@@ -118,9 +119,9 @@ data class ChallengeProgress(
 /** Units are compared case-insensitively, so "Words" and "words" are one goal. */
 fun normalizeUnit(unit: String?): String = unit?.trim()?.lowercase().orEmpty()
 
-object ProgressCalculator {
+private typealias TaskDay = Occurrence
 
-    private data class TaskDay(val task: TaskTemplate, val date: LocalDate, val dayIndex: Int)
+object ProgressCalculator {
 
     fun calculate(
         challenge: Challenge,
@@ -134,13 +135,11 @@ object ProgressCalculator {
             .filter { it.participationId == participation.id }
             .associateBy { it.taskTemplateId to it.date }
         val planStart = challenge.timing.planStart(participation)
-
-        val taskDays = participation.window.dates().flatMap { date ->
-            val dayIndex = planStart.daysUntil(date)
-            tasksForDay(challenge.scheduleMode, ownTemplates, dayIndex).map { TaskDay(it, date, dayIndex) }
-        }
-        fun isDone(td: TaskDay) = entries[td.task.id to td.date]?.done == true
-        fun amountOf(td: TaskDay) = entries[td.task.id to td.date]?.amount?.coerceAtLeast(0) ?: 0
+        // Open-ended challenges roll along up to today; recurrence decides which days a task counts on.
+        val window = challenge.timing.trackedWindow(participation, today)
+        val taskDays = occurrencesOf(challenge, ownTemplates, participation, completions, window)
+        fun isDone(td: TaskDay) = !td.missed && entries[td.task.id to td.date]?.done == true
+        fun amountOf(td: TaskDay) = amountOf(entries, td)
 
         val (measurable, checkbox) = taskDays.partition { it.task.isMeasurable }
         val byUnit = measurable.groupBy { normalizeUnit(it.task.unit) }
@@ -173,7 +172,7 @@ object ProgressCalculator {
 
         val outcomes = outcomes(taskDays, byUnit, checkbox, entries, today)
 
-        val days = participation.window.dates().map { date ->
+        val days = window.dates().map { date ->
             val todays = taskDays.filter { it.date == date }
             DayProgress(
                 date = date,
@@ -202,6 +201,12 @@ object ProgressCalculator {
         val total = taskDays.size
         val allChecked = checkbox.all(::isDone)
         val status = when {
+            // Open-ended: never over, so never finished.
+            challenge.timing is Timing.Ongoing -> when {
+                participation.left -> ProgressStatus.ABANDONED
+                today < participation.startDate -> ProgressStatus.UPCOMING
+                else -> ProgressStatus.ACTIVE
+            }
             total > 0 && allChecked && goals.all { it.isReached } -> ProgressStatus.COMPLETED_SUCCESS
             participation.left -> ProgressStatus.ABANDONED
             today < participation.startDate -> ProgressStatus.UPCOMING
@@ -223,8 +228,9 @@ object ProgressCalculator {
 
     private class Outcomes(val byDate: Map<LocalDate, DayOutcome>, val stats: SpreadStats)
 
+    /** Nothing is logged on a missed times-per-period occurrence. */
     private fun amountOf(entries: Map<Pair<String, LocalDate>, TaskCompletion>, td: TaskDay): Int =
-        entries[td.task.id to td.date]?.amount?.coerceAtLeast(0) ?: 0
+        if (td.missed) 0 else entries[td.task.id to td.date]?.amount?.coerceAtLeast(0) ?: 0
 
     /** Judges every day by what was done on the day itself, and sums that up into [SpreadStats]. */
     private fun outcomes(
@@ -247,7 +253,7 @@ object ProgressCalculator {
         val byDate = taskDays.map { it.date }.distinct().associateWith { date ->
             val boxes = checkbox.filter { it.date == date }
             // A box ticked later still counts: it was just a forgotten tick. Boxes can't be spread.
-            val ticked = boxes.count { entries[it.task.id to it.date]?.done == true }
+            val ticked = boxes.count { !it.missed && entries[it.task.id to it.date]?.done == true }
             val shortUnits = ledgers.filter { (_, ledger) -> date in ledger.shortfalls }
             fun loggedOn(unit: String) = byUnit.getValue(unit).filter { it.date == date }.sumOf { amountOf(entries, it) }
             // A short amount is "spread" if some of it was done that day or it was made up on other days.

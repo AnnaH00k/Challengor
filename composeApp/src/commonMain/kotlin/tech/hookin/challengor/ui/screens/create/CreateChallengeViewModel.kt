@@ -13,6 +13,7 @@ import tech.hookin.challengor.data.challenge
 import tech.hookin.challengor.data.participantCount
 import tech.hookin.challengor.data.tasksOf
 import tech.hookin.challengor.domain.ChallengeDraft
+import tech.hookin.challengor.domain.RecurrenceDraft
 import tech.hookin.challengor.domain.TaskDraft
 import tech.hookin.challengor.domain.planDays
 import tech.hookin.challengor.domain.validate
@@ -116,6 +117,9 @@ class CreateChallengeViewModel(
     }
 
     fun setTaskUnit(index: Int, unit: String) = editTask(index) { copy(unit = unit) }
+
+    /** How often a task of a repeating challenge is due, e.g. 3× per week. */
+    fun setTaskRepeat(index: Int, repeat: RecurrenceDraft) = editTask(index) { copy(repeat = repeat) }
 
     /** Day plan: replaces the selected day's tasks with copies of the ones of the day before. */
     fun copyPreviousDay() = _uiState.update { state ->

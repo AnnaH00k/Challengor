@@ -4,7 +4,10 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.plus
 import tech.hookin.challengor.domain.ChallengeDraft
 import tech.hookin.challengor.domain.ProgressStatus
+import tech.hookin.challengor.domain.RecurrenceDraft
+import tech.hookin.challengor.domain.RepeatKind
 import tech.hookin.challengor.domain.TaskDraft
+import tech.hookin.challengor.model.Recurrence
 import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.Timing
 import tech.hookin.challengor.model.Visibility
@@ -217,6 +220,35 @@ class ChallengeRepositoryTest {
         assertEquals(listOf("books", "health", "sport"), state.topicCounts().map { it.topic })
         assertEquals(2, state.createdBy(anna.id, viewerId = anna.id).size)
         assertEquals(1, state.createdBy(anna.id, viewerId = ben.id).size)
+    }
+
+    @Test
+    fun repeatRulesAreSavedAndKeptOnEdit() {
+        val draft = runDraft.copy(
+            tasks = mapOf(
+                null to listOf(
+                    TaskDraft("Gym", repeat = RecurrenceDraft(RepeatKind.TIMES_PER_WEEK, count = "3")),
+                    TaskDraft("Water plants", repeat = RecurrenceDraft(RepeatKind.EVERY_N_DAYS, count = "4")),
+                ),
+            ),
+        )
+        val challenge = assertNotNull(repo.create(draft, anna.id))
+        val rules = state.tasksOf(challenge.id).sortedBy { it.position }.map { it.recurrence }
+        assertEquals(listOf(Recurrence.TimesPerWeek(3), Recurrence.EveryNDays(4, clock.today())), rules)
+
+        clock.advanceDays(2)
+        val edit = ChallengeDraft.from(challenge, state.tasksOf(challenge.id))
+        assertNotNull(repo.update(challenge.id, edit, anna.id))
+        assertEquals(rules, state.tasksOf(challenge.id).sortedBy { it.position }.map { it.recurrence }, "the anchor doesn't move")
+    }
+
+    @Test
+    fun personalChallengeCanNotBeEditedOrDeletedLikeAChallenge() {
+        assertNotNull(container.personalTasks.addTask(anna.id, "Read"))
+        val personal = assertNotNull(state.personalChallengeOf(anna.id))
+        assertNull(repo.update(personal.id, runDraft, anna.id))
+        assertFalse(repo.delete(personal.id, anna.id))
+        assertTrue(state.searchChallenges("", null, ChallengeSort.NEWEST).none { it.id == personal.id })
     }
 }
 

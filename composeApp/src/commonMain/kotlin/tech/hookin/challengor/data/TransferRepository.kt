@@ -76,10 +76,13 @@ class TransferRepository(
 ) {
     private val fileJson = Json(AppJson) { prettyPrint = true }
 
-    /** The challenge with its current tasks as file content, or `null` if it doesn't exist. */
+    /**
+     * The challenge with its current tasks as file content, or `null` if it doesn't exist.
+     * The personal everyday tasks are private, so they can't be exported this way.
+     */
     fun exportChallenge(challengeId: String): String? {
         val state = store.current
-        val challenge = state.challenge(challengeId) ?: return null
+        val challenge = state.challenge(challengeId)?.takeIf { !it.personal } ?: return null
         val file = ChallengeFile(
             challenge = challenge,
             tasks = state.tasksOf(challengeId),
@@ -113,6 +116,7 @@ class TransferRepository(
         val file = decode<ChallengeFile>(text) ?: return ChallengeImport.Invalid(listOf("The file is damaged."))
         val problems = file.challenge.problems().toMutableList()
         if (file.tasks.size > ImportLimits.MAX_TASKS_PER_CHALLENGE) problems += "The challenge has too many tasks."
+        if (file.challenge.personal) problems += "Personal everyday tasks can't be imported as a challenge."
         if (problems.isNotEmpty()) return ChallengeImport.Invalid(problems)
 
         if (store.current.challenge(file.challenge.id) != null) return ChallengeImport.AlreadyThere(file.challenge.id)

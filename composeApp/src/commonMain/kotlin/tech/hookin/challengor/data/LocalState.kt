@@ -73,7 +73,10 @@ data class LocalState(
     val schemaVersion: Int = 1,
 ) {
     companion object {
-        /** 3: freezes come from ads, see [adFreezesSince]. */
-        const val SCHEMA_VERSION = 3
+        /**
+         * 3: freezes come from ads, see [adFreezesSince].
+         * 4: task recurrence, open-ended timing and the personal challenge; the new fields all have defaults.
+         */
+        const val SCHEMA_VERSION = 4
     }
 }

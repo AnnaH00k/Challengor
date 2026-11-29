@@ -46,7 +46,8 @@ fun LocalState.badgeFactsOf(
     val mine = participations.filter { it.userId == userId }
     val mineIds = mine.mapTo(HashSet()) { it.id }
 
-    val joined = mine.groupBy { it.challengeId }.values.map { runs -> runs.minOf { it.joinedAt }.toDate(timeZone) }
+    // The personal everyday tasks count for the streak, but aren't a challenge joined or created.
+    val joined = mine.filter { challenge(it.challengeId)?.personal != true }.groupBy { it.challengeId }.values.map { runs -> runs.minOf { it.joinedAt }.toDate(timeZone) }
     val progresses = progressesOf(userId, today, timeZone)
     val completed = progresses.filter { (_, progress) -> progress.isSuccess }
     val flawless = completed.filter { (_, progress) ->
@@ -57,7 +58,7 @@ fun LocalState.badgeFactsOf(
 
     val noteDates = notes.filter { it.participationId in mineIds && !it.deleted && it.text.isNotBlank() }.map { it.date }
     val photoDates = photos.filter { it.participationId in mineIds && !it.deleted }.map { it.date }
-    val createdDates = challenges.filter { it.creatorId == userId && !it.deleted }.map { it.createdAt.toDate(timeZone) }
+    val createdDates = challenges.filter { it.creatorId == userId && !it.deleted && !it.personal }.map { it.createdAt.toDate(timeZone) }
     val streak = streakFrom(progresses, userId, today)
 
     return BadgeFacts(

@@ -190,6 +190,7 @@ private fun LazyListScope.dayContent(
                 OutlinedButton(onClick = onCreate) { Text("Create one") }
             }
         }
+        everyday(state, viewModel)
         return
     }
 
@@ -222,7 +223,7 @@ private fun LazyListScope.dayContent(
         }
     }
 
-    if (state.active.isEmpty()) {
+    if (state.active.isEmpty() && state.personal?.tasks.isNullOrEmpty()) {
         item { EmptyState(text = "Nothing scheduled on this day.") }
     }
 
@@ -258,6 +259,8 @@ private fun LazyListScope.dayContent(
         adAfter(item.participation.id)
     }
 
+    everyday(state, viewModel)
+
     if (state.upcoming.isNotEmpty()) {
         item { SectionTitle("Starting soon") }
         state.upcoming.forEach { item ->
@@ -273,6 +276,24 @@ private fun LazyListScope.dayContent(
             }
             adAfter("upcoming-" + item.participation.id)
         }
+    }
+}
+
+/** The "Everyday" group: the user's own repeating tasks, with a quick entry to add one. */
+private fun LazyListScope.everyday(state: TodayUiState, viewModel: TodayViewModel) {
+    item(key = "everyday-title") { SectionTitle("Everyday") }
+    item(key = "everyday") {
+        val checklist = state.personal
+        EverydayCard(
+            checklist = checklist,
+            tasks = state.personalTasks,
+            today = state.today,
+            onToggle = { taskId, done -> checklist?.let { viewModel.setDone(it.participation.id, taskId, it.date, done) } },
+            onLogAmount = { taskId, amount -> checklist?.let { viewModel.logAmount(it.participation.id, taskId, it.date, amount) } },
+            onAdd = viewModel::addPersonalTask,
+            onDelete = viewModel::deletePersonalTask,
+            timer = checklist?.let { viewModel.timerActions(it.participation.id, it.date) },
+        )
     }
 }
 

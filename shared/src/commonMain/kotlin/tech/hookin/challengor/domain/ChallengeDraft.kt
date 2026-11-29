@@ -1,6 +1,10 @@
 package tech.hookin.challengor.domain
 
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 import tech.hookin.challengor.model.Challenge
+import tech.hookin.challengor.model.Recurrence
 import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.model.Timing
@@ -12,6 +16,7 @@ import tech.hookin.challengor.model.Visibility
  * A [timed] task is measured in minutes and tracked with a timer; its [unit] is ignored.
  * Its target is typed as [hours] plus minutes in [target], e.g. 8 h for a sleep goal.
  * [id] is set when editing an existing task, so participants' entries for it are kept.
+ * [repeat] says how often a task of a [ScheduleMode.DAILY_REPEAT] challenge is due; day plans ignore it.
  */
 data class TaskDraft(
     val title: String = "",
@@ -22,6 +27,7 @@ data class TaskDraft(
     val timed: Boolean = false,
     /** Hours part of a timed task's daily target; [target] then holds the remaining minutes. */
     val hours: String = "",
+    val repeat: RecurrenceDraft = RecurrenceDraft(),
 ) {
     val isTimed: Boolean get() = measured && timed
     val targetValue: Int?
@@ -40,6 +46,9 @@ data class TaskDraft(
         else -> null
     }
 }
+
+/** Start of the made-up window that plan totals of "starts when you join" challenges are estimated on. */
+private val REFERENCE_MONDAY = LocalDate(2024, 1, 1)
 
 /** Unit of timed tasks; their targets and amounts are whole minutes. */
 const val TIME_UNIT = "minutes"
@@ -73,7 +82,13 @@ data class ChallengeDraft(
                     ScheduleMode.DAY_PLAN -> day != null && day in 0 until timing.planDays
                 }
             }
-            .mapValues { (_, drafts) -> drafts.map { it.copy(title = it.title.trim()) }.filter { it.title.isNotEmpty() } }
+            .mapValues { (_, drafts) ->
+                drafts
+                    .map { it.copy(title = it.title.trim()) }
+                    // Day-plan tasks belong to their day, so they never repeat.
+                    .map { if (scheduleMode == ScheduleMode.DAY_PLAN) it.copy(repeat = RecurrenceDraft()) else it }
+                    .filter { it.title.isNotEmpty() }
+            }
             .filterValues { it.isNotEmpty() }
 
     /**
@@ -82,13 +97,30 @@ data class ChallengeDraft(
      */
     val goals: Map<String, Long>
         get() {
-            if (timing.validate() != null) return emptyMap()
-            val repeats = if (scheduleMode == ScheduleMode.DAILY_REPEAT) timing.planDays else 1
+            if (timing.validate() != null || timing.planDays == 0) return emptyMap()
             return cleanTasks.values.flatten()
                 .filter { it.targetValue != null && !it.unitValue.isNullOrEmpty() }
                 .groupBy { it.unitValue!! }
-                .mapValues { (_, drafts) -> drafts.sumOf { it.targetValue!!.toLong() } * repeats }
+                .mapValues { (_, drafts) -> drafts.sumOf { it.targetValue!!.toLong() * repeatsOf(it) } }
         }
+
+    /**
+     * How often [task] comes up in the plan. For "starts when you join" the weekdays aren't known yet,
+     * so rules tied to weekdays or months are counted from a Monday: a close estimate.
+     */
+    private fun repeatsOf(task: TaskDraft): Int {
+        if (scheduleMode != ScheduleMode.DAILY_REPEAT) return 1
+        val recurrence = task.repeat.toRecurrence(REFERENCE_MONDAY)
+        if (recurrence?.validate() != null) return 0
+        val window = when (val t = timing) {
+            is Timing.Fixed -> DateWindow(t.startDate, t.endDate)
+            else -> {
+                val start = (recurrence as? Recurrence.EveryNDays)?.anchor ?: REFERENCE_MONDAY
+                DateWindow(start, start.plus(timing.planDays - 1, DateTimeUnit.DAY))
+            }
+        }
+        return plannedOccurrences(recurrence, window)
+    }
 
     companion object {
         /** The form contents of an existing challenge, for editing it. */
@@ -123,6 +155,7 @@ data class ChallengeDraft(
                             id = task.id,
                             timed = task.timed,
                             hours = if (timedHours > 0) timedHours.toString() else "",
+                            repeat = RecurrenceDraft.from(task.recurrence),
                         )
                     }
                 },
@@ -141,7 +174,7 @@ data class ChallengeDraft(
                     measured.any { (it.targetValue ?: 0) <= 0 } -> "The daily target must be a positive number"
                     measured.any { it.isTimed && it.targetValue!! > MAX_TIMED_TARGET_MINUTES } -> "A day only has 24 hours"
                     measured.any { it.unitValue.isNullOrEmpty() } -> "Please enter a unit, e.g. words or km"
-                    else -> null
+                    else -> cleanTasks.values.flatten().firstNotNullOfOrNull { it.repeat.validate() }
                 }
         }
     }

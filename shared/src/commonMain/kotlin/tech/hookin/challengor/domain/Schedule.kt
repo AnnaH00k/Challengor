@@ -11,6 +11,9 @@ import tech.hookin.challengor.model.Timing
 
 const val MAX_CHALLENGE_DAYS = 366
 
+/** End date of participations in an open-ended ([Timing.Ongoing]) challenge. Use [trackedWindow] to iterate days. */
+val ONGOING_END: LocalDate = LocalDate(9999, 12, 31)
+
 /** A range of calendar days, both ends inclusive. */
 data class DateWindow(val start: LocalDate, val end: LocalDate) {
     init {
@@ -36,6 +39,8 @@ fun Timing.validate(): String? = when (this) {
         DateWindow(startDate, endDate).dayCount > MAX_CHALLENGE_DAYS -> "A challenge must last between 1 and $MAX_CHALLENGE_DAYS days"
         else -> null
     }
+
+    is Timing.Ongoing -> null
 }
 
 /** Number of days in the plan, i.e. how many day lists a [ScheduleMode.DAY_PLAN] challenge has. */
@@ -43,6 +48,8 @@ val Timing.planDays: Int
     get() = when (this) {
         is Timing.Relative -> durationDays
         is Timing.Fixed -> DateWindow(startDate, endDate).dayCount
+        // Open-ended: there is no plan length, so no day plan and no totals.
+        is Timing.Ongoing -> 0
     }
 
 /**
@@ -52,15 +59,32 @@ val Timing.planDays: Int
 fun Timing.windowFor(joinDate: LocalDate): DateWindow? = when (this) {
     is Timing.Relative -> DateWindow(joinDate, joinDate.plus(durationDays - 1, DateTimeUnit.DAY))
     is Timing.Fixed -> if (joinDate > endDate) null else DateWindow(maxOf(startDate, joinDate), endDate)
+    is Timing.Ongoing -> DateWindow(maxOf(startDate, joinDate), ONGOING_END)
 }
 
 /** Day 0 of the plan. For fixed dates the plan is tied to the calendar, also for late joiners. */
 fun Timing.planStart(participation: Participation): LocalDate = when (this) {
     is Timing.Relative -> participation.startDate
     is Timing.Fixed -> startDate
+    is Timing.Ongoing -> participation.startDate
 }
 
-/** The tasks due on plan day [dayIndex], in display order. */
+/**
+ * The days of [participation] worth looking at on [today]: its whole window, except for open-ended
+ * challenges, which roll along and end today (or on their first day, while that is still ahead).
+ */
+fun Timing.trackedWindow(participation: Participation, today: LocalDate): DateWindow = when (this) {
+    is Timing.Ongoing -> DateWindow(
+        participation.startDate,
+        maxOf(participation.startDate, minOf(participation.endDate, today)),
+    )
+    else -> participation.window
+}
+
+/**
+ * The tasks on plan day [dayIndex], in display order, by schedule mode only. It doesn't look at
+ * [TaskTemplate.recurrence] or the active range; use the overload taking a date and completions for that.
+ */
 fun tasksForDay(mode: ScheduleMode, templates: List<TaskTemplate>, dayIndex: Int): List<TaskTemplate> =
     templates
         .filter { !it.deleted }

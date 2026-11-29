@@ -1,6 +1,7 @@
 package tech.hookin.challengor.domain
 
 import tech.hookin.challengor.model.Challenge
+import tech.hookin.challengor.model.Recurrence
 import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.model.Timing
@@ -140,5 +141,50 @@ class ChallengeDraftTest {
         )
         val draft = ChallengeDraft.from(challenge, emptyList())
         assertEquals(true to false, draft.notesEnabled to draft.photosEnabled)
+    }
+
+    @Test
+    fun repeatRuleIsValidatedAndRoundTrips() {
+        fun with(repeat: RecurrenceDraft) = valid.copy(tasks = mapOf(null to listOf(TaskDraft("Run", repeat = repeat))))
+        assertEquals("Pick at least one weekday", with(RecurrenceDraft(RepeatKind.WEEKDAYS)).validate())
+        assertEquals("Pick 1 to 7 times per week", with(RecurrenceDraft(RepeatKind.TIMES_PER_WEEK, count = "")).validate())
+        assertNull(with(RecurrenceDraft(RepeatKind.TIMES_PER_WEEK, count = "3")).validate())
+
+        val anchor = kotlinx.datetime.LocalDate(2026, 1, 1)
+        val stored = RecurrenceDraft(RepeatKind.EVERY_N_DAYS, count = "2").toRecurrence(anchor)
+        assertEquals(Recurrence.EveryNDays(2, anchor), stored)
+        val challenge = Challenge(
+            id = "c1", creatorId = "u1", title = "Run", description = "", topics = listOf("sport"),
+            visibility = Visibility.PUBLIC, scheduleMode = ScheduleMode.DAILY_REPEAT,
+            timing = Timing.Relative(30), createdAt = 0, updatedAt = 0,
+        )
+        val task = TaskTemplate("t1", "c1", null, "Run", 0, updatedAt = 0, recurrence = stored)
+        val repeat = ChallengeDraft.from(challenge, listOf(task)).tasks.getValue(null).single().repeat
+        assertEquals(RecurrenceDraft(RepeatKind.EVERY_N_DAYS, count = "2", anchor = anchor), repeat)
+        assertEquals(stored, repeat.toRecurrence(kotlinx.datetime.LocalDate(2030, 1, 1)), "the anchor is kept")
+    }
+
+    @Test
+    fun dayPlanTasksDropTheirRepeatRule() {
+        val draft = valid.copy(
+            scheduleMode = ScheduleMode.DAY_PLAN,
+            timing = Timing.Relative(2),
+            tasks = mapOf(0 to listOf(TaskDraft("Run", repeat = RecurrenceDraft(RepeatKind.WEEKDAYS)))),
+        )
+        assertNull(draft.validate(), "an empty weekday rule doesn't matter for a day plan")
+        assertEquals(RecurrenceDraft(), draft.cleanTasks.getValue(0).single().repeat)
+    }
+
+    @Test
+    fun goalsCountOnlyTheDaysATaskRepeats() {
+        val draft = valid.copy(
+            timing = Timing.Fixed(kotlinx.datetime.LocalDate(2026, 1, 5), kotlinx.datetime.LocalDate(2026, 1, 18)),
+            tasks = mapOf(
+                null to listOf(
+                    TaskDraft("Run", measured = true, target = "5", unit = "km", repeat = RecurrenceDraft(RepeatKind.TIMES_PER_WEEK, count = "3")),
+                ),
+            ),
+        )
+        assertEquals(mapOf("km" to 30L), draft.goals)
     }
 }

@@ -17,6 +17,7 @@ import tech.hookin.challengor.model.Timelapse
 import tech.hookin.challengor.model.WORK_LAPSE_START_INTERVAL_MS
 import tech.hookin.challengor.model.WorkTimelapse
 import tech.hookin.challengor.model.clampTimelapseFps
+import tech.hookin.challengor.domain.validate
 import tech.hookin.challengor.domain.window
 
 /** What kind of Challengor file a text is, judged only by its top-level `format` field. */
@@ -91,6 +92,8 @@ internal fun TaskTemplate.cleaned(): TaskTemplate = copy(
     title = cleanText(title, ImportLimits.MAX_TITLE_LENGTH).trim(),
     unit = unit?.let { cleanText(it, ImportLimits.MAX_UNIT_LENGTH).trim() },
     target = target?.coerceIn(1, 10_000_000),
+    // A broken rule falls back to every day rather than hiding the task.
+    recurrence = recurrence?.takeIf { it.validate() == null },
 )
 
 /** Problems that make a challenge itself unusable. */
