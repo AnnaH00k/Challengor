@@ -46,6 +46,47 @@ class SerializationTest {
     }
 
     @Test
+    fun dataWithoutRecurrenceFieldsStillLoads() {
+        val task = Json.decodeFromString<TaskTemplate>(
+            """{"id":"t1","challengeId":"c1","dayIndex":null,"title":"Run","position":0,"updatedAt":0,"target":5,"unit":"km"}""",
+        )
+        assertEquals(null, task.recurrence)
+        assertEquals(null, task.activeFrom)
+        assertEquals(null, task.activeUntil)
+        val challenge = Json.decodeFromString<Challenge>(
+            """{"id":"c1","creatorId":"u1","title":"Run","description":"","topics":["sport"],"visibility":"PUBLIC",""" +
+                """"scheduleMode":"DAILY_REPEAT","timing":{"type":"fixed","startDate":"2026-01-01","endDate":"2026-01-31"},""" +
+                """"createdAt":0,"updatedAt":0}""",
+        )
+        assertEquals(false, challenge.personal)
+        assertEquals(Timing.Fixed(LocalDate(2026, 1, 1), LocalDate(2026, 1, 31)), challenge.timing)
+    }
+
+    @Test
+    fun everyRecurrenceAndOngoingTimingRoundTrip() {
+        val rules = listOf(
+            Recurrence.Daily,
+            Recurrence.Weekdays(setOf(kotlinx.datetime.DayOfWeek.MONDAY, kotlinx.datetime.DayOfWeek.SUNDAY)),
+            Recurrence.TimesPerWeek(3),
+            Recurrence.TimesPerMonth(10),
+            Recurrence.EveryNDays(2, LocalDate(2026, 1, 1)),
+        )
+        for (rule in rules) {
+            val task = TaskTemplate("t1", "c1", null, "Run", 0, updatedAt = 0, recurrence = rule, activeFrom = LocalDate(2026, 1, 2))
+            assertEquals(task, Json.decodeFromString<TaskTemplate>(Json.encodeToString(task)))
+        }
+        val weekdays = Json.encodeToString<Recurrence>(Recurrence.Weekdays(setOf(kotlinx.datetime.DayOfWeek.MONDAY)))
+        assertEquals("""{"type":"weekdays","days":[1]}""", weekdays, "weekdays are stored as ISO numbers")
+
+        val challenge = Challenge(
+            id = "c1", creatorId = "u1", title = "Everyday", description = "", topics = emptyList(),
+            visibility = Visibility.LINK_ONLY, scheduleMode = ScheduleMode.DAILY_REPEAT,
+            timing = Timing.Ongoing(LocalDate(2026, 1, 1)), createdAt = 1, updatedAt = 2, personal = true,
+        )
+        assertEquals(challenge, Json.decodeFromString<Challenge>(Json.encodeToString(challenge)))
+    }
+
+    @Test
     fun newIdsAreUnique() {
         assertNotEquals(newId(), newId())
         assertEquals(36, newId().length)

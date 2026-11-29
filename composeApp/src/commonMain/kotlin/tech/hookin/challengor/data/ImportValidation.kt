@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.time.ExperimentalTime::class)
+
 package tech.hookin.challengor.data
 
 import kotlinx.serialization.json.JsonObject
@@ -5,6 +7,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import tech.hookin.challengor.model.Challenge
+import tech.hookin.challengor.model.MAX_EVENT_NOTES_LENGTH
+import tech.hookin.challengor.model.MAX_EVENT_REMINDER_MINUTES
+import tech.hookin.challengor.model.MAX_EVENT_TITLE_LENGTH
 import tech.hookin.challengor.model.MAX_NOTE_LENGTH
 import tech.hookin.challengor.model.MAX_PHOTOS_PER_DAY
 import tech.hookin.challengor.model.ProfileImage
@@ -17,6 +22,7 @@ import tech.hookin.challengor.model.Timelapse
 import tech.hookin.challengor.model.WORK_LAPSE_START_INTERVAL_MS
 import tech.hookin.challengor.model.WorkTimelapse
 import tech.hookin.challengor.model.clampTimelapseFps
+import tech.hookin.challengor.domain.validate
 import tech.hookin.challengor.domain.window
 
 /** What kind of Challengor file a text is, judged only by its top-level `format` field. */
@@ -67,6 +73,7 @@ object ImportLimits {
     const val MAX_TIMELAPSES = 10_000
     const val MAX_FREEZE_ENTRIES = 10_000
     const val MAX_WORK_TIMELAPSES = 10_000
+    const val MAX_CALENDAR_EVENTS = 100_000
 }
 
 private val SAFE_ID = Regex("^[A-Za-z0-9_:.-]{1,${ImportLimits.MAX_ID_LENGTH}}$")
@@ -91,6 +98,8 @@ internal fun TaskTemplate.cleaned(): TaskTemplate = copy(
     title = cleanText(title, ImportLimits.MAX_TITLE_LENGTH).trim(),
     unit = unit?.let { cleanText(it, ImportLimits.MAX_UNIT_LENGTH).trim() },
     target = target?.coerceIn(1, 10_000_000),
+    // A broken rule falls back to every day rather than hiding the task.
+    recurrence = recurrence?.takeIf { it.validate() == null },
 )
 
 /** Problems that make a challenge itself unusable. */
@@ -131,6 +140,7 @@ internal fun sanitizeBackupState(
         check(state.timelapses.size, MAX_TIMELAPSES, "collage videos")
         check(state.streakFreezes.size, MAX_FREEZE_ENTRIES, "streak freezes")
         check(state.workTimelapses.size, MAX_WORK_TIMELAPSES, "work timelapses")
+        check(state.calendarEvents.size, MAX_CALENDAR_EVENTS, "calendar events")
     }
     if (reasons.isNotEmpty()) return null
 
@@ -199,6 +209,19 @@ internal fun sanitizeBackupState(
         .keep { it.participationId in participationIds && it.taskTemplateId in taskIds }
         .distinctBy { timer -> userOfParticipation[timer.participationId] }
 
+    // An event's task link may point at a participation that didn't survive; the event itself stays.
+    val calendarEvents = state.calendarEvents
+        .keep { isSafeId(it.id) && it.ownerId in accountIds && it.end >= it.start }
+        .distinctBy { it.id }
+        .map { event ->
+            event.copy(
+                title = cleanText(event.title, MAX_EVENT_TITLE_LENGTH).trim().ifEmpty { "Event" },
+                notes = cleanText(event.notes, MAX_EVENT_NOTES_LENGTH),
+                link = event.link?.takeIf { it.participationId in participationIds && it.taskTemplateId in taskIds },
+                reminderMinutes = event.reminderMinutes?.coerceIn(0, MAX_EVENT_REMINDER_MINUTES),
+            )
+        }
+
     return SanitizedState(
         state = state.copy(
             accounts = accounts,
@@ -213,6 +236,7 @@ internal fun sanitizeBackupState(
             timelapses = timelapses,
             workTimelapses = workTimelapses,
             streakFreezes = streakFreezes,
+            calendarEvents = calendarEvents,
             currentUserId = state.currentUserId?.takeIf { it in accountIds },
         ),
         skipped = skipped,

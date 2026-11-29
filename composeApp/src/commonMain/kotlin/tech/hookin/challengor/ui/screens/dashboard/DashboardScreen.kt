@@ -40,14 +40,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.regular.CalendarBlank
 import com.adamglin.phosphoricons.regular.CalendarCheck
 import com.adamglin.phosphoricons.regular.Compass
 import com.adamglin.phosphoricons.regular.FileArrowDown
 import com.adamglin.phosphoricons.regular.Plus
 import com.adamglin.phosphoricons.regular.ShieldCheck
-import com.adamglin.phosphoricons.regular.Trophy
 import com.adamglin.phosphoricons.regular.UserCircle
-import com.adamglin.phosphoricons.regular.Users
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.data.ChallengeImport
@@ -61,12 +60,9 @@ import tech.hookin.challengor.ui.components.rememberAdGate
 import tech.hookin.challengor.ui.navigation.AppLinks
 import tech.hookin.challengor.ui.navigation.DemoLaunch
 import tech.hookin.challengor.ui.navigation.ScreenshotRoute
-import tech.hookin.challengor.ui.screens.explore.ExploreScreen
-import tech.hookin.challengor.ui.screens.explore.ExploreViewModel
-import tech.hookin.challengor.ui.screens.mychallenges.MyChallengesScreen
-import tech.hookin.challengor.ui.screens.mychallenges.MyChallengesViewModel
-import tech.hookin.challengor.ui.screens.people.PeopleScreen
-import tech.hookin.challengor.ui.screens.people.PeopleViewModel
+import tech.hookin.challengor.ui.screens.calendar.CalendarScreen
+import tech.hookin.challengor.ui.screens.explore.ExploreHub
+import tech.hookin.challengor.ui.screens.explore.ExploreSegment
 import tech.hookin.challengor.ui.screens.profile.ProfileScreen
 import tech.hookin.challengor.ui.screens.profile.ProfileViewModel
 import tech.hookin.challengor.ui.screens.today.DayNavigator
@@ -83,9 +79,8 @@ import tech.hookin.challengor.ui.utils.rememberFileOpener
 
 enum class DashboardSection(val label: String, val shortLabel: String, val icon: ImageVector) {
     TODAY("Today", "Today", PhosphorIcons.Regular.CalendarCheck),
+    CALENDAR("Calendar", "Calendar", PhosphorIcons.Regular.CalendarBlank),
     EXPLORE("Explore", "Explore", PhosphorIcons.Regular.Compass),
-    MINE("My challenges", "Mine", PhosphorIcons.Regular.Trophy),
-    PEOPLE("People", "People", PhosphorIcons.Regular.Users),
     PROFILE("Profile", "Profile", PhosphorIcons.Regular.UserCircle),
 }
 
@@ -103,6 +98,7 @@ fun DashboardScreen(
     onRename: (String) -> Boolean,
     onDeleteAllData: () -> Unit,
     onOpenSupport: () -> Unit,
+    onOpenContact: () -> Unit = {},
     onOpenTimeStats: () -> Unit = {},
     onShareDay: (participationId: String, date: LocalDate) -> Unit = { _, _ -> },
 ) {
@@ -111,6 +107,8 @@ fun DashboardScreen(
     var section by rememberSaveable {
         mutableStateOf(if (DemoLaunch.route == ScreenshotRoute.MOMENTS) DashboardSection.PROFILE else DashboardSection.TODAY)
     }
+    // The part of the Explore hub that shows; set it together with [section] to open a specific one.
+    var exploreSegment by rememberSaveable { mutableStateOf(ExploreSegment.MINE) }
     val wide = isWideScreen()
     val container = LocalAppContainer.current
     // Shared by the top bar's day navigation and the Today tab.
@@ -220,7 +218,7 @@ fun DashboardScreen(
             }
         },
         floatingActionButton = {
-            if (section == DashboardSection.TODAY || section == DashboardSection.MINE) {
+            if (section == DashboardSection.TODAY || (section == DashboardSection.EXPLORE && exploreSegment == ExploreSegment.MINE)) {
                 ExtendedFloatingActionButton(
                     onClick = { choosingNew = true },
                     icon = { Icon(PhosphorIcons.Regular.Plus, contentDescription = null) },
@@ -251,34 +249,31 @@ fun DashboardScreen(
                 }
             }
             Box(modifier = Modifier.weight(1f)) {
-                val goTo = { target: DashboardSection -> section = target }
+                val openExplore = { target: ExploreSegment ->
+                    exploreSegment = target
+                    section = DashboardSection.EXPLORE
+                }
                 when (section) {
                     DashboardSection.TODAY -> TodayScreen(
                         viewModel = todayViewModel,
                         onOpenChallenge = onOpenChallenge,
                         onCreate = onCreate,
-                        onExplore = { goTo(DashboardSection.EXPLORE) },
+                        onExplore = { openExplore(ExploreSegment.CHALLENGES) },
                         onShareDay = onShareDay,
-                    )
-
-                    DashboardSection.EXPLORE -> ExploreScreen(
-                        viewModel = viewModel { ExploreViewModel(container, user.id) },
-                        onOpenChallenge = onOpenChallenge,
-                        onCreate = onCreate,
-                    )
-
-                    DashboardSection.MINE -> MyChallengesScreen(
-                        viewModel = viewModel { MyChallengesViewModel(container, user.id) },
-                        onOpenChallenge = onOpenChallenge,
-                        onCreate = onCreate,
-                        onExplore = { goTo(DashboardSection.EXPLORE) },
                         onOpenTimeStats = onOpenTimeStats,
                     )
 
-                    DashboardSection.PEOPLE -> PeopleScreen(
-                        viewModel = viewModel { PeopleViewModel(container, user.id) },
+                    DashboardSection.CALENDAR -> CalendarScreen(userId = user.id)
+
+                    DashboardSection.EXPLORE -> ExploreHub(
+                        userId = user.id,
+                        segment = exploreSegment,
+                        onSegmentChange = { exploreSegment = it },
+                        onOpenChallenge = onOpenChallenge,
                         onOpenUser = onOpenUser,
+                        onCreate = onCreate,
                         onOpenSupport = onOpenSupport,
+                        onOpenTimeStats = onOpenTimeStats,
                     )
 
                     DashboardSection.PROFILE -> ProfileScreen(
@@ -292,6 +287,7 @@ fun DashboardScreen(
                         onExportBackup = container.transfer::exportBackup,
                         onImportBackup = container::importBackup,
                         onOpenSupport = onOpenSupport,
+                        onOpenContact = onOpenContact,
                     )
                 }
             }

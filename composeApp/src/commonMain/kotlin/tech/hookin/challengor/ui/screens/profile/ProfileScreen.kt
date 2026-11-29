@@ -87,6 +87,7 @@ fun ProfileScreen(
     onExportBackup: (() -> String)? = null,
     onImportBackup: ((String) -> BackupImport)? = null,
     onOpenSupport: (() -> Unit)? = null,
+    onOpenContact: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val profile = state.profile ?: run {
@@ -196,6 +197,7 @@ fun ProfileScreen(
             item { NotificationSettingsSection() }
             if (adPrivacyOptions) item { AdPrivacyOptionsSetting() }
             if (onOpenSupport != null) item { AdFreeSetting(onOpenSupport) }
+            if (onOpenContact != null) item { OutlinedButton(onClick = onOpenContact) { Text("Kontakt, Datenschutz & Impressum") } }
         }
 
         if (state.isMe && onExportBackup != null && onImportBackup != null) {

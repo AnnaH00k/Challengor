@@ -34,6 +34,14 @@ sealed interface Timing {
     @Serializable
     @SerialName("fixed")
     data class Fixed(val startDate: LocalDate, val endDate: LocalDate) : Timing
+
+    /**
+     * Open-ended, from [startDate] on (late joiners from the day they join). Used for the personal
+     * everyday tasks; participations run until [tech.hookin.challengor.domain.ONGOING_END].
+     */
+    @Serializable
+    @SerialName("ongoing")
+    data class Ongoing(val startDate: LocalDate) : Timing
 }
 
 @Serializable
@@ -54,4 +62,9 @@ data class Challenge(
     val notesEnabled: Boolean = true,
     /** Participants can add progress photos per day. Chosen by the creator. */
     val photosEnabled: Boolean = true,
+    /**
+     * The hidden challenge holding a user's own everyday tasks (one per user, see `PersonalTaskRepository`).
+     * Never listed, searched, shared or exported.
+     */
+    val personal: Boolean = false,
 )

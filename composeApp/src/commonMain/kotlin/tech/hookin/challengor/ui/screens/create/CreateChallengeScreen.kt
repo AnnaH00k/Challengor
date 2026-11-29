@@ -55,6 +55,7 @@ import tech.hookin.challengor.ui.components.BackTopBar
 import tech.hookin.challengor.ui.components.ChoiceCard
 import tech.hookin.challengor.ui.components.ContentList
 import tech.hookin.challengor.ui.components.ErrorText
+import tech.hookin.challengor.ui.components.RepeatPicker
 import tech.hookin.challengor.ui.components.SectionTitle
 import tech.hookin.challengor.ui.components.SwitchCard
 import tech.hookin.challengor.ui.components.TopicTag
@@ -266,7 +267,7 @@ private fun TaskEditor(
             style = MaterialTheme.typography.labelLarge,
         )
         state.currentTasks.forEachIndexed { index, task ->
-            TaskDraftEditor(index, task, viewModel)
+            TaskDraftEditor(index, task, viewModel, repeating = !dayPlan)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = viewModel::addTask) {
@@ -298,10 +299,13 @@ private fun TaskEditor(
     }
 }
 
-/** Title, remove button and the optional daily amount target of one task. */
+/**
+ * Title, remove button and the optional daily amount target of one task, plus how often it repeats
+ * when the same tasks come back every day ([repeating]).
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TaskDraftEditor(index: Int, task: TaskDraft, viewModel: CreateChallengeViewModel) {
+private fun TaskDraftEditor(index: Int, task: TaskDraft, viewModel: CreateChallengeViewModel, repeating: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
@@ -372,6 +376,9 @@ private fun TaskDraftEditor(index: Int, task: TaskDraft, viewModel: CreateChalle
                     modifier = Modifier.weight(1f).keepsFocusOnTap(),
                 )
             }
+        }
+        if (repeating) {
+            RepeatPicker(task.repeat, onChange = { viewModel.setTaskRepeat(index, it) })
         }
     }
 }

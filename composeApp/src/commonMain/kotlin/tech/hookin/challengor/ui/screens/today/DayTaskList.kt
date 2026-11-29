@@ -1,6 +1,12 @@
 package tech.hookin.challengor.ui.screens.today
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import tech.hookin.challengor.ui.components.label
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -65,6 +71,15 @@ fun DayTaskList(
                 checked = dayTask.done,
                 enabled = editable,
                 onCheckedChange = { onToggle(task.id, it) },
+            )
+        }
+        // Times-per-week or -month tasks show how far this period got, e.g. "2/3 this week".
+        dayTask.period?.let { period ->
+            Text(
+                text = period.label(),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (period.isReached) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 48.dp),
             )
         }
     }

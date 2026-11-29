@@ -2,7 +2,6 @@ package tech.hookin.challengor.domain
 
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 import tech.hookin.challengor.model.CatchUpMode
 import tech.hookin.challengor.model.Challenge
@@ -166,11 +165,9 @@ object CatchUpPlanner {
         val entries = completions
             .filter { it.participationId == participation.id }
             .associateBy { it.taskTemplateId to it.date }
-        val planStart = challenge.timing.planStart(participation)
-        val dates = window.dates()
-        val taskDays = dates.flatMap { date ->
-            tasksForDay(challenge.scheduleMode, ownTemplates, planStart.daysUntil(date)).map { it to date }
-        }
+        // Open-ended challenges are only looked at up to today; recurrence decides the days.
+        val taskDays = occurrencesOf(challenge, ownTemplates, participation, completions, challenge.timing.trackedWindow(participation, today))
+            .map { it.task to it }
         fun deadlineOf(date: LocalDate) = mode.deadline(date, window.end)
 
         // Amount goals: replay every unit up to yesterday and take today's share of what's still owed.
@@ -178,12 +175,17 @@ object CatchUpPlanner {
             .filter { (task, _) -> task.isMeasurable }
             .groupBy { (task, _) -> normalizeUnit(task.unit) }
             .mapValues { (_, days) ->
-                val targets = days.groupBy({ it.second }, { it.first.target!!.toLong() })
+                val targets = days.groupBy({ it.second.date }, { it.first.target!!.toLong() })
                     .map { (date, list) -> date to list.sum() }
                     .sortedBy { it.first }
                 val scheduled = targets.map { it.first }
                 if (today !in scheduled) return@mapValues 0
-                val amounts = days.groupBy({ it.second }, { entries[it.first.id to it.second]?.amount?.coerceAtLeast(0) ?: 0 })
+                val amounts = days.groupBy(
+                    { it.second.date },
+                    { (task, occurrence) ->
+                        if (occurrence.missed) 0 else entries[task.id to occurrence.date]?.amount?.coerceAtLeast(0) ?: 0
+                    },
+                )
                 val ledger = replayAmounts(targets, { amounts[it]?.sum()?.toLong() ?: 0L }, today, ::deadlineOf)
                 ledger.debts.sumOf { debt ->
                     installment(debt, today) { from, to -> scheduled.count { it in from..to } }

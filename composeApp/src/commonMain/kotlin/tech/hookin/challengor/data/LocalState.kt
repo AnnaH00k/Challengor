@@ -2,6 +2,7 @@ package tech.hookin.challengor.data
 
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
+import tech.hookin.challengor.model.CalendarEvent
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.DayNote
 import tech.hookin.challengor.model.Participation
@@ -68,12 +69,18 @@ data class LocalState(
      * free freeze per week, so nobody loses a streak over the switch. `null` = no weekly freezes at all.
      */
     val adFreezesSince: LocalDate? = null,
+    /** Events planned in the Calendar tab, deleted ones included (soft delete, like everything else). */
+    val calendarEvents: List<CalendarEvent> = emptyList(),
     val currentUserId: String? = null,
     /** Bumped when stored data needs an upgrade step; see `LocalStore.migrate`. */
     val schemaVersion: Int = 1,
 ) {
     companion object {
-        /** 3: freezes come from ads, see [adFreezesSince]. */
-        const val SCHEMA_VERSION = 3
+        /**
+         * 3: freezes come from ads, see [adFreezesSince].
+         * 4: task recurrence, open-ended timing and the personal challenge; the new fields all have defaults.
+         * 5: calendar events ([calendarEvents], empty by default).
+         */
+        const val SCHEMA_VERSION = 5
     }
 }

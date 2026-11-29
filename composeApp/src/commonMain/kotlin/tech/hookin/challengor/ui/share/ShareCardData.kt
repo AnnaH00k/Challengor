@@ -58,7 +58,8 @@ data class ShareCardData(
  */
 fun LocalState.shareCardData(participationId: String, date: LocalDate, today: LocalDate): ShareCardData? {
     val participation = participations.find { it.id == participationId } ?: return null
-    val challenge = challenge(participation.challengeId) ?: return null
+    // The personal everyday tasks have no shareable run.
+    val challenge = challenge(participation.challengeId)?.takeIf { !it.personal } ?: return null
     val progress = progressOf(participation, today) ?: return null
     val window = participation.window
     val day = date.coerceIn(window.start, window.end)

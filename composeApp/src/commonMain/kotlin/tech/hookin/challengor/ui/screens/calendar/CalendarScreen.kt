@@ -1,0 +1,202 @@
+@file:OptIn(ExperimentalTime::class)
+
+package tech.hookin.challengor.ui.screens.calendar
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.adamglin.PhosphorIcons
+import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.regular.CaretLeft
+import com.adamglin.phosphoricons.regular.CaretRight
+import com.adamglin.phosphoricons.regular.Plus
+import kotlinx.coroutines.delay
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toLocalDateTime
+import tech.hookin.challengor.model.TaskLink
+import tech.hookin.challengor.ui.LocalAppContainer
+import tech.hookin.challengor.ui.screens.today.LocalFocusLauncher
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
+
+private const val CLOCK_TICK_MILLIS = 30_000L
+
+/**
+ * The Calendar tab: the user's events and their challenge and everyday tasks in a day, week or month
+ * view. Tapping an empty hour plans an event there; tasks can be ticked off and planned into the day.
+ * Focus mode opens through [LocalFocusLauncher], like on Today.
+ */
+@Composable
+fun CalendarScreen(userId: String, modifier: Modifier = Modifier) {
+    val container = LocalAppContainer.current
+    val viewModel = viewModel(key = "calendar-$userId") { CalendarViewModel(container, userId) }
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val export = rememberDeviceCalendarExport()
+    val focus = LocalFocusLauncher.current
+
+    var sheet by remember { mutableStateOf<SheetTarget?>(null) }
+    var taskDetails by remember { mutableStateOf<CalendarTask?>(null) }
+    var nowMillis by remember { mutableLongStateOf(viewModel.nowMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(CLOCK_TICK_MILLIS)
+            nowMillis = viewModel.nowMillis()
+        }
+    }
+
+    fun nowHourIfToday(date: LocalDate): Int? {
+        val now = Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(state.timeZone)
+        return now.hour.takeIf { now.date == date }
+    }
+
+    val startTimer: ((TaskLink, LocalDate) -> Unit)? = focus?.let { open ->
+        { link, date ->
+            if (viewModel.startTimer(link, date)) {
+                sheet = null
+                taskDetails = null
+                open(link.participationId, link.taskTemplateId, date)
+            }
+        }
+    }
+    val schedule = { task: CalendarTask ->
+        taskDetails = null
+        sheet = SheetTarget.New(newEventFor(task, state.linkable, nowHourIfToday(task.date)))
+    }
+    val actions = CalendarActions(
+        onCreateAt = { date, hour -> sheet = SheetTarget.New(newEventAt(date, hour)) },
+        onOpenEvent = { sheet = SheetTarget.Existing(it.event.id, it.firstDay) },
+        onOpenDay = viewModel::openDay,
+        onToggleTask = viewModel::setTaskDone,
+        onTaskDetails = { taskDetails = it },
+        onScheduleTask = schedule,
+    )
+
+    Column(modifier = modifier.fillMaxSize()) {
+        CalendarHeader(
+            title = state.title,
+            mode = state.mode,
+            onModeChange = viewModel::setMode,
+            onShift = viewModel::shift,
+            onToday = viewModel::goToToday,
+            onNew = {
+                val date = state.anchor
+                sheet = SheetTarget.New(newEventAt(date, nowHourIfToday(date)?.let { (it + 1).coerceAtMost(23) } ?: 9))
+            },
+        )
+        when (state.mode) {
+            CalendarMode.DAY, CalendarMode.WEEK -> TimeGrid(state, nowMillis, actions, Modifier.weight(1f))
+            CalendarMode.MONTH -> MonthGrid(state, onOpenDay = viewModel::openDay, modifier = Modifier.weight(1f))
+        }
+    }
+
+    sheet?.let { target ->
+        EventSheet(
+            target = target,
+            state = state,
+            actions = SheetActions(
+                onSaveNew = { viewModel.create(it) != null },
+                onSave = { id, input -> viewModel.update(id, input) != null },
+                onDelete = viewModel::delete,
+                onExport = export,
+                onToggleTask = viewModel::setTaskDone,
+                onStartTimer = startTimer,
+            ),
+            onTargetChange = { sheet = it },
+        )
+    }
+    taskDetails?.let { selected ->
+        // Follow the live state, so ticking it off shows right away.
+        val task = state.tasksOn(selected.date).find { it.link == selected.link } ?: selected
+        TaskDetailsDialog(
+            task = task,
+            today = state.today,
+            onToggle = { viewModel.setTaskDone(task, it) },
+            onSchedule = { schedule(task) },
+            onStartTimer = startTimer?.let { start -> { start(task.link, task.date) } },
+            onDismiss = { taskDetails = null },
+        )
+    }
+}
+
+/** Month and year, previous / today / next, a "new event" button and the Day · Week · Month switch. */
+@Composable
+private fun CalendarHeader(
+    title: String,
+    mode: CalendarMode,
+    onModeChange: (CalendarMode) -> Unit,
+    onShift: (Int) -> Unit,
+    onToday: () -> Unit,
+    onNew: () -> Unit,
+) {
+    val unit = when (mode) {
+        CalendarMode.DAY -> "day"
+        CalendarMode.WEEK -> "week"
+        CalendarMode.MONTH -> "month"
+    }
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            IconButton(onClick = { onShift(-1) }, modifier = Modifier.size(40.dp)) {
+                Icon(PhosphorIcons.Regular.CaretLeft, contentDescription = "Previous $unit")
+            }
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { onShift(1) }, modifier = Modifier.size(40.dp)) {
+                Icon(PhosphorIcons.Regular.CaretRight, contentDescription = "Next $unit")
+            }
+            TextButton(onClick = onToday) { Text("Today") }
+            IconButton(onClick = onNew) { Icon(PhosphorIcons.Regular.Plus, contentDescription = "New event") }
+        }
+        ModeRow(mode, onModeChange, Modifier.fillMaxWidth())
+    }
+}
+
+/** Segments in brand colours, like the Explore hub's: the selected one is filled. */
+@Composable
+private fun ModeRow(selected: CalendarMode, onSelect: (CalendarMode) -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    SingleChoiceSegmentedButtonRow(modifier = modifier) {
+        CalendarMode.entries.forEachIndexed { index, entry ->
+            SegmentedButton(
+                selected = entry == selected,
+                onClick = { onSelect(entry) },
+                shape = SegmentedButtonDefaults.itemShape(index, CalendarMode.entries.size),
+                icon = {},
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = colors.primary,
+                    activeContentColor = colors.onPrimary,
+                    inactiveContainerColor = colors.background,
+                    inactiveContentColor = colors.onBackground,
+                ),
+            ) { Text(entry.label, maxLines = 1) }
+        }
+    }
+}

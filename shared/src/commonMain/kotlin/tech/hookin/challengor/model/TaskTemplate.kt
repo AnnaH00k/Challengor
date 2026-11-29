@@ -1,5 +1,6 @@
 package tech.hookin.challengor.model
 
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.Serializable
 
 /** A task that belongs to a challenge. Participants tick it off per day via [TaskCompletion]. */
@@ -29,6 +30,15 @@ data class TaskTemplate(
      * is the total of the participant's [TimeEntry]s of that day.
      */
     val timed: Boolean = false,
+    /**
+     * How often a repeating task ([ScheduleMode.DAILY_REPEAT]) is due; `null` = every day.
+     * Ignored for day-plan tasks, see `tech.hookin.challengor.domain.isDueOn`.
+     */
+    val recurrence: Recurrence? = null,
+    /** First day the task counts, e.g. the day a personal task was added. `null` = from the start. */
+    val activeFrom: LocalDate? = null,
+    /** Last day the task counts, e.g. the day before a personal task was removed. `null` = no end. */
+    val activeUntil: LocalDate? = null,
 ) {
     val isMeasurable: Boolean get() = target != null
 }

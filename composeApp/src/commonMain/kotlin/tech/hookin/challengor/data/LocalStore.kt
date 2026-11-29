@@ -47,11 +47,14 @@ class LocalStore(
         /**
          * Upgrades state written by an older schema version, on [today].
          * - 3: freezes are only earned by ads from [today] on; missed days before it keep the weekly freeze.
+         * - 4: no-op; task recurrence, open-ended timing and personal challenges only add fields with defaults.
+         * - 5: no-op; calendar events are a new list that starts empty.
          */
         fun migrate(state: LocalState, today: LocalDate): LocalState {
             if (state.schemaVersion >= LocalState.SCHEMA_VERSION) return state
             var upgraded = state
             if (upgraded.schemaVersion < 3) upgraded = upgraded.copy(adFreezesSince = upgraded.adFreezesSince ?: today)
+            // 4 and 5: nothing to convert, the stored data only gains fields with defaults.
             return upgraded.copy(schemaVersion = LocalState.SCHEMA_VERSION)
         }
 

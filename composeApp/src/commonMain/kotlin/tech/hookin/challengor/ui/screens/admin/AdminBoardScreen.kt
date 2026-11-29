@@ -51,21 +51,25 @@ data class AdminUiState(
 class AdminViewModel(container: AppContainer) : ViewModel() {
     val uiState = uiStateOf(container.store) { state ->
         val today = container.clock.today()
+        // The hidden personal challenges (everyday tasks) aren't challenges here.
+        val challenges = state.challenges.filter { !it.deleted && !it.personal }
+        val personalIds = state.challenges.filter { it.personal }.mapTo(HashSet()) { it.id }
+        val allParticipations = state.participations.filter { it.challengeId !in personalIds }
         AdminUiState(
             users = state.accounts.sortedBy { it.createdAt }.map { account ->
-                val participations = state.participations.filter { it.userId == account.id }
+                val participations = allParticipations.filter { it.userId == account.id }
                 AdminUserRow(
                     name = account.name,
                     email = account.email,
                     role = account.role.name.lowercase(),
                     registeredOn = formatDate(account.createdAt),
-                    created = state.challenges.count { it.creatorId == account.id && !it.deleted },
+                    created = challenges.count { it.creatorId == account.id },
                     joined = participations.count { !it.left },
                     completed = participations.count { state.progressOf(it, today)?.isSuccess == true },
                 )
             },
-            challengeCount = state.challenges.count { !it.deleted },
-            participationCount = state.participations.count { !it.left },
+            challengeCount = challenges.size,
+            participationCount = allParticipations.count { !it.left },
             tickedTasks = state.completions.count { it.done },
         )
     }
