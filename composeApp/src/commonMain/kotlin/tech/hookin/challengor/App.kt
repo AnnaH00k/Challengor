@@ -40,6 +40,8 @@ import tech.hookin.challengor.ui.navigation.EditChallengeRoute
 import tech.hookin.challengor.ui.navigation.ShareRoute
 import tech.hookin.challengor.ui.navigation.shareRoute
 import tech.hookin.challengor.ui.navigation.SupportRoute
+import tech.hookin.challengor.ui.navigation.ContactRoute
+import tech.hookin.challengor.ui.screens.contact.ContactScreen
 import tech.hookin.challengor.ui.navigation.TimeStatsRoute
 import tech.hookin.challengor.ui.navigation.TimelapseRoute
 import tech.hookin.challengor.ui.screens.timelapse.TimelapseEditorScreen
@@ -153,6 +155,7 @@ fun App(
                             onRename = container.auth::rename,
                             onDeleteAllData = container::deleteAllData,
                             onOpenSupport = { navController.navigate(SupportRoute) },
+                            onOpenContact = { navController.navigate(ContactRoute) },
                             onShareDay = { pid, date -> navController.navigate(shareRoute(pid, date)) },
                         )
                     }
@@ -239,6 +242,16 @@ fun App(
                     ) { padding ->
                         Box(Modifier.padding(padding)) {
                             SupportScreen()
+                        }
+                    }
+                }
+                composable<ContactRoute> {
+                    Scaffold(
+                        topBar = { BackTopBar(title = "Kontakt & Rechtliches", onBack = navController::goBack) },
+                        containerColor = MaterialTheme.colorScheme.background,
+                    ) { padding ->
+                        Box(Modifier.padding(padding)) {
+                            ContactScreen()
                         }
                     }
                 }
