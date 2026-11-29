@@ -1,5 +1,13 @@
 package tech.hookin.challengor.demo
 
+import io.github.vinceglb.filekit.FileKit
+import io.github.vinceglb.filekit.PlatformFile
+import io.github.vinceglb.filekit.div
+import io.github.vinceglb.filekit.exists
+import io.github.vinceglb.filekit.filesDir
+import io.github.vinceglb.filekit.list
+import io.github.vinceglb.filekit.name
+import io.github.vinceglb.filekit.readBytes
 import kotlinx.datetime.TimeZone
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.DemoData
@@ -10,11 +18,14 @@ import tech.hookin.challengor.model.ProfileImage
 import tech.hookin.challengor.model.ProgressPhoto
 import tech.hookin.challengor.model.Timelapse
 import tech.hookin.challengor.ui.share.ShareFormat
+import tech.hookin.challengor.ui.share.samplePhotos
 import kotlin.random.Random
 
 /**
  * Debug only: replaces all app data with [DemoData]'s year of "Mia", including drawn progress
  * photos, a profile picture, a collage video and a work timelapse with its frames and video.
+ * The pictures are real photos when the capture scripts have copied `store-screenshots/demo-media`
+ * to `<app files>/demo-media` (see [DemoMedia]), and drawn by [DemoPainter] otherwise.
  * Android: `adb shell am start ... --ez seed_demo true`; iOS: the `-seed_demo YES` launch argument.
  */
 object DemoSeeder {
@@ -42,10 +53,12 @@ object DemoSeeder {
         val now = clock.nowMillis()
         val result = DemoData.build(today, timeZone, now)
         val random = Random(7)
+        val media = DemoMedia.find()
+        val picks = media?.let { pickMedia(it, result.photos) }.orEmpty()
 
         val photos = result.photos.mapIndexedNotNull { index, wish ->
             val portrait = random.nextInt(3) == 0
-            val bytes = DemoPainter.photo(wish.theme, random, portrait)
+            val bytes = picks[index]?.let { media?.read(it) } ?: DemoPainter.photo(wish.theme, random, portrait)
             val id = "demo-photo-$index"
             val stored = storage.save(id, bytes) ?: return@mapIndexedNotNull null
             ProgressPhoto(
@@ -61,7 +74,7 @@ object DemoSeeder {
             )
         }
 
-        val avatarStored = storage.save("demo-avatar", DemoPainter.avatar())
+        val avatarStored = storage.save("demo-avatar", media?.avatar() ?: DemoPainter.avatar())
         val avatar = avatarStored?.let {
             storage.delete(it.file) // only the small version is used, like ProfilePictureRepository
             ProfileImage(id = "demo-avatar", localFile = it.thumbnailFile, updatedAt = now)
@@ -91,10 +104,12 @@ object DemoSeeder {
         val earned = state.badgesOf(DemoData.USER_ID, today, timeZone).filter { it.earned }.map { it.badge.id }
         container.preferences.initSeenBadges(DemoData.USER_ID, earned)
 
-        // The work timelapse's frames: Mia at her desk, drawn frame by frame.
+        // The work timelapse's frames: Mia at her desk, from the demo media's clip or drawn frame by frame.
         state.workTimelapses.find { it.id == DemoData.WORK_LAPSE_ID }?.let { record ->
             repeat(record.frameCount) { i ->
-                workLapseStorage.writeFrame(record.id, i, DemoPainter.workFrame(i, record.frameCount, FRAME_WIDTH, FRAME_HEIGHT))
+                val frame = media?.workFrame(i, record.frameCount)
+                    ?: DemoPainter.workFrame(i, record.frameCount, FRAME_WIDTH, FRAME_HEIGHT)
+                workLapseStorage.writeFrame(record.id, i, frame)
             }
         }
 
@@ -102,5 +117,60 @@ object DemoSeeder {
         val watermark = !container.entitlements.entitlements.value.adFree
         if (collage != null) container.timelapses.exportVideo(collage.id, ShareFormat.STORY.widthPx, ShareFormat.STORY.heightPx, watermark)
         container.workLapses.exportVideo(DemoData.WORK_LAPSE_ID, watermark)
+    }
+
+    /**
+     * A stock photo for each of [wishes], by index. The photos the journey share cards show
+     * ([samplePhotos]) get theirs first, so no picture shows up twice on a card.
+     */
+    private fun pickMedia(media: DemoMedia, wishes: List<DemoData.PhotoWish>): Map<Int, PlatformFile> {
+        val drafts = wishes.mapIndexed { i, wish ->
+            ProgressPhoto("$i", wish.participationId, wish.date, null, null, 0, 0, wish.takenAt, wish.takenAt)
+        }
+        val shown = drafts.groupBy { it.participationId }.values
+            .flatMap { run -> samplePhotos(run.sortedWith(compareBy({ it.date }, { it.createdAt }))) }
+            .map { it.id.toInt() }
+        return (shown + (wishes.indices - shown.toSet()))
+            .mapNotNull { i -> media.pick(wishes[i].theme)?.let { i to it } }
+            .toMap()
+    }
+}
+
+/**
+ * Stock media for the demo (debug builds only), in `<app files>/demo-media`: JPEGs in `photos/<theme>/`
+ * (theme = [DemoData.PhotoTheme] in lower case), `avatar.jpg`, and in `worklapse/` the frames of
+ * a clip in their order. `store-screenshots/demo-media` has these files and their credits.
+ */
+private class DemoMedia(private val root: PlatformFile) {
+    private val shuffle = Random(11)
+    private val pools = mutableMapOf<DemoData.PhotoTheme, List<PlatformFile>>()
+    private val used = mutableMapOf<DemoData.PhotoTheme, Int>()
+    private val frames by lazy { jpegs(root / "worklapse") }
+
+    /** The theme's photos in turn, in a shuffled order; null if it has none. */
+    fun pick(theme: DemoData.PhotoTheme): PlatformFile? {
+        val pool = pools.getOrPut(theme) { jpegs(root / "photos" / theme.name.lowercase()).shuffled(shuffle) }
+        if (pool.isEmpty()) return null
+        val n = used[theme] ?: 0
+        used[theme] = n + 1
+        return pool[n % pool.size]
+    }
+
+    suspend fun avatar(): ByteArray? = read(root / "avatar.jpg")
+
+    /** Frame [index] of [count], spread over the clip whatever its number of frames. */
+    suspend fun workFrame(index: Int, count: Int): ByteArray? {
+        if (frames.isEmpty()) return null
+        return read(frames[(index.toLong() * frames.size / count.coerceAtLeast(1)).toInt().coerceIn(frames.indices)])
+    }
+
+    private fun jpegs(dir: PlatformFile): List<PlatformFile> =
+        runCatching { if (dir.exists()) dir.list().filter { it.name.endsWith(".jpg") }.sortedBy { it.name } else emptyList() }
+            .getOrDefault(emptyList())
+
+    suspend fun read(file: PlatformFile): ByteArray? = runCatching { if (file.exists()) file.readBytes() else null }.getOrNull()
+
+    companion object {
+        fun find(): DemoMedia? = (FileKit.filesDir / "demo-media").takeIf { it.exists() }?.let(::DemoMedia)
     }
 }

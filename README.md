@@ -23,12 +23,39 @@ Colours: `#C5CDB6` sage · `#1F2C13` forest green · `#000702` near black · `#A
 
 Run tests on all available targets: `./gradlew :composeApp:allTests :server:test`
 
-### Update the live website
+### Website (GitHub Pages, served from `docs/` on `master`)
+
+`https://annah00k.github.io/Challengor/` is the landing page (`docs/index.html`) with `privacy.html`,
+`terms.html`, `support.html` and `impressum.html`, all styled by `docs/site.css`. The store listings link
+to these pages. The web app itself lives in `docs/app/`. To update it:
 
 ```shell
 ./gradlew :composeApp:jsBrowserDistribution
-# then replace the contents of docs/ with composeApp/build/dist/js/productionExecutable/
+# then replace the contents of docs/app/ with composeApp/build/dist/js/productionExecutable/
 ```
+
+Once the store listings are live, put their URLs into `STORE_URLS` at the bottom of `docs/index.html`.
+Preview locally with `python3 -m http.server -d docs`.
+
+### Releasing to the stores
+
+Bump the version for every upload. Each store rejects a build number it has already seen:
+
+| | Version shown to users | Build number |
+|---|---|---|
+| Android | `versionName` in `composeApp/build.gradle.kts` | `versionCode` (same file) |
+| iOS | `MARKETING_VERSION` in `iosApp/Configuration/Config.xcconfig` | `CURRENT_PROJECT_VERSION` (same file) |
+
+Local secrets, all git-ignored:
+
+- `keystore.properties` (project root): the Play upload key, with `storeFile`, `storePassword`, `keyAlias`, `keyPassword`.
+  Back up the `.jks` file and its passwords. Without it you can't ship updates.
+- `revenuecat.android.key=goog_…` in `~/.gradle/gradle.properties`.
+- `REVENUECAT_IOS_KEY = appl_…` in `iosApp/Configuration/Secrets.xcconfig`.
+
+Android: `./gradlew :composeApp:bundleRelease` (R8-shrunk, signed when `keystore.properties` exists), then
+upload `composeApp/build/outputs/bundle/release/composeApp-release.aab` to Play Console.
+iOS: in Xcode, Any iOS Device → Product → Archive → Distribute App → App Store Connect.
 
 ---
 

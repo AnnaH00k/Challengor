@@ -66,6 +66,7 @@ import tech.hookin.challengor.ui.utils.message
 import tech.hookin.challengor.ui.utils.problem
 import tech.hookin.challengor.ui.utils.rememberFileOpener
 import tech.hookin.challengor.ui.utils.rememberFileSender
+import kotlin.random.Random
 
 /**
  * A user's profile: who they are, their numbers and their challenges.
@@ -96,6 +97,8 @@ fun ProfileScreen(
     val adPrivacyOptions by AdsConsent.privacyOptionsRequired.collectAsStateWithLifecycle()
     var renaming by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    // Moments show a random photo per challenge, new each time the profile comes on screen (not on scrolling).
+    val mosaicSeed = remember { Random.nextInt() }
     if (renaming && onRename != null) {
         RenameDialog(
             current = profile.name,
@@ -147,7 +150,7 @@ fun ProfileScreen(
 
         if (state.mosaic.isNotEmpty()) {
             item(key = "moments-title") { SectionTitle("Moments") }
-            item(key = "moments") { MosaicGrid(state.mosaic, onOpenChallenge) }
+            item(key = "moments") { MosaicGrid(state.mosaic, mosaicSeed, onOpenChallenge) }
         }
 
         if (state.badges.isNotEmpty()) {

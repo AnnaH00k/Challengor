@@ -55,8 +55,8 @@ enum class AdMode {
 }
 
 /**
- * The one switch for all ads. Android and iOS start with [AdMode.REAL], desktop and web with
- * [AdMode.PLACEHOLDER]. Set [mode] to [AdMode.OFF] (e.g. for subscribers) and every banner and
+ * The one switch for all ads. Android and iOS start with [AdMode.REAL], desktop with
+ * [AdMode.PLACEHOLDER] and web with [AdMode.OFF]. Set [mode] to [AdMode.OFF] (e.g. for subscribers) and every banner and
  * rewarded-ad gate disappears at once; set it back to [defaultMode] to show them again.
  *
  * [mode] is Compose snapshot state, so screens recompose when it changes; code outside Compose

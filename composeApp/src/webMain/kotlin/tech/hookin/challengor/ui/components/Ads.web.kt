@@ -4,9 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 
-// No AdMob here: the grey placeholders stay, and the real-ad functions are never called.
+// No ads on the web: the public web app is an ad-free demo, so banners and video gates are off
+// (gated actions run right away) and the real-ad functions are never called.
 
-internal actual val platformAdMode: AdMode = AdMode.PLACEHOLDER
+internal actual val platformAdMode: AdMode = AdMode.OFF
 
 internal actual val adPlatform: AdPlatform? = null
 

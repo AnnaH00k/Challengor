@@ -46,7 +46,10 @@ shot() { # <ad free YES|NO> <route> <file>
 }
 
 # A fresh year of the demo user "Mia" (photos, collage video, work timelapse).
+# The seeder uses the stock photos and clip in demo-media/ (see its CREDITS.md) instead of drawn pictures.
 if [[ "$3" != "--no-seed" ]]; then
+  DOCS="$(xcrun simctl get_app_container $UDID $BUNDLE data)/Documents"
+  mkdir -p "$DOCS" && rm -rf "$DOCS/demo-media" && cp -R demo-media "$DOCS/demo-media"
   launch NO today -seed_demo YES; kill $CONSOLE 2>/dev/null || true
 fi
 

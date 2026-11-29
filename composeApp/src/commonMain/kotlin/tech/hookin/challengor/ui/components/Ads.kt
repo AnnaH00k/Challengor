@@ -29,7 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /*
  * Real AdMob ads. Common code decides what to show; the platform files (Ads.android.kt, Ads.ios.kt)
- * talk to the SDKs. Desktop and web keep the placeholders and never get here.
+ * talk to the SDKs. Desktop keeps the placeholders and the web has no ads; neither gets here.
  *
  * Order at start ([AdsStartup]): Google's consent form (UMP) first, if the user needs one; only when
  * it says ads may be requested is the Mobile Ads SDK started (on iOS after the tracking prompt).

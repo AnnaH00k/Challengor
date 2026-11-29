@@ -3,15 +3,243 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#000702">
-    <meta name="description" content="Challengor – find and create your next challenge">
     <title>Challengor</title>
-    <link type="text/css" rel="stylesheet" href="styles.css">
+    <script>
+        // Challenge links shared before the web app moved to app/ look like /Challengor/#/challenge/<id>.
+        if (location.hash.indexOf("#/") === 0) location.replace("app/" + location.hash);
+    </script>
+    <meta name="description" content="Challengor helps you take on challenges and stick with them: daily check-ins, streaks, focus mode, work timelapses and a photo diary of your journey. Free on Android and iPhone.">
+    <meta name="theme-color" content="#000702">
+    <meta property="og:title" content="Challengor – find and create your next challenge">
+    <meta property="og:description" content="Daily check-ins, streaks, focus mode, work timelapses and a photo diary of your journey.">
+    <meta property="og:image" content="https://annah00k.github.io/Challengor/img/01-today.jpg">
+    <meta property="og:type" content="website">
     <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
-    <script type="application/javascript" src="composeApp.js"></script>
+    <link rel="stylesheet" href="site.css">
 </head>
 <body>
+
+<header class="site-header">
+    <div class="wrap">
+        <a class="brand" href="./"><img src="img/logo.png" alt="">Challengor</a>
+        <nav class="nav">
+            <a class="hide-sm" href="#features">Features</a>
+            <a class="hide-sm" href="#pricing">Pricing</a>
+            <a href="#faq">FAQ</a>
+            <a href="support.html">Support</a>
+        </nav>
+    </div>
+</header>
+
+<main>
+    <section class="hero">
+        <div class="wrap">
+            <div>
+                <p class="eyebrow">For Android &amp; iPhone</p>
+                <h1>Find and create your <span>next challenge.</span></h1>
+                <p class="lead">
+                    30 days of running, a language every morning, finally finishing that project.
+                    Challengor helps you start a challenge, show up every day and see how far you've come.
+                </p>
+                <div class="buttons" id="store-buttons">
+                    <a class="btn btn-primary" data-store="play" href="#">
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.6 1.8c-.3.3-.4.7-.4 1.2v18c0 .5.1.9.4 1.2l.1.1L13.8 12v-.2L3.7 1.7l-.1.1zm13.6 13.6L13.8 12l3.4-3.4 4 2.3c1.1.6 1.1 1.7 0 2.3l-4 2.2zM16.9 15.7 13.8 12.6 3.6 22.8c.4.4 1 .4 1.7.1l11.6-7.2zm0-7.4L5.3 1.1C4.6.7 4 .8 3.6 1.2L13.8 11.4l3.1-3.1z"/></svg>
+                        <span>Google Play</span>
+                    </a>
+                    <a class="btn btn-primary" data-store="appStore" href="#">
+                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>
+                        <span>App Store</span>
+                    </a>
+                    <a class="btn btn-ghost" href="app/">Try it in your browser</a>
+                </div>
+                <p class="note">Free with ads · no account needed · your data stays on your phone</p>
+            </div>
+            <div class="phone"><img src="img/01-today.jpg" alt="The Today screen of Challengor with the day's challenges, streak and countdown" width="506" height="1100"></div>
+        </div>
+    </section>
+
+    <section id="features">
+        <div class="wrap">
+            <p class="eyebrow">Features</p>
+            <h2>Everything you need to keep going</h2>
+            <p class="section-lead">Pick a challenge from Explore or make your own, choose how long it runs, and check in every day.</p>
+
+            <div class="feature">
+                <div class="feature-img"><div class="phone"><img src="img/01-today.jpg" alt="Today dashboard" loading="lazy" width="506" height="1100"></div></div>
+                <div>
+                    <h3>Your day at a glance</h3>
+                    <p>Today shows every challenge you're doing, what's still open and how much of the day is left.</p>
+                    <ul>
+                        <li>A good-morning overview and reminders as notifications</li>
+                        <li>An end-of-day countdown, so no day slips by</li>
+                        <li>A Live Activity countdown on iPhone</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="feature flip">
+                <div class="feature-img"><div class="phone"><img src="img/02-challenge-journey.jpg" alt="A challenge with its journey of progress photos" loading="lazy" width="506" height="1100"></div></div>
+                <div>
+                    <h3>See your whole journey</h3>
+                    <p>Every challenge keeps a diary of your progress photos and the days you showed up. Turn your photos into a timelapse and watch yourself get better.</p>
+                </div>
+            </div>
+
+            <div class="feature">
+                <div class="feature-img"><div class="phone"><img src="img/03-focus-recording.jpg" alt="Focus mode with the timer running" loading="lazy" width="506" height="1100"></div></div>
+                <div>
+                    <h3>Focus mode and work timelapses</h3>
+                    <p>Start a timed session and stay with it (on Android, Challengor can turn on Do Not Disturb for you). If you like, it films you while you work and turns the session into a short timelapse video.</p>
+                    <ul>
+                        <li>The recording keeps going while you use other apps</li>
+                        <li>Videos are saved on your phone only</li>
+                        <li>Time statistics show where your hours went</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="feature flip">
+                <div class="feature-img"><div class="phone"><img src="img/05-streak-freezes.jpg" alt="Streak sheet with two streak freezes" loading="lazy" width="506" height="1100"></div></div>
+                <div>
+                    <h3>Streaks that forgive a bad day</h3>
+                    <p>Keep your streak alive day after day. Missed one? A streak freeze protects it. You can hold up to two.</p>
+                </div>
+            </div>
+
+            <div class="feature">
+                <div class="feature-img"><div class="phone"><img src="img/06-share-card.jpg" alt="A share card of a challenge journey" loading="lazy" width="506" height="1100"></div></div>
+                <div>
+                    <h3>Share what you've done</h3>
+                    <p>Make a share card of your progress or your whole journey, or send friends a link so they can join your challenge.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="alt">
+        <div class="wrap">
+            <p class="eyebrow">Private by design</p>
+            <h2>Your challenges are yours</h2>
+            <div class="cards">
+                <div class="card"><div class="icon">📱</div><h4>Stored on your device</h4><p>Your challenges, photos, videos and stats stay on your phone. There's no Challengor server and no cloud upload.</p></div>
+                <div class="card"><div class="icon">🙅</div><h4>No account</h4><p>Pick a name and start. No email, no password, no sign-up.</p></div>
+                <div class="card"><div class="icon">💾</div><h4>Export any time</h4><p>Save your data to a file to back it up or move it to another phone.</p></div>
+                <div class="card"><div class="icon">🎛️</div><h4>You choose about ads</h4><p>Where the law requires it, you're asked before ads are personalised, and you can change that later in your profile.</p></div>
+            </div>
+        </div>
+    </section>
+
+    <section id="pricing">
+        <div class="wrap">
+            <p class="eyebrow">Pricing</p>
+            <h2>Free, with an ad-free option</h2>
+            <p class="section-lead">Every feature is free. Ads keep it that way. If you'd rather not see them, go ad-free.</p>
+            <div class="plans">
+                <div class="plan">
+                    <h3>Free</h3>
+                    <div class="price">€0</div>
+                    <ul>
+                        <li>All challenges and features</li>
+                        <li>Focus mode, timelapses, streaks, stats</li>
+                        <li>Banner ads, and short videos before some actions, like exporting or earning a streak freeze</li>
+                        <li>Watch one video to hide the ads on Today until midnight</li>
+                    </ul>
+                </div>
+                <div class="plan featured">
+                    <h3>Ad-free</h3>
+                    <div class="price">€1.99 <small>/ month</small></div>
+                    <ul>
+                        <li>Everything in Free</li>
+                        <li>No ads anywhere in the app</li>
+                        <li>No videos before actions</li>
+                        <li>Timelapse videos without the watermark</li>
+                    </ul>
+                </div>
+            </div>
+            <p class="plans-note">
+                The subscription renews every month until you cancel it in your Google Play or Apple ID settings.
+                Prices may differ by country. You can also leave a one-time tip to support development. Tips don't unlock anything extra.
+                See the <a href="terms.html">Terms of Use</a>.
+            </p>
+        </div>
+    </section>
+
+    <section id="faq" class="alt">
+        <div class="wrap">
+            <p class="eyebrow">FAQ</p>
+            <h2>Questions</h2>
+            <div class="faq">
+                <details>
+                    <summary>Do I need an account?</summary>
+                    <p>No. On first start you pick a name and get a profile on your device. That's it.</p>
+                </details>
+                <details>
+                    <summary>Where is my data stored?</summary>
+                    <p>Only on your device. Challengor has no server of its own. If you delete the app, its data is deleted too, so export a backup first if you want to keep it. Details are in the <a href="privacy.html">Privacy Policy</a>.</p>
+                </details>
+                <details>
+                    <summary>Why does the app want the camera?</summary>
+                    <p>For progress photos and work timelapses, and only when you start one of them. Photos and videos stay on your phone unless you share them yourself.</p>
+                </details>
+                <details>
+                    <summary>How do I cancel ad-free?</summary>
+                    <p>Android: Google Play → Profile → Payments &amp; subscriptions → Subscriptions. iPhone: Settings → your name → Subscriptions. You keep ad-free until the end of the month you've paid for.</p>
+                </details>
+                <details>
+                    <summary>I got a new phone. How do I get ad-free back?</summary>
+                    <p>Open Support Challengor in the app and tap Restore purchases. Sign in with the same Google or Apple account you used to buy it.</p>
+                </details>
+                <details>
+                    <summary>Is there a web version?</summary>
+                    <p>Yes, you can <a href="app/">try Challengor in your browser</a>, without ads. Data there is stored in that browser only. Notifications and the work timelapse need the phone app.</p>
+                </details>
+            </div>
+        </div>
+    </section>
+
+    <section class="cta">
+        <div class="wrap">
+            <img src="img/logo.png" alt="">
+            <h2>Ready for your next challenge?</h2>
+            <p class="section-lead" style="margin-left:auto;margin-right:auto">Free on Android and iPhone.</p>
+            <div class="buttons" id="store-buttons-bottom">
+                <a class="btn btn-primary" data-store="play" href="#"><span>Google Play</span></a>
+                <a class="btn btn-primary" data-store="appStore" href="#"><span>App Store</span></a>
+            </div>
+        </div>
+    </section>
+</main>
+
+<footer class="site-footer">
+    <div class="wrap">
+        <span>© 2026 Challengor</span>
+        <nav>
+            <a href="support.html">Support</a>
+            <a href="privacy.html">Privacy Policy</a>
+            <a href="terms.html">Terms of Use</a>
+            <a href="impressum.html">Impressum</a>
+        </nav>
+    </div>
+</footer>
+
+<script>
+    // Store listings: fill in once the apps are live. Empty means the button shows "Coming soon".
+    var STORE_URLS = {
+        play: "",      // https://play.google.com/store/apps/details?id=tech.hookin.challengor
+        appStore: ""   // https://apps.apple.com/app/id<number from App Store Connect>
+    };
+    document.querySelectorAll("[data-store]").forEach(function (a) {
+        var url = STORE_URLS[a.getAttribute("data-store")];
+        if (url) {
+            a.href = url;
+        } else {
+            a.classList.add("soon");
+            a.removeAttribute("href");
+            a.querySelector("span").insertAdjacentHTML("beforeend", " <small>· coming soon</small>");
+        }
+    });
+</script>
 </body>
 </html>

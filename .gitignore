@@ -24,3 +24,8 @@ node_modules/
 # Local API keys (RevenueCat), see iosApp/Configuration/Config.xcconfig
 iosApp/Configuration/Secrets.xcconfig
 .claude/settings.local.json
+
+# Play upload key and its passwords, see composeApp/build.gradle.kts
+keystore.properties
+*.jks
+*.keystore

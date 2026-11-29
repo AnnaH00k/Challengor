@@ -3,7 +3,7 @@ package tech.hookin.challengor.ui.utils
 import androidx.compose.runtime.Composable
 
 /** Public web address of the app (GitHub Pages). Shared links open the challenge there. */
-const val WEB_APP_URL = "https://annah00k.github.io/Challengor/"
+const val WEB_APP_URL = "https://annah00k.github.io/Challengor/app/"
 
 private const val CHALLENGE_LINK_PREFIX = "#/challenge/"
 

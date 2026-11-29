@@ -40,15 +40,19 @@ class ProfileMosaicTest {
     }
 
     @Test
-    fun newestPhotoIsCoverFollowedByAtMostTwoExtras() = runTest {
+    fun oneCoverPerChallengeWithARandomPhoto() = runTest {
         val id = challenge("Walk")
         val p = participationOf(id)
         repeat(4) { app.diary.addPhoto(p.id, clock.today(), byteArrayOf((it + 1).toByte())) }
         val tiles = app.store.current.mosaicOf(me.id, clock.today())
-        assertEquals(3, tiles.size)
-        val cover = assertIs<MosaicTile.Cover>(tiles.first())
+        val cover = assertIs<MosaicTile.Cover>(tiles.single())
         assertEquals(app.store.current.photos.last().id, cover.photo.id)
-        assertTrue(tiles.drop(1).all { it is MosaicTile.Extra })
+
+        val photoIds = app.store.current.photos.map { it.id }.toSet()
+        val picked = (0 until 50).map { seed -> assertIs<MosaicTile.Cover>(tiles.withRandomPhotos(seed).single()).photo.id }
+        assertTrue(picked.all { it in photoIds })
+        assertTrue(picked.toSet().size > 1, "different seeds pick different photos")
+        assertEquals(tiles.withRandomPhotos(7), tiles.withRandomPhotos(7))
     }
 
     @Test

@@ -9,6 +9,7 @@ import tech.hookin.challengor.data.progressOf
 import tech.hookin.challengor.domain.ProgressStatus
 import tech.hookin.challengor.model.ProgressPhoto
 import tech.hookin.challengor.ui.components.mosaic.photoAspect
+import kotlin.random.Random
 
 /** One tile of the profile's photo mosaic. */
 sealed interface MosaicTile {
@@ -17,18 +18,18 @@ sealed interface MosaicTile {
     /** Height relative to width, so the two mosaic columns stagger naturally. */
     val aspect: Float
 
-    /** The newest photo of a challenge, with its title on top. */
+    /**
+     * One of a challenge's photos, with its title on top: [photos] (oldest first, never empty) at
+     * [pick]. The grid picks a random one each time it is shown, see [withRandomPhotos].
+     */
     data class Cover(
         override val challengeId: String,
         val title: String,
-        val photo: ProgressPhoto,
+        val photos: List<ProgressPhoto>,
         val label: String,
+        val pick: Int = photos.lastIndex,
     ) : MosaicTile {
-        override val aspect: Float get() = photoAspect(photo)
-    }
-
-    /** Another, untitled photo of the same challenge. */
-    data class Extra(override val challengeId: String, val photo: ProgressPhoto) : MosaicTile {
+        val photo: ProgressPhoto get() = photos[pick.coerceIn(photos.indices)]
         override val aspect: Float get() = photoAspect(photo)
     }
 
@@ -42,11 +43,10 @@ sealed interface MosaicTile {
     }
 }
 
-private const val EXTRA_PHOTOS_PER_CHALLENGE = 2
-
 /**
- * A Tumblr-like mix of the user's challenges, most recently active first: a titled cover per challenge
- * followed by up to [EXTRA_PHOTOS_PER_CHALLENGE] more of its newest photos. Left challenges are skipped.
+ * One tile per challenge the user joined or completed, most recently active first: a [MosaicTile.Cover]
+ * if it has photos (its newest one until [withRandomPhotos]), else a [MosaicTile.Typographic].
+ * Left challenges are skipped.
  */
 fun LocalState.mosaicOf(userId: String, today: LocalDate): List<MosaicTile> =
     latestParticipationsOf(userId)
@@ -61,9 +61,17 @@ fun LocalState.mosaicOf(userId: String, today: LocalDate): List<MosaicTile> =
                 ProgressStatus.UPCOMING -> "Starting soon"
                 else -> "${progress?.percent ?: 0} % done"
             }
-            val newestFirst = photosOf(participation.id).reversed()
-            val cover = newestFirst.firstOrNull()
-                ?: return@flatMap listOf(MosaicTile.Typographic(challenge.id, challenge.title, label))
-            listOf(MosaicTile.Cover(challenge.id, challenge.title, cover, label)) +
-                newestFirst.drop(1).take(EXTRA_PHOTOS_PER_CHALLENGE).map { MosaicTile.Extra(challenge.id, it) }
+            val photos = photosOf(participation.id)
+            listOf(
+                if (photos.isEmpty()) MosaicTile.Typographic(challenge.id, challenge.title, label)
+                else MosaicTile.Cover(challenge.id, challenge.title, photos, label),
+            )
         }
+
+/**
+ * Every cover with a random one of its photos. The same [seed] picks the same photos, as long as a
+ * challenge's number of photos stays the same.
+ */
+fun List<MosaicTile>.withRandomPhotos(seed: Int): List<MosaicTile> = map { tile ->
+    if (tile is MosaicTile.Cover) tile.copy(pick = Random(seed + tile.challengeId.hashCode()).nextInt(tile.photos.size)) else tile
+}

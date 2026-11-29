@@ -22,6 +22,19 @@ ios-ipad/{free,premium}/NN-name.png  2064 x 2752, iPad Pro 13-inch simulator
 | 07 | Profile with its moments                         | `moments`    |
 | 08 | Support Challengor / going ad-free (free only)   | `support`    |
 
+## Demo media
+
+`demo-media/` holds the pictures the demo is seeded with: stock photos for the progress photos
+(`photos/<theme>/`, one folder per `DemoData.PhotoTheme`), the profile picture (`avatar.jpg`), and
+the frames of a stock clip for the work timelapse (`worklapse/`). The avatar is a frame of that
+clip, so "Mia" is the same person in both. `demo-media/CREDITS.md` lists the source and licence
+of each file (Unsplash and Pexels, free for commercial use, no watermark).
+
+The capture scripts copy the folder into the app's files (`files/demo-media` on Android,
+`Documents/demo-media` on iOS) before seeding. Without it, the seeder falls back to the drawn
+pictures of `DemoPainter`. To change a picture, replace or add a `.jpg` (about 1080 px on the long
+side). Timelapse frames are used in file-name order and stretched over the demo's frame count.
+
 ## Regenerating
 
 ### Android

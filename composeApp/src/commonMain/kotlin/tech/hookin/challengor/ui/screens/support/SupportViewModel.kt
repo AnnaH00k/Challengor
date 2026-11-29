@@ -21,8 +21,8 @@ object SupportLinks {
     /** Only used by the web build: store builds must take tips through in-app purchases. */
     const val WEB_DONATION_URL = ""
 
-    /** Required by Apple and Google for subscriptions. TODO: publish a privacy policy and put its URL here. */
-    const val PRIVACY_POLICY_URL = ""
+    /** Required by Apple and Google for subscriptions. The page is docs/privacy.html (GitHub Pages). */
+    const val PRIVACY_POLICY_URL = "https://annah00k.github.io/Challengor/privacy.html"
 
     /** Apple's standard licence agreement, used unless the app gets its own terms. */
     const val APPLE_TERMS_URL = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"

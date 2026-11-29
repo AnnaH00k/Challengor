@@ -14,6 +14,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -28,10 +29,14 @@ import tech.hookin.challengor.ui.components.mosaic.MosaicShade
 import tech.hookin.challengor.ui.components.mosaic.StaggeredGrid
 import tech.hookin.challengor.ui.theme.ChallengorColors
 
-/** The profile's photo mosaic: two staggered columns, [MOSAIC_PAGE] tiles at first and more on request. */
+/**
+ * The profile's photo mosaic: two staggered columns, [MOSAIC_PAGE] tiles at first and more on request.
+ * Each challenge shows a random one of its photos, chosen by [seed] (see [withRandomPhotos]).
+ */
 @Composable
-fun MosaicGrid(tiles: List<MosaicTile>, onOpenChallenge: (String) -> Unit, modifier: Modifier = Modifier) {
+fun MosaicGrid(mosaic: List<MosaicTile>, seed: Int, onOpenChallenge: (String) -> Unit, modifier: Modifier = Modifier) {
     var shown by rememberSaveable { mutableIntStateOf(MOSAIC_PAGE) }
+    val tiles = remember(mosaic, seed) { mosaic.withRandomPhotos(seed) }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         StaggeredGrid(tiles.take(shown), aspect = { it.aspect }) { tile ->
             MosaicTileView(tile, Modifier.fillMaxSize().clickable { onOpenChallenge(tile.challengeId) })
@@ -53,7 +58,6 @@ private fun MosaicTileView(tile: MosaicTile, modifier: Modifier) {
                 MosaicShade()
                 TileCaption(tile.title, tile.label, ChallengorColors.Sage, Modifier.align(Alignment.BottomStart))
             }
-            is MosaicTile.Extra -> MosaicPhoto(tile.photo)
             is MosaicTile.Typographic -> {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer))
                 TileCaption(
