@@ -25,11 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,7 +48,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
-import com.adamglin.phosphoricons.regular.CalendarBlank
 import com.adamglin.phosphoricons.regular.Check
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -70,14 +66,13 @@ internal class CalendarActions(
     val onCreateAt: (date: LocalDate, hour: Int) -> Unit,
     val onOpenEvent: (EventOccurrence) -> Unit,
     val onOpenDay: (LocalDate) -> Unit,
-    val onToggleTask: (CalendarTask, Boolean) -> Unit,
-    val onTaskDetails: (CalendarTask) -> Unit,
-    val onScheduleTask: (CalendarTask) -> Unit,
+    /** Opens the sheet with [LocalDate]'s tasks, from its count badge. */
+    val onOpenDayTasks: (LocalDate) -> Unit,
 )
 
 /**
- * The day or week view: day headers (week only), the all-day strip with all-day events and the
- * day's tasks, and a scrolling 24-hour grid with timed events side by side where they overlap.
+ * The day or week view: day headers (week only), the all-day strip with all-day events and one task
+ * count badge per day, and a scrolling 24-hour grid with timed events side by side where they overlap.
  */
 @Composable
 internal fun TimeGrid(
@@ -159,12 +154,12 @@ internal fun DayNumber(date: LocalDate, isToday: Boolean, modifier: Modifier = M
 
 @Composable
 private fun AllDayStrip(state: CalendarUiState, compact: Boolean, actions: CalendarActions) {
-    val hasAny = state.days.any { state.occurrencesOn(it).any { o -> o.allDay } || state.tasksOn(it).isNotEmpty() }
+    val hasAny = state.days.any { state.occurrencesOn(it).any { o -> o.allDay } || !state.taskCountOn(it).isEmpty }
     if (!hasAny) return
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(max = if (compact) 150.dp else 240.dp)
+            .heightIn(max = if (compact) 120.dp else 160.dp)
             .verticalScroll(rememberScrollState())
             .padding(vertical = 4.dp),
     ) {
@@ -175,15 +170,47 @@ private fun AllDayStrip(state: CalendarUiState, compact: Boolean, actions: Calen
             Column(
                 modifier = Modifier.weight(1f).padding(horizontal = 1.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalAlignment = if (compact) Alignment.CenterHorizontally else Alignment.Start,
             ) {
+                val count = state.taskCountOn(date)
+                if (!count.isEmpty) {
+                    TaskCountBadge(count, compact = compact, onClick = { actions.onOpenDayTasks(date) })
+                }
                 state.occurrencesOn(date).filter { it.allDay }.forEach { occurrence ->
                     EventChip(occurrence, compact, onClick = { actions.onOpenEvent(occurrence) })
                 }
-                state.tasksOn(date).forEach { task ->
-                    if (compact) CompactTaskItem(task, actions) else TaskItem(task, actions)
-                }
             }
         }
+    }
+}
+
+/**
+ * A day's tasks as one badge, "✓ 2/5" (with "tasks" where there is room), instead of a row per task;
+ * filled once all are done. Tapping it opens the day's task sheet.
+ */
+@Composable
+internal fun TaskCountBadge(count: TaskCount, compact: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val background = if (count.allDone) colors.primary else colors.surface
+    val content = if (count.allDone) colors.onPrimary else colors.onSurface
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(background)
+            .border(1.dp, if (count.allDone) colors.primary else colors.outlineVariant, RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .padding(horizontal = if (compact) 4.dp else 8.dp, vertical = 2.dp)
+            .semantics { contentDescription = "${count.done} of ${count.total} tasks done" },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(PhosphorIcons.Regular.Check, contentDescription = null, tint = content, modifier = Modifier.size(if (compact) 10.dp else 14.dp))
+        Text(
+            if (compact) count.label else "${count.label} tasks",
+            style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
+            color = content,
+            maxLines = 1,
+            modifier = Modifier.padding(start = 2.dp),
+        )
     }
 }
 
@@ -203,89 +230,6 @@ private fun EventChip(occurrence: EventOccurrence, compact: Boolean, onClick: ()
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 2.dp),
     )
-}
-
-/** A due task in the day view: checkbox, title with its challenge, and "plan in calendar". */
-@Composable
-private fun TaskItem(task: CalendarTask, actions: CalendarActions) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(colors.surface)
-            .clickable { actions.onTaskDetails(task) }
-            .padding(start = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Checkbox(
-            checked = task.isComplete,
-            onCheckedChange = if (task.checkable) ({ actions.onToggleTask(task, it) }) else null,
-            enabled = task.checkable,
-            colors = CheckboxDefaults.colors(
-                checkedColor = colors.primary,
-                uncheckedColor = colors.outline,
-                checkmarkColor = colors.onPrimary,
-                disabledCheckedColor = colors.primary.copy(alpha = 0.5f),
-                disabledUncheckedColor = colors.outline.copy(alpha = 0.4f),
-            ),
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                task.title,
-                style = MaterialTheme.typography.bodyMedium,
-                textDecoration = if (task.isComplete) TextDecoration.LineThrough else null,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                if (task.personal) "Everyday" else task.challenge.title,
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        IconButton(onClick = { actions.onScheduleTask(task) }) {
-            Icon(PhosphorIcons.Regular.CalendarBlank, contentDescription = "Plan \"${task.title}\" in the calendar")
-        }
-    }
-}
-
-/** A due task in a narrow week column: a small tick box and a short title; tapping it shows the details. */
-@Composable
-private fun CompactTaskItem(task: CalendarTask, actions: CalendarActions) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(4.dp))
-            .background(colors.surface)
-            .clickable { actions.onTaskDetails(task) }
-            .padding(horizontal = 2.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(14.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(if (task.isComplete) colors.primary else colors.surface)
-                .border(1.dp, if (task.checkable) colors.outline else colors.outline.copy(alpha = 0.4f), RoundedCornerShape(3.dp))
-                .then(if (task.checkable) Modifier.clickable { actions.onToggleTask(task, !task.isComplete) } else Modifier)
-                .semantics { contentDescription = if (task.isComplete) "Done" else "Not done" },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (task.isComplete) Icon(PhosphorIcons.Regular.Check, contentDescription = null, tint = colors.onPrimary, modifier = Modifier.size(10.dp))
-        }
-        Text(
-            task.title,
-            style = MaterialTheme.typography.labelSmall,
-            textDecoration = if (task.isComplete) TextDecoration.LineThrough else null,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 2.dp),
-        )
-    }
 }
 
 @Composable

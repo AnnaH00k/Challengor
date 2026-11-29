@@ -36,6 +36,10 @@ data object SupportRoute
 @Serializable
 data object ContactRoute
 
+/** The own account's settings, opened with the gear on the Profile tab. */
+@Serializable
+data object SettingsRoute
+
 @Serializable
 data class ChallengeRoute(val id: String)
 

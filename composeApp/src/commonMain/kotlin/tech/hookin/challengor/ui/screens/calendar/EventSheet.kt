@@ -231,7 +231,7 @@ private fun LinkedTaskPanel(link: TaskLink, date: LocalDate, state: CalendarUiSt
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(PhosphorIcons.Regular.Target, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(
-                if (due != null) (if (due.personal) "Everyday task" else due.challenge.title) else "Linked task",
+                due?.challenge?.title ?: "Linked task",
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(start = 6.dp),
             )
@@ -532,7 +532,7 @@ private fun TaskPickerDialog(
                 PickRow("No task", selected == null) { onPick(null) }
                 if (tasks.isEmpty()) {
                     Text(
-                        "Join a challenge or add everyday tasks on Today to plan them here.",
+                        "Join a challenge to plan its tasks here.",
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
@@ -559,7 +559,7 @@ private fun PickRow(text: String, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
-/** A due task tapped in the all-day strip: tick it off, plan it into the calendar, or time it. */
+/** A task tapped in the day's task sheet: tick it off, plan it into the calendar, or time it. */
 @Composable
 internal fun TaskDetailsDialog(
     task: CalendarTask,
@@ -575,7 +575,7 @@ internal fun TaskDetailsDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "${if (task.personal) "Everyday task" else task.challenge.title} · ${task.date.dayLabel()}",
+                    "${task.challenge.title} · ${task.date.dayLabel()}",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 if (task.dayTask.task.timed) {

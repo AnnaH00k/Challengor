@@ -23,15 +23,21 @@ import tech.hookin.challengor.ui.screens.mychallenges.MyChallengesViewModel
 import tech.hookin.challengor.ui.screens.people.PeopleScreen
 import tech.hookin.challengor.ui.screens.people.PeopleViewModel
 
-/** The parts of the Explore tab, picked with the segmented row at its top. */
+/** The parts of the Explore tab, in the order of the segmented row at its top. */
 enum class ExploreSegment(val label: String) {
-    MINE("Mine"),
     CHALLENGES("Challenges"),
+    MINE("Mine"),
     PEOPLE("People"),
+    ;
+
+    companion object {
+        /** The segment the Explore tab opens on: the public challenges. */
+        val Default: ExploreSegment = CHALLENGES
+    }
 }
 
 /**
- * The Explore tab: your own challenges, the public ones and the people, one segment each.
+ * The Explore tab: the public challenges, your own ones and the people, one segment each.
  * The selected [segment] is hoisted so other screens can open the hub on a specific part.
  */
 @Composable

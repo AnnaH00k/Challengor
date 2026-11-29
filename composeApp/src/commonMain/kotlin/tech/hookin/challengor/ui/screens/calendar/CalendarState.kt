@@ -10,8 +10,6 @@ import kotlinx.datetime.plus
 import tech.hookin.challengor.data.LocalState
 import tech.hookin.challengor.data.calendarEventsOf
 import tech.hookin.challengor.data.challenge
-import tech.hookin.challengor.data.personalChallengeOf
-import tech.hookin.challengor.data.personalTasksOf
 import tech.hookin.challengor.data.tasksOf
 import tech.hookin.challengor.domain.DateWindow
 import tech.hookin.challengor.domain.EventOccurrence
@@ -33,8 +31,8 @@ enum class CalendarMode(val label: String) {
 }
 
 /**
- * A challenge or personal task due on one day, as on Today, shown in the calendar's all-day strip.
- * [editable] follows Today's rule: only today and earlier days of the participant's window.
+ * A challenge task due on one day, as on Today. The calendar counts them per day and lists them in the
+ * day's task sheet. [editable] follows Today's rule: only today and earlier days of the participant's window.
  */
 data class CalendarTask(
     val participation: Participation,
@@ -46,7 +44,6 @@ data class CalendarTask(
     val link: TaskLink get() = TaskLink(participation.id, dayTask.task.id)
     val title: String get() = dayTask.task.title
     val isComplete: Boolean get() = dayTask.isComplete
-    val personal: Boolean get() = challenge.personal
 
     /** Ticking it off from the calendar; timed tasks are done by logging time, so they open the timer instead. */
     val checkable: Boolean get() = editable && !dayTask.task.timed
@@ -56,12 +53,21 @@ data class CalendarTask(
 data class LinkableTask(
     val link: TaskLink,
     val title: String,
-    /** The challenge's title, or "Everyday" for personal tasks. */
+    /** The challenge's title. */
     val group: String,
     val timed: Boolean,
     /** Minutes a day of a timed task, a sensible event length. */
     val targetMinutes: Int?,
 )
+
+/** [done] of [total] tasks due on a day; the calendar shows it as one badge instead of a row per task. */
+data class TaskCount(val done: Int, val total: Int) {
+    val isEmpty: Boolean get() = total == 0
+    val allDone: Boolean get() = total > 0 && done == total
+
+    /** "2/5", the badge's text. */
+    val label: String get() = "$done/$total"
+}
 
 data class CalendarUiState(
     val today: LocalDate,
@@ -80,6 +86,9 @@ data class CalendarUiState(
     fun occurrencesOn(date: LocalDate): List<EventOccurrence> = occurrences.filter { it.covers(date) }
 
     fun tasksOn(date: LocalDate): List<CalendarTask> = tasksByDate[date].orEmpty()
+
+    /** How many of [date]'s tasks are done, for the day's count badge. */
+    fun taskCountOn(date: LocalDate): TaskCount = tasksOn(date).let { tasks -> TaskCount(tasks.count { it.isComplete }, tasks.size) }
 
     /** "November 2026", or "Nov – Dec 2026" for a week across two months. */
     val title: String
@@ -123,43 +132,37 @@ fun shiftAnchor(mode: CalendarMode, anchor: LocalDate, steps: Int): LocalDate = 
 }
 
 /**
- * The challenge and personal tasks due for [userId] on [date], the same ones Today lists for that
- * day (see `todayUiState`): every challenge taken part in whose window contains [date], then the
- * everyday tasks. Built from [dayTasksOf], without Today's slower progress and streak.
+ * The challenge tasks due for [userId] on [date], the same ones Today lists for that day (see
+ * `todayUiState`): every challenge taken part in whose window contains [date]. Built from
+ * [dayTasksOf], without Today's slower progress and streak.
  */
-fun LocalState.calendarTasksOn(userId: String, date: LocalDate, today: LocalDate): List<CalendarTask> {
-    val all = participations.filter { it.userId == userId && !it.left && challenge(it.challengeId) != null }
-    val personalId = personalChallengeOf(userId)?.id
-    val (personal, mine) = all.partition { challenge(it.challengeId)?.personal == true }
-    val personalParticipation = personal.filter { it.challengeId == personalId }.maxByOrNull { it.joinedAt }
-    return (mine + listOfNotNull(personalParticipation)).flatMap { participation ->
-        val challenge = challenge(participation.challengeId) ?: return@flatMap emptyList()
-        val editable = canEditDay(participation, date, today)
-        dayTasksOf(participation, challenge, date, today).map { CalendarTask(participation, challenge, it, date, editable) }
-    }
-}
+fun LocalState.calendarTasksOn(userId: String, date: LocalDate, today: LocalDate): List<CalendarTask> =
+    participations
+        .filter { it.userId == userId && !it.left }
+        .flatMap { participation ->
+            val challenge = challenge(participation.challengeId)?.takeUnless { it.personal } ?: return@flatMap emptyList()
+            val editable = canEditDay(participation, date, today)
+            dayTasksOf(participation, challenge, date, today).map { CalendarTask(participation, challenge, it, date, editable) }
+        }
 
-/** The tasks [userId] can plan into the calendar: those of the challenges they take part in and their everyday tasks. */
+/** The tasks [userId] can plan into the calendar: those of the challenges they take part in, grouped by challenge. */
 fun LocalState.linkableTasksOf(userId: String, today: LocalDate): List<LinkableTask> {
     val mine = participations
-        .filter { it.userId == userId && !it.left && challenge(it.challengeId) != null && today <= it.endDate }
+        .filter { it.userId == userId && !it.left && today <= it.endDate && challenge(it.challengeId)?.personal == false }
         .groupBy { it.challengeId }
         .map { (_, entries) -> entries.maxBy { it.joinedAt } }
     return mine.flatMap { participation ->
         val challenge = challenge(participation.challengeId)!!
-        val tasks = if (challenge.personal) personalTasksOf(userId, today) else tasksOf(challenge.id).sortedWith(
-            compareBy({ it.dayIndex ?: -1 }, { it.position }),
-        )
-        tasks.map { task ->
+        tasksOf(challenge.id).sortedWith(compareBy({ it.dayIndex ?: -1 }, { it.position })).map { task ->
             LinkableTask(
                 link = TaskLink(participation.id, task.id),
                 title = task.title,
-                group = if (challenge.personal) "Everyday" else challenge.title,
+                group = challenge.title,
                 timed = task.timed,
                 targetMinutes = task.target?.takeIf { task.timed },
             )
         }
-    }.sortedBy { if (it.group == "Everyday") 0 else 1 }
+    }
 }
 
 /** Builds the Calendar tab's state for [userId]. */
