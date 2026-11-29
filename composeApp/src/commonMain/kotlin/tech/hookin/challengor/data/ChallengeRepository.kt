@@ -246,12 +246,15 @@ class ChallengeRepository(
     }
 
     /**
-     * Starts the timer of a timed task for [date]. A user has at most one running timer, so one
-     * running for another task is stopped (and saved) first. Returns `false` if that day can't be edited.
+     * Starts the timer of a task for [date]. Any task of the participation's challenge can be timed
+     * (e.g. from the tracker); only [TaskTemplate.timed] ones turn the time into their logged amount.
+     * A user has at most one running timer, so one running for another task is stopped (and saved)
+     * first. Returns `false` if that day can't be edited or the task isn't part of the challenge.
      */
     fun startTimer(participationId: String, taskId: String, date: LocalDate): Boolean {
         val participation = store.current.participations.find { it.id == participationId } ?: return false
         if (!canEditDay(participation, date, clock.today())) return false
+        if (store.current.taskOfParticipation(participation, taskId) == null) return false
         val now = clock.nowMillis()
         store.update { state ->
             val running = state.runningTimerOf(participation.userId)
@@ -295,6 +298,86 @@ class ChallengeRepository(
         return true
     }
 
+    /**
+     * Changes a time entry of [userId]: its start, its length and, if given, the task, participation
+     * and day it counts for. The amounts of the old and the new task/day are both recomputed.
+     * Returns the updated entry, or `null` if the input is invalid (see [timeEntryProblem]), the entry
+     * isn't the user's, the task isn't part of the (new) challenge, or one of the days can't be edited.
+     */
+    fun updateTimeEntry(
+        userId: String,
+        entryId: String,
+        startedAt: Long,
+        durationMillis: Long,
+        taskTemplateId: String? = null,
+        participationId: String? = null,
+        date: LocalDate? = null,
+    ): TimeEntry? {
+        val now = clock.nowMillis()
+        if (timeEntryProblem(startedAt, durationMillis, now) != null) return null
+        val state = store.current
+        val today = clock.today()
+        val old = state.timeEntries.find { it.id == entryId && !it.deleted } ?: return null
+        val oldParticipation = state.participations.find { it.id == old.participationId && it.userId == userId } ?: return null
+        if (!canEditDay(oldParticipation, old.date, today)) return null
+        val newParticipation = state.participations.find { it.id == (participationId ?: old.participationId) && it.userId == userId }
+            ?: return null
+        val newDate = date ?: old.date
+        if (!canEditDay(newParticipation, newDate, today)) return null
+        val newTaskId = taskTemplateId ?: old.taskTemplateId
+        // A kept task must still exist; a removed one may only stay if nothing else changes.
+        val taskChanged = newTaskId != old.taskTemplateId || newParticipation.id != old.participationId
+        if (taskChanged && state.taskOfParticipation(newParticipation, newTaskId) == null) return null
+
+        val updated = old.copy(
+            participationId = newParticipation.id,
+            taskTemplateId = newTaskId,
+            date = newDate,
+            startedAt = startedAt,
+            durationMillis = durationMillis,
+            updatedAt = now,
+        )
+        store.update { current ->
+            current.copy(timeEntries = current.timeEntries.map { if (it.id == entryId) updated else it })
+                .withTimedAmount(old.participationId, old.taskTemplateId, old.date, now)
+                .withTimedAmount(updated.participationId, updated.taskTemplateId, updated.date, now)
+        }
+        return updated
+    }
+
+    /**
+     * Adds time done without the timer, from [startedAt] for [durationMillis], counting for [date].
+     * Returns the new entry, or `null` if the input is invalid (see [timeEntryProblem]; the length must
+     * also be positive), the participation isn't the user's, the task isn't part of its challenge or
+     * that day can't be edited.
+     */
+    fun addManualEntry(
+        userId: String,
+        participationId: String,
+        taskTemplateId: String,
+        date: LocalDate,
+        startedAt: Long,
+        durationMillis: Long,
+    ): TimeEntry? {
+        val now = clock.nowMillis()
+        if (durationMillis <= 0 || timeEntryProblem(startedAt, durationMillis, now) != null) return null
+        val participation = store.current.participations.find { it.id == participationId && it.userId == userId } ?: return null
+        if (!canEditDay(participation, date, clock.today())) return null
+        if (store.current.taskOfParticipation(participation, taskTemplateId) == null) return null
+        val entry = TimeEntry(
+            id = newId(),
+            participationId = participationId,
+            taskTemplateId = taskTemplateId,
+            date = date,
+            startedAt = startedAt,
+            durationMillis = durationMillis,
+            manual = true,
+            updatedAt = now,
+        )
+        store.update { it.copy(timeEntries = it.timeEntries + entry).withTimedAmount(participationId, taskTemplateId, date, now) }
+        return entry
+    }
+
     /** Removes a time entry, e.g. a timer that was left running by mistake. */
     fun deleteTimeEntry(entryId: String): Boolean {
         val entry = store.current.timeEntries.find { it.id == entryId && !it.deleted } ?: return false
@@ -323,8 +406,12 @@ class ChallengeRepository(
             .withTimedAmount(running.participationId, running.taskTemplateId, running.date, now)
     }
 
-    /** Sets the task's logged amount of that day to the whole minutes of its time entries, so progress counts them. */
+    /**
+     * Sets a timed task's logged amount of that day to the whole minutes of its time entries, so progress
+     * counts them. Other tasks keep their tick or amount: their time is only tracked.
+     */
     private fun LocalState.withTimedAmount(participationId: String, taskId: String, date: LocalDate, now: Long): LocalState {
+        if (tasks.find { it.id == taskId }?.timed != true) return this
         val minutes = (timedMillis(participationId, taskId, date) / MILLIS_PER_MINUTE).toInt()
         val completion = TaskCompletion(participationId, taskId, date, done = minutes > 0, updatedAt = now, amount = minutes)
         return copy(completions = completions.filterNot { it.id == completion.id } + completion)
@@ -339,4 +426,18 @@ class ChallengeRepository(
         }
         return true
     }
+}
+
+/** A not deleted task of [participation]'s challenge. */
+private fun LocalState.taskOfParticipation(participation: Participation, taskId: String): TaskTemplate? =
+    tasks.find { it.id == taskId && !it.deleted && it.challengeId == participation.challengeId }
+
+/**
+ * Why a time entry from [startedAt] lasting [durationMillis] can't be saved at [now], or `null` if it can:
+ * the length must not be negative and the entry must not end in the future.
+ */
+fun timeEntryProblem(startedAt: Long, durationMillis: Long, now: Long): String? = when {
+    durationMillis < 0 -> "The end must be after the start"
+    startedAt + durationMillis > now -> "The end can't be in the future"
+    else -> null
 }

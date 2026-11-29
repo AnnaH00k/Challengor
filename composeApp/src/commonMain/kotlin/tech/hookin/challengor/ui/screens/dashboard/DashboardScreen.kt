@@ -259,6 +259,7 @@ fun DashboardScreen(
                         onCreate = onCreate,
                         onExplore = { openExplore(ExploreSegment.CHALLENGES) },
                         onShareDay = onShareDay,
+                        onOpenTimeStats = onOpenTimeStats,
                     )
 
                     DashboardSection.CALENDAR -> CalendarScreen()

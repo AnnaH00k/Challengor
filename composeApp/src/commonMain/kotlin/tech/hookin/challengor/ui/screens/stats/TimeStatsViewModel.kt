@@ -93,7 +93,8 @@ class TimeStatsViewModel(
             .filter { it.userId == userId && (challengeId == null || it.challengeId == challengeId) }
             .filter { state.challenge(it.challengeId) != null }
             .associateBy { it.id }
-        val tasks = state.tasks.filter { it.timed }.associateBy { it.id }
+        // Any task can be tracked from Today's tracker, not only timed ones.
+        val tasks = state.tasks.associateBy { it.id }
 
         val running = state.runningTimerOf(userId)?.takeIf { it.participationId in mine }?.let {
             TimeEntry(

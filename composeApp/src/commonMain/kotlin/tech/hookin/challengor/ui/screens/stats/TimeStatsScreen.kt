@@ -227,9 +227,12 @@ private fun PeriodNavigator(stats: TimeStats, showToday: Boolean, onShift: (Int)
     }
 }
 
-/** Colours of the challenges or tasks, taken from the theme so they work in light and dark. */
+/**
+ * Colours of the challenges or tasks, taken from the theme so they work in light and dark.
+ * The time tracker on Today uses them too, so a challenge has the same colour in both.
+ */
 @Composable
-private fun groupColors(): List<Color> {
+internal fun groupColors(): List<Color> {
     val c = MaterialTheme.colorScheme
     return listOf(
         c.primary, c.tertiary, c.error, c.secondary,

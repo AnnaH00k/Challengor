@@ -162,7 +162,8 @@ fun LocalState.checklistFor(participation: Participation, date: LocalDate, today
 
 class TodayViewModel(
     private val container: AppContainer,
-    private val userId: String,
+    /** The signed-in user; the tracker mode of the tab works for them too. */
+    val userId: String,
 ) : ViewModel() {
 
     private val selectedDate = MutableStateFlow(container.clock.today())
