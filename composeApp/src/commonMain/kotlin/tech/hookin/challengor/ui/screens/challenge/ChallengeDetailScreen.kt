@@ -92,6 +92,7 @@ import tech.hookin.challengor.ui.screens.today.TimerActions
 import tech.hookin.challengor.ui.theme.OnCard
 import tech.hookin.challengor.ui.theme.neumorphic
 import tech.hookin.challengor.ui.utils.challengeLink
+import tech.hookin.challengor.domain.describe as describeRecurrence
 import tech.hookin.challengor.ui.utils.describe
 import tech.hookin.challengor.ui.utils.formatAmount
 import tech.hookin.challengor.ui.utils.formatDuration
@@ -556,6 +557,11 @@ private fun TaskPreview(state: ChallengeDetailUiState) {
                     }
 
                     ScheduleMode.DAY_PLAN -> {
+                        // Repeating tasks of the plan come back on several days, by their rule.
+                        state.tasksByDay[null]?.takeIf { it.isNotEmpty() }?.let { repeating ->
+                            Text("Repeating", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            repeating.forEach { Text("•  " + it.previewLabel() + " · " + it.recurrence.describeRecurrence()) }
+                        }
                         val days = state.tasksByDay.keys.filterNotNull().sorted()
                         days.take(PREVIEW_DAYS).forEach { day ->
                             Text("Day ${day + 1}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)

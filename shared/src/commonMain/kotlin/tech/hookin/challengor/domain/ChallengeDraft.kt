@@ -16,7 +16,8 @@ import tech.hookin.challengor.model.Visibility
  * A [timed] task is measured in minutes and tracked with a timer; its [unit] is ignored.
  * Its target is typed as [hours] plus minutes in [target], e.g. 8 h for a sleep goal.
  * [id] is set when editing an existing task, so participants' entries for it are kept.
- * [repeat] says how often a task of a [ScheduleMode.DAILY_REPEAT] challenge is due; day plans ignore it.
+ * [repeat] says how often a repeating task (key `null` in [ChallengeDraft.tasks]) is due; tasks of one
+ * plan day ignore it.
  */
 data class TaskDraft(
     val title: String = "",
@@ -64,7 +65,10 @@ data class ChallengeDraft(
     val scheduleMode: ScheduleMode = ScheduleMode.DAILY_REPEAT,
     val timing: Timing = Timing.Relative(30),
     val visibility: Visibility = Visibility.PUBLIC,
-    /** Tasks per plan day; key `null` holds the daily repeating tasks. */
+    /**
+     * Tasks per plan day; key `null` holds the repeating tasks: all tasks of a
+     * [ScheduleMode.DAILY_REPEAT] challenge, the "Repeating tasks" on top of a day plan.
+     */
     val tasks: Map<Int?, List<TaskDraft>> = emptyMap(),
     /** Participants can write a diary line per day. */
     val notesEnabled: Boolean = true,
@@ -79,14 +83,14 @@ data class ChallengeDraft(
             .filterKeys { day ->
                 when (scheduleMode) {
                     ScheduleMode.DAILY_REPEAT -> day == null
-                    ScheduleMode.DAY_PLAN -> day != null && day in 0 until timing.planDays
+                    ScheduleMode.DAY_PLAN -> day == null || day in 0 until timing.planDays
                 }
             }
-            .mapValues { (_, drafts) ->
+            .mapValues { (day, drafts) ->
                 drafts
                     .map { it.copy(title = it.title.trim()) }
-                    // Day-plan tasks belong to their day, so they never repeat.
-                    .map { if (scheduleMode == ScheduleMode.DAY_PLAN) it.copy(repeat = RecurrenceDraft()) else it }
+                    // Tasks of one plan day belong to that day, so they never repeat.
+                    .map { if (day != null) it.copy(repeat = RecurrenceDraft()) else it }
                     .filter { it.title.isNotEmpty() }
             }
             .filterValues { it.isNotEmpty() }
@@ -98,18 +102,20 @@ data class ChallengeDraft(
     val goals: Map<String, Long>
         get() {
             if (timing.validate() != null || timing.planDays == 0) return emptyMap()
-            return cleanTasks.values.flatten()
-                .filter { it.targetValue != null && !it.unitValue.isNullOrEmpty() }
-                .groupBy { it.unitValue!! }
-                .mapValues { (_, drafts) -> drafts.sumOf { it.targetValue!!.toLong() * repeatsOf(it) } }
+            return cleanTasks
+                .flatMap { (day, drafts) -> drafts.map { day to it } }
+                .filter { (_, task) -> task.targetValue != null && !task.unitValue.isNullOrEmpty() }
+                .groupBy { (_, task) -> task.unitValue!! }
+                .mapValues { (_, tasks) -> tasks.sumOf { (day, task) -> task.targetValue!!.toLong() * repeatsOf(task, day) } }
         }
 
     /**
      * How often [task] comes up in the plan. For "starts when you join" the weekdays aren't known yet,
      * so rules tied to weekdays or months are counted from a Monday: a close estimate.
      */
-    private fun repeatsOf(task: TaskDraft): Int {
-        if (scheduleMode != ScheduleMode.DAILY_REPEAT) return 1
+    private fun repeatsOf(task: TaskDraft, day: Int?): Int {
+        // A task of one plan day comes up once; repeating tasks (also those of a day plan) by their rule.
+        if (day != null) return 1
         val recurrence = task.repeat.toRecurrence(REFERENCE_MONDAY)
         if (recurrence?.validate() != null) return 0
         val window = when (val t = timing) {

@@ -91,12 +91,21 @@ class ProgressCalculatorTest {
     @Test
     fun dayPlanUsesTheTasksOfEachDayAndRestDays() {
         val plan = challenge(ScheduleMode.DAY_PLAN, Timing.Relative(3))
-        val templates = listOf(task("d0a", 0), task("d0b", 0), task("d2", 2), task("everyday", null))
+        val templates = listOf(task("d0a", 0), task("d0b", 0), task("d2", 2))
         val progress = calc(listOf(done("d0a", jan1), done("d2", day(2))), today = day(2), challenge = plan, templates = templates)
         assertEquals(listOf(2, 0, 1), progress.days.map { it.total })
         assertTrue(progress.days[1].isRestDay)
         assertEquals(3, progress.total)
         assertEquals(66, progress.percent)
+
+        // A repeating task of the plan (no day, no rule) counts on every plan day.
+        val withRepeating = calc(
+            listOf(done("d0a", jan1), done("d2", day(2)), done("everyday", day(1))),
+            today = day(2), challenge = plan, templates = templates + task("everyday", null),
+        )
+        assertEquals(listOf(3, 1, 2), withRepeating.days.map { it.total })
+        assertEquals(6, withRepeating.total)
+        assertEquals(3, withRepeating.done)
     }
 
     @Test

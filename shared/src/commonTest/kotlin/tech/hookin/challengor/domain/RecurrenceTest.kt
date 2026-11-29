@@ -3,6 +3,7 @@ package tech.hookin.challengor.domain
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 import tech.hookin.challengor.model.CatchUpMode
 import tech.hookin.challengor.model.Challenge
@@ -128,6 +129,59 @@ class RecurrenceTest {
         // A day-plan task keeps its day, whatever rule it carries.
         val plan = listOf(task("d1", dayIndex = 1).copy(recurrence = Recurrence.Weekdays(setOf(DayOfWeek.MONDAY))))
         assertEquals(listOf("d1"), tasksForDay(ScheduleMode.DAY_PLAN, plan, 1, day(1), emptyList()).map { it.id })
+    }
+
+    @Test
+    fun dayPlanRepeatingTasksShowOnTheDaysTheirRuleFallsOn() {
+        val plan = listOf(
+            repeating("gym", Recurrence.Weekdays(setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY))),
+            repeating("run", Recurrence.TimesPerWeek(2)).copy(position = 1),
+            task("d1", dayIndex = 1),
+        )
+        fun due(n: Int, completions: List<TaskCompletion> = emptyList()) =
+            tasksForDay(ScheduleMode.DAY_PLAN, plan, n, day(n), completions).map { it.id }
+        assertEquals(listOf("gym", "run"), due(0))
+        assertEquals(listOf("run", "d1"), due(1), "the day's own to-do comes after the repeating tasks")
+        assertEquals(listOf("gym", "run"), due(3))
+        val twoRuns = listOf(done("run", day(0)), done("run", day(1)))
+        assertEquals(listOf("gym"), due(3, twoRuns), "2× per week reached")
+        assertEquals(listOf("gym", "run"), due(7, twoRuns), "a new week")
+    }
+
+    @Test
+    fun dayPlanProgressCountsRepeatingTasks() {
+        val plan = challenge(mode = ScheduleMode.DAY_PLAN) // two weeks from a Monday
+        val templates = listOf(
+            repeating("gym", Recurrence.Weekdays(setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY))),
+            repeating("run", Recurrence.TimesPerWeek(2)).copy(position = 1),
+            task("d2", dayIndex = 2),
+        )
+        val p = participation(mon, day(13))
+        val occurrences = occurrencesOf(plan, templates, p, listOf(done("run", day(1))), DateWindow(mon, day(13)))
+        assertEquals(listOf(0, 3, 7, 10), occurrences.filter { it.task.id == "gym" }.map { mon.daysUntil(it.date) })
+        // Week 1: one run done (Tue) and one missed on Sunday; week 2: two missed on Sunday.
+        val runs = occurrences.filter { it.task.id == "run" }
+        assertEquals(listOf(1, 6, 13, 13), runs.map { mon.daysUntil(it.date) })
+        assertEquals(listOf(false, true, true, true), runs.map { it.missed })
+
+        val completions = listOf(done("gym", day(0)), done("run", day(1)), done("d2", day(2)), done("gym", day(3)), done("run", day(4)))
+        val progress = ProgressCalculator.calculate(plan, templates, p, completions, today = day(6))
+        assertEquals(4 + 4 + 1, progress.total, "gym 4×, run 2× per week, d2 once")
+        assertEquals(5, progress.dueTotal)
+        assertEquals(5, progress.done)
+        assertEquals(DayOutcome.REST, progress.days[5].outcome, "Saturday has nothing due")
+        assertEquals(DayOutcome.REST, progress.days[6].outcome, "Sunday: the weekly runs are done, nothing missed")
+        val streak = StreakCalculator.calculate(listOf(progress), today = day(6))
+        assertEquals(5, streak.current, "Monday to Friday each had something done")
+    }
+
+    @Test
+    fun dayPlanCatchUpCountsRepeatingTasks() {
+        val plan = challenge(mode = ScheduleMode.DAY_PLAN)
+        val task = repeating("write", Recurrence.Weekdays(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY)), target = 30)
+        val p = participation(mon, day(13)).copy(catchUp = CatchUpMode.REST_OF_CHALLENGE)
+        assertTrue(CatchUpPlanner.plan(plan, listOf(task), p, listOf(done("write", day(0), amount = 30)), today = day(2)).isEmpty)
+        assertTrue(CatchUpPlanner.plan(plan, listOf(task), p, emptyList(), today = day(2)).extraByUnit.values.sum() > 0)
     }
 
     @Test

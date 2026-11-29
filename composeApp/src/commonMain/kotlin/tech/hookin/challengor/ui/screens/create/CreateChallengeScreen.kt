@@ -41,7 +41,8 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.CalendarBlank
 import com.adamglin.phosphoricons.regular.Copy
-import com.adamglin.phosphoricons.regular.Plus
+import com.adamglin.phosphoricons.regular.ListPlus
+import com.adamglin.phosphoricons.regular.Repeat
 import com.adamglin.phosphoricons.regular.X
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -154,6 +155,7 @@ fun CreateChallengeScreen(
 
             item { SectionTitle("4 · Tasks") }
             if (draft.scheduleMode == ScheduleMode.DAY_PLAN) {
+                item { RepeatingTaskEditor(state = state, viewModel = viewModel) }
                 item { DaySelector(state, viewModel::selectDay) }
             }
             item {
@@ -253,6 +255,32 @@ private fun DaySelector(state: CreateChallengeUiState, onSelect: (Int) -> Unit) 
     }
 }
 
+/** The repeating tasks a day plan has on top of its per-day to-dos (every plan day or by rule). */
+@Composable
+private fun RepeatingTaskEditor(
+    state: CreateChallengeUiState,
+    viewModel: CreateChallengeViewModel,
+) {
+    if (state.planDays == 0) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Repeating tasks (every plan day or by rule)", style = MaterialTheme.typography.labelLarge)
+        if (state.repeatingTasks.isEmpty()) {
+            Text("Optional: tasks that come back on several days, e.g. stretching 3× per week.", style = MaterialTheme.typography.bodySmall)
+        }
+        state.repeatingTasks.forEachIndexed { index, task ->
+            TaskDraftEditor(
+                key = null,
+                index = index,
+                task = task,
+                viewModel = viewModel,
+                repeating = true,
+                move = TaskMove("Only on day ${state.selectedDay + 1}") { viewModel.moveTask(index, toRepeating = false) },
+            )
+        }
+        AddTaskButton("Add repeating task") { viewModel.addTask(null) }
+    }
+}
+
 @Composable
 private fun TaskEditor(
     state: CreateChallengeUiState,
@@ -260,6 +288,7 @@ private fun TaskEditor(
 ) {
     val dayPlan = state.draft.scheduleMode == ScheduleMode.DAY_PLAN
     if (dayPlan && state.planDays == 0) return
+    val key = state.taskKey
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -267,13 +296,18 @@ private fun TaskEditor(
             style = MaterialTheme.typography.labelLarge,
         )
         state.currentTasks.forEachIndexed { index, task ->
-            TaskDraftEditor(index, task, viewModel, repeating = !dayPlan)
+            TaskDraftEditor(
+                key = key,
+                index = index,
+                task = task,
+                viewModel = viewModel,
+                repeating = !dayPlan,
+                // A day's to-do can become a repeating task of the plan.
+                move = if (dayPlan) TaskMove("Repeat it") { viewModel.moveTask(index, toRepeating = true) } else null,
+            )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = viewModel::addTask) {
-                Icon(PhosphorIcons.Regular.Plus, contentDescription = null)
-                Text("Add task", modifier = Modifier.padding(start = 6.dp))
-            }
+            AddTaskButton("Add task") { viewModel.addTask(key) }
             if (dayPlan && state.selectedDay > 0) {
                 OutlinedButton(onClick = viewModel::copyPreviousDay) {
                     Icon(PhosphorIcons.Regular.Copy, contentDescription = null)
@@ -299,23 +333,41 @@ private fun TaskEditor(
     }
 }
 
+@Composable
+private fun AddTaskButton(label: String, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick) {
+        Icon(PhosphorIcons.Regular.ListPlus, contentDescription = null)
+        Text(label, modifier = Modifier.padding(start = 6.dp))
+    }
+}
+
+/** A chip that moves a day-plan task between its day and the repeating tasks. */
+private class TaskMove(val label: String, val onMove: () -> Unit)
+
 /**
- * Title, remove button and the optional daily amount target of one task, plus how often it repeats
- * when the same tasks come back every day ([repeating]).
+ * Title, remove button and the optional daily amount target or time of one task in list [key],
+ * plus how often it repeats ([repeating]) and, in a day plan, a [move] to the other list.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TaskDraftEditor(index: Int, task: TaskDraft, viewModel: CreateChallengeViewModel, repeating: Boolean) {
+private fun TaskDraftEditor(
+    key: Int?,
+    index: Int,
+    task: TaskDraft,
+    viewModel: CreateChallengeViewModel,
+    repeating: Boolean,
+    move: TaskMove? = null,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = task.title,
-                onValueChange = { viewModel.setTaskTitle(index, it) },
-                label = { Text("Task ${index + 1}") },
+                onValueChange = { viewModel.setTaskTitle(key, index, it) },
+                label = { Text(if (key == null && move != null) "Repeating task ${index + 1}" else "Task ${index + 1}") },
                 singleLine = true,
                 modifier = Modifier.weight(1f).keepsFocusOnTap(),
             )
-            IconButton(onClick = { viewModel.removeTask(index) }) {
+            IconButton(onClick = { viewModel.removeTask(key, index) }) {
                 Icon(PhosphorIcons.Regular.X, contentDescription = "Remove task ${index + 1}")
             }
         }
@@ -323,22 +375,36 @@ private fun TaskDraftEditor(index: Int, task: TaskDraft, viewModel: CreateChalle
             val amount = task.measured && !task.isTimed
             FilterChip(
                 selected = amount,
-                onClick = { viewModel.setTaskMeasured(index, !amount) },
+                onClick = { viewModel.setTaskMeasured(key, index, !amount) },
                 label = { Text("Measure an amount (e.g. words, km)") },
                 colors = chipColors(),
             )
             FilterChip(
                 selected = task.isTimed,
-                onClick = { viewModel.setTaskTimed(index, !task.isTimed) },
+                onClick = { viewModel.setTaskTimed(key, index, !task.isTimed) },
                 label = { Text("Track time") },
                 colors = chipColors(),
             )
+            if (move != null) {
+                FilterChip(
+                    selected = false,
+                    onClick = move.onMove,
+                    label = { Text(move.label) },
+                    leadingIcon = {
+                        Icon(
+                            if (key == null) PhosphorIcons.Regular.CalendarBlank else PhosphorIcons.Regular.Repeat,
+                            contentDescription = null,
+                        )
+                    },
+                    colors = chipColors(),
+                )
+            }
         }
         if (task.isTimed) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = task.hours,
-                    onValueChange = { viewModel.setTaskHours(index, it) },
+                    onValueChange = { viewModel.setTaskHours(key, index, it) },
                     label = { Text("Hours per day") },
                     placeholder = { Text("0") },
                     singleLine = true,
@@ -348,7 +414,7 @@ private fun TaskDraftEditor(index: Int, task: TaskDraft, viewModel: CreateChalle
                 )
                 OutlinedTextField(
                     value = task.target,
-                    onValueChange = { viewModel.setTaskTarget(index, it) },
+                    onValueChange = { viewModel.setTaskTarget(key, index, it) },
                     label = { Text("Minutes") },
                     placeholder = { Text("0") },
                     singleLine = true,
@@ -361,7 +427,7 @@ private fun TaskDraftEditor(index: Int, task: TaskDraft, viewModel: CreateChalle
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = task.target,
-                    onValueChange = { viewModel.setTaskTarget(index, it) },
+                    onValueChange = { viewModel.setTaskTarget(key, index, it) },
                     label = { Text("Daily target") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -369,7 +435,7 @@ private fun TaskDraftEditor(index: Int, task: TaskDraft, viewModel: CreateChalle
                 )
                 OutlinedTextField(
                     value = task.unit,
-                    onValueChange = { viewModel.setTaskUnit(index, it) },
+                    onValueChange = { viewModel.setTaskUnit(key, index, it) },
                     label = { Text("Unit") },
                     placeholder = { Text("words") },
                     singleLine = true,
@@ -378,7 +444,7 @@ private fun TaskDraftEditor(index: Int, task: TaskDraft, viewModel: CreateChalle
             }
         }
         if (repeating) {
-            RepeatPicker(task.repeat, onChange = { viewModel.setTaskRepeat(index, it) })
+            RepeatPicker(task.repeat, onChange = { viewModel.setTaskRepeat(key, index, it) })
         }
     }
 }

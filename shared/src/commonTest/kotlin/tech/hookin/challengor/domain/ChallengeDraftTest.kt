@@ -1,5 +1,6 @@
 package tech.hookin.challengor.domain
 
+import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.Recurrence
 import tech.hookin.challengor.model.ScheduleMode
@@ -95,7 +96,8 @@ class ChallengeDraftTest {
                 5 to listOf(TaskDraft("too late")),
             ),
         )
-        assertEquals(mapOf<Int?, List<TaskDraft>>(0 to listOf(TaskDraft("a"))), draft.cleanTasks)
+        // The day plan keeps its repeating tasks (key null) next to the days in range.
+        assertEquals(mapOf<Int?, List<TaskDraft>>(null to listOf(TaskDraft("daily")), 0 to listOf(TaskDraft("a"))), draft.cleanTasks)
         assertEquals(mapOf<Int?, List<TaskDraft>>(null to listOf(TaskDraft("Run 5 km"))), valid.cleanTasks)
     }
 
@@ -186,5 +188,64 @@ class ChallengeDraftTest {
             ),
         )
         assertEquals(mapOf("km" to 30L), draft.goals)
+    }
+
+    @Test
+    fun dayPlanRepeatingTasksKeepTheirRuleAndCountInTheGoals() {
+        val draft = valid.copy(
+            scheduleMode = ScheduleMode.DAY_PLAN,
+            timing = Timing.Fixed(LocalDate(2026, 1, 5), LocalDate(2026, 1, 18)), // two weeks from a Monday
+            tasks = mapOf(
+                null to listOf(
+                    TaskDraft(
+                        "Stretch", measured = true, timed = true, target = "15",
+                        repeat = RecurrenceDraft(RepeatKind.TIMES_PER_WEEK, count = "3"),
+                    ),
+                ),
+                0 to listOf(TaskDraft("Stretch long", measured = true, timed = true, target = "30", repeat = RecurrenceDraft(RepeatKind.WEEKDAYS))),
+            ),
+        )
+        assertNull(draft.validate())
+        val clean = draft.cleanTasks
+        assertEquals(RepeatKind.TIMES_PER_WEEK, clean.getValue(null).single().repeat.kind)
+        assertEquals(RecurrenceDraft(), clean.getValue(0).single().repeat, "a day's task never repeats")
+        // 3× per week × 2 weeks × 15 min + 30 min on day 1.
+        assertEquals(mapOf(TIME_UNIT to 6L * 15 + 30), draft.goals)
+        // A broken rule of a repeating task is reported.
+        val broken = draft.copy(tasks = mapOf(null to listOf(TaskDraft("Stretch", repeat = RecurrenceDraft(RepeatKind.WEEKDAYS)))))
+        assertEquals("Pick at least one weekday", broken.validate())
+        // Only repeating tasks is a valid day plan.
+        assertNull(draft.copy(tasks = mapOf(null to listOf(TaskDraft("Stretch")))).validate())
+    }
+
+    @Test
+    fun dayPlanWithRepeatingTasksRoundTrips() {
+        val mon = LocalDate(2026, 1, 5)
+        val challenge = Challenge(
+            id = "c1", creatorId = "u1", title = "Plan", description = "", topics = listOf("sport"),
+            visibility = Visibility.PUBLIC, scheduleMode = ScheduleMode.DAY_PLAN,
+            timing = Timing.Fixed(mon, LocalDate(2026, 1, 18)), createdAt = 0, updatedAt = 0,
+        )
+        val tasks = listOf(
+            TaskTemplate("r1", "c1", null, "Stretch", 0, 0, recurrence = Recurrence.TimesPerWeek(3)),
+            TaskTemplate("r2", "c1", null, "Read", 1, 0, target = 20, unit = "pages", recurrence = Recurrence.EveryNDays(2, mon)),
+            TaskTemplate("d0", "c1", 0, "Kick-off", 0, 0, target = 90, unit = TIME_UNIT, timed = true),
+        )
+        val draft = ChallengeDraft.from(challenge, tasks)
+        assertEquals(
+            listOf(
+                TaskDraft("Stretch", id = "r1", repeat = RecurrenceDraft(RepeatKind.TIMES_PER_WEEK, count = "3")),
+                TaskDraft("Read", true, "20", "pages", "r2", repeat = RecurrenceDraft(RepeatKind.EVERY_N_DAYS, count = "2", anchor = mon)),
+            ),
+            draft.tasks.getValue(null),
+        )
+        assertEquals(listOf(TaskDraft("Kick-off", true, "30", TIME_UNIT, "d0", timed = true, hours = "1")), draft.tasks.getValue(0))
+        assertNull(draft.validate())
+        assertEquals(draft.tasks, draft.cleanTasks, "nothing is dropped when saving again")
+        // The rules come back as they were stored.
+        assertEquals(Recurrence.TimesPerWeek(3), draft.cleanTasks.getValue(null)[0].repeat.toRecurrence(mon))
+        assertEquals(Recurrence.EveryNDays(2, mon), draft.cleanTasks.getValue(null)[1].repeat.toRecurrence(LocalDate(2030, 1, 1)))
+        // Every other day from Monday over 14 days: 7 × 20 pages.
+        assertEquals(mapOf("pages" to 140L, TIME_UNIT to 90L), draft.goals)
     }
 }

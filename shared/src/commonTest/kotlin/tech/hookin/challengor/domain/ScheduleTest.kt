@@ -57,8 +57,11 @@ class ScheduleTest {
             task("deleted", dayIndex = null, deleted = true),
         )
         assertEquals(listOf("every-a", "every-b"), tasksForDay(ScheduleMode.DAILY_REPEAT, templates, 5).map { it.id })
-        assertEquals(listOf("day1"), tasksForDay(ScheduleMode.DAY_PLAN, templates, 1).map { it.id })
-        assertEquals(emptyList(), tasksForDay(ScheduleMode.DAY_PLAN, templates, 2))
+        // A day plan's repeating tasks (no day) come first, on every plan day.
+        assertEquals(listOf("every-a", "every-b", "day1"), tasksForDay(ScheduleMode.DAY_PLAN, templates, 1).map { it.id })
+        assertEquals(listOf("every-a", "every-b"), tasksForDay(ScheduleMode.DAY_PLAN, templates, 2).map { it.id })
+        assertEquals(emptyList(), tasksForDay(ScheduleMode.DAY_PLAN, templates, -1), "before the plan starts")
+        assertEquals(emptyList(), tasksForDay(ScheduleMode.DAY_PLAN, templates.filter { it.dayIndex != null }, 2))
     }
 
     @Test
