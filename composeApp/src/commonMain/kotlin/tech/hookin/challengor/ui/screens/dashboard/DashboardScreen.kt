@@ -98,6 +98,7 @@ fun DashboardScreen(
     onRename: (String) -> Boolean,
     onDeleteAllData: () -> Unit,
     onOpenSupport: () -> Unit,
+    onOpenContact: () -> Unit = {},
     onOpenTimeStats: () -> Unit = {},
     onShareDay: (participationId: String, date: LocalDate) -> Unit = { _, _ -> },
 ) {
@@ -286,6 +287,7 @@ fun DashboardScreen(
                         onExportBackup = container.transfer::exportBackup,
                         onImportBackup = container::importBackup,
                         onOpenSupport = onOpenSupport,
+                        onOpenContact = onOpenContact,
                     )
                 }
             }

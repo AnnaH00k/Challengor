@@ -32,6 +32,10 @@ data object AdminRoute
 @Serializable
 data object SupportRoute
 
+/** Contact details, Impressum and Datenschutzerklärung. */
+@Serializable
+data object ContactRoute
+
 @Serializable
 data class ChallengeRoute(val id: String)
 
