@@ -18,16 +18,17 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -47,10 +48,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -111,7 +114,19 @@ private val MonochromeScheme = darkColorScheme(
 )
 
 /** Vertical room the clock leaves for the corner icons, task title, status, progress and controls. */
-private val ChromeHeight = 256.dp
+private val ChromeHeight = 272.dp
+
+/** Diameter of the round Pause/Play and Finish buttons. */
+private val ControlSize = 56.dp
+
+/** The clock's width and largest card width on a screen area of [width] × [height]. */
+internal data class FocusClockBounds(val width: Dp, val maxCardWidth: Dp)
+
+/** The clock spans ~90% of the width; in landscape the height decides, so everything fits. */
+internal fun focusClockBounds(width: Dp, height: Dp) = FocusClockBounds(
+    width = width * 0.9f,
+    maxCardWidth = ((height - ChromeHeight) / 1.45f).coerceIn(24.dp, 240.dp),
+)
 
 /**
  * A distraction-free timer for one timed task: a split-flap clock counting down to the daily
@@ -176,9 +191,7 @@ private fun FocusContent(viewModel: FocusViewModel, onExit: () -> Unit) {
             return@Box
         }
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-            // The clock spans ~90% of the width; in landscape the height decides, so everything fits.
-            val clockWidth = maxWidth * 0.9f
-            val maxCardWidth = ((maxHeight - ChromeHeight) / 1.45f).coerceIn(24.dp, 240.dp)
+            val (clockWidth, maxCardWidth) = focusClockBounds(maxWidth, maxHeight)
             Column(
                 // Scrolls only as a fallback (e.g. a huge font scale); normally everything fits.
                 modifier = Modifier
@@ -233,16 +246,16 @@ private fun FocusContent(viewModel: FocusViewModel, onExit: () -> Unit) {
                 )
                 if (state.editable) {
                     Spacer(Modifier.height(28.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        MinimalButton(
+                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        RoundButton(
                             onClick = { if (running) viewModel.pause() else viewModel.start() },
-                            icon = { Icon(if (running) PhosphorIcons.Regular.Pause else PhosphorIcons.Regular.Play, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                            label = if (running) "Take a break" else "Continue",
+                            icon = if (running) PhosphorIcons.Regular.Pause else PhosphorIcons.Regular.Play,
+                            description = if (running) "Take a break" else "Continue",
                         )
-                        MinimalButton(
+                        RoundButton(
                             onClick = { viewModel.pause(); onExit() },
-                            icon = { Icon(PhosphorIcons.Regular.Check, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                            label = "Finish",
+                            icon = PhosphorIcons.Regular.Check,
+                            description = "Finish",
                         )
                     }
                 }
@@ -288,16 +301,17 @@ private fun FocusContent(viewModel: FocusViewModel, onExit: () -> Unit) {
     }
 }
 
-/** A white outlined button with no fill: the only kind of control on this screen. */
+/** A white outlined circle with an icon and no fill or label: the only kind of control on this screen. */
 @Composable
-private fun MinimalButton(onClick: () -> Unit, icon: @Composable () -> Unit, label: String) {
-    OutlinedButton(
+private fun RoundButton(onClick: () -> Unit, icon: ImageVector, description: String) {
+    OutlinedIconButton(
         onClick = onClick,
+        modifier = Modifier.size(ControlSize),
+        shape = CircleShape,
         border = BorderStroke(1.dp, Ink),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Transparent, contentColor = Ink),
+        colors = IconButtonDefaults.outlinedIconButtonColors(containerColor = Color.Transparent, contentColor = Ink),
     ) {
-        icon()
-        Text(label, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
+        Icon(icon, contentDescription = description, modifier = Modifier.size(24.dp))
     }
 }
 

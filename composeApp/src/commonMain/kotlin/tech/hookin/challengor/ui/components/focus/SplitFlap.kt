@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -37,7 +38,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 
 /** Colors of the flap cards, like an old airport departure board. */
@@ -52,7 +55,7 @@ private const val FLIP_MILLIS = 420
 
 /**
  * A row of split-flap cards showing [text], e.g. "01:24:07". Digits flip when they change;
- * other characters (the colons) are drawn plain between the cards. Fills the available width,
+ * other characters (the colons) are drawn as two dots between the cards. Fills the available width,
  * up to [maxCardWidth] per card.
  */
 @Composable
@@ -64,30 +67,69 @@ fun SplitFlapDisplay(
 ) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val cards = text.count { it.isLetterOrDigit() }
-        val separators = text.length - cards
-        val gap = 6.dp
-        // Separators take a third of a card; gaps sit between all characters.
-        val available = maxWidth - gap * (text.length - 1)
-        val cardWidth = min(maxCardWidth, available / (cards + separators / 3f))
-        val cardHeight = cardWidth * 1.45f
-        Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) {
+        val layout = splitFlapLayout(maxWidth, cards, separators = text.length - cards, maxCardWidth)
+        Row(horizontalArrangement = Arrangement.spacedBy(layout.gap), verticalAlignment = Alignment.CenterVertically) {
             text.forEachIndexed { index, char ->
                 if (char.isLetterOrDigit()) {
                     // Keyed by position, so each card keeps its own flip state.
                     androidx.compose.runtime.key(index) {
-                        SplitFlapCard(char, Modifier.size(cardWidth, cardHeight), colors)
+                        SplitFlapCard(char, Modifier.size(layout.cardWidth, layout.cardHeight), colors)
                     }
                 } else {
-                    Text(
-                        text = char.toString(),
-                        modifier = Modifier.width(cardWidth / 3f),
-                        style = flapTextStyle(cardHeight, colors.text),
-                        textAlign = TextAlign.Center,
-                    )
+                    // Drawn as two dots sized to the slot, so the colon never spills under the cards.
+                    val dotColor = colors.text
+                    Canvas(Modifier.size(layout.separatorWidth, layout.cardHeight)) {
+                        val radius = layout.dotSize.toPx() / 2
+                        val x = size.width / 2
+                        drawCircle(dotColor, radius, Offset(x, size.height * 0.36f))
+                        drawCircle(dotColor, radius, Offset(x, size.height * 0.64f))
+                    }
                 }
             }
         }
     }
+}
+
+/** The sizes of one [SplitFlapDisplay]: cards, the separator (colon) slots, its dots and the gaps. */
+data class SplitFlapLayout(
+    val cardWidth: Dp,
+    val cardHeight: Dp,
+    val separatorWidth: Dp,
+    val dotSize: Dp,
+    val gap: Dp,
+) {
+    /** The width of a row with [cards] cards and [separators] separators. */
+    fun totalWidth(cards: Int, separators: Int): Dp {
+        val gaps = (cards + separators - 1).coerceAtLeast(0)
+        return cardWidth * cards + separatorWidth * separators + gap * gaps
+    }
+}
+
+private const val CARD_ASPECT = 1.45f
+private const val SEPARATOR_RATIO = 0.4f
+private const val DOT_RATIO = 0.15f
+private const val GAP_RATIO = 0.08f
+private val MinGap = 4.dp
+
+/**
+ * The largest cards (up to [maxCardWidth]) for which [cards] cards and [separators] separator
+ * slots, with a gap between all of them, fit into [available]. Separators are 0.4 of a card wide
+ * and the gap is 0.08 of a card, at least 4dp.
+ */
+fun splitFlapLayout(available: Dp, cards: Int, separators: Int, maxCardWidth: Dp): SplitFlapLayout {
+    val units = cards + separators * SEPARATOR_RATIO
+    val gaps = (cards + separators - 1).coerceAtLeast(0)
+    // The gap is either the scaled gap or the 4dp floor; the card has to fit with both.
+    val withScaledGap = available / (units + gaps * GAP_RATIO)
+    val withMinGap = (available - MinGap * gaps) / units
+    val cardWidth = min(maxCardWidth, min(withScaledGap, withMinGap)).coerceAtLeast(0.dp)
+    return SplitFlapLayout(
+        cardWidth = cardWidth,
+        cardHeight = cardWidth * CARD_ASPECT,
+        separatorWidth = cardWidth * SEPARATOR_RATIO,
+        dotSize = cardWidth * DOT_RATIO,
+        gap = max(MinGap, cardWidth * GAP_RATIO),
+    )
 }
 
 /**
