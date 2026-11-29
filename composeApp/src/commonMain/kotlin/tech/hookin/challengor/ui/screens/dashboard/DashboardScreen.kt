@@ -262,7 +262,7 @@ fun DashboardScreen(
                         onOpenTimeStats = onOpenTimeStats,
                     )
 
-                    DashboardSection.CALENDAR -> CalendarScreen()
+                    DashboardSection.CALENDAR -> CalendarScreen(userId = user.id)
 
                     DashboardSection.EXPLORE -> ExploreHub(
                         userId = user.id,

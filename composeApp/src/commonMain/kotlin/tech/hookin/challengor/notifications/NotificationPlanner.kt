@@ -13,13 +13,20 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import tech.hookin.challengor.data.LocalState
+import tech.hookin.challengor.data.calendarEventsOf
 import tech.hookin.challengor.data.challenge
+import tech.hookin.challengor.domain.DateWindow
+import tech.hookin.challengor.domain.EventOccurrence
+import tech.hookin.challengor.domain.occurrencesIn
+import tech.hookin.challengor.model.CalendarEvent
+import tech.hookin.challengor.model.MAX_EVENT_REMINDER_MINUTES
 import tech.hookin.challengor.domain.window
 import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.ui.screens.today.DayTask
 import tech.hookin.challengor.ui.screens.today.dayTasksOf
 import kotlin.time.ExperimentalTime
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 enum class NotificationKind {
@@ -31,6 +38,9 @@ enum class NotificationKind {
 
     /** Counts down to midnight while tasks are open; stays until midnight or until all is done. */
     COUNTDOWN,
+
+    /** The reminder of a calendar event, see [CalendarEvent.reminderMinutes]. */
+    EVENT,
 }
 
 /**
@@ -45,9 +55,14 @@ data class NotificationSlot(
     val minuteOfDay: Int,
     /** Only for [NotificationKind.REMINDER]. */
     val participationId: String? = null,
+    /** Only for [NotificationKind.EVENT]: the event and the day of the occurrence it reminds of. */
+    val eventId: String? = null,
+    val eventDate: LocalDate? = null,
 ) {
     /** Stable across plans, so re-planning replaces instead of duplicating. */
-    val id: String get() = listOfNotNull(kind.name.lowercase(), date.toString(), minuteOfDay.toString(), participationId).joinToString(":")
+    val id: String
+        get() = listOfNotNull(kind.name.lowercase(), date.toString(), minuteOfDay.toString(), participationId, eventId, eventDate?.toString())
+            .joinToString(":")
 }
 
 /** Something the user can do right from a notification. */
@@ -146,6 +161,9 @@ object NotificationPlanner {
         val today = Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(timeZone).date
         // Several slots share a day; work out each day's open tasks once.
         val openByDate = mutableMapOf<LocalDate, List<OpenTasks>>()
+        val events = eventSlots(state, today, days, timeZone)
+            .filter { fireAtMillis(it, timeZone) > nowMillis }
+            .mapNotNull { buildEvent(it, state, timeZone) }
         return (0 until days).flatMap { offset ->
             slotsOn(state, settings, today.plus(offset, DateTimeUnit.DAY))
         }.mapNotNull { slot ->
@@ -155,7 +173,62 @@ object NotificationPlanner {
             if (!due) return@mapNotNull null
             val open = openByDate.getOrPut(slot.date) { state.openTasksOn(slot.date, today) }
             build(slot, open, timeZone)
-        }.sortedBy { it.fireAtMillis }
+        }.let { it + events }.sortedBy { it.fireAtMillis }
+    }
+
+    /** Reminders of the current user's calendar events that fire on one of the [days] days from [today]. */
+    fun eventSlots(state: LocalState, today: LocalDate, days: Int, timeZone: TimeZone): List<NotificationSlot> {
+        val me = state.currentUserId ?: return emptyList()
+        if (days <= 0) return emptyList()
+        val last = today.plus(days - 1, DateTimeUnit.DAY)
+        val events = state.calendarEventsOf(me).filter { it.reminderMinutes != null }
+        if (events.isEmpty()) return emptyList()
+        // A reminder can be up to a week ahead of its event.
+        val window = DateWindow(today, last.plus(MAX_EVENT_REMINDER_MINUTES / (24 * 60) + 1, DateTimeUnit.DAY))
+        return occurrencesIn(events, window, timeZone).mapNotNull { occurrence ->
+            val fire = eventStart(occurrence, timeZone) - occurrence.event.reminderMinutes!!.minutes
+            val local = fire.toLocalDateTime(timeZone)
+            if (local.date < today || local.date > last) return@mapNotNull null
+            NotificationSlot(
+                kind = NotificationKind.EVENT,
+                date = local.date,
+                minuteOfDay = local.hour * 60 + local.minute,
+                eventId = occurrence.event.id,
+                eventDate = occurrence.firstDay,
+            )
+        }
+    }
+
+    /** When an occurrence starts for reminders: all-day ones at the local midnight of their first day. */
+    private fun eventStart(occurrence: EventOccurrence, timeZone: TimeZone): Instant =
+        if (occurrence.allDay) occurrence.firstDay.atStartOfDayIn(timeZone) else occurrence.start
+
+    /** The reminder for an event slot, or `null` if the event (or that occurrence) is gone. */
+    private fun buildEvent(slot: NotificationSlot, state: LocalState, timeZone: TimeZone): PlannedNotification? {
+        val event = state.calendarEvents.find { it.id == slot.eventId && !it.deleted } ?: return null
+        val date = slot.eventDate ?: return null
+        val occurrence = occurrencesIn(listOf(event), DateWindow(date, date), timeZone).find { it.firstDay == date } ?: return null
+        val text = if (event.allDay) {
+            "All day"
+        } else {
+            val start = occurrence.start.toLocalDateTime(timeZone)
+            val end = occurrence.end.toLocalDateTime(timeZone)
+            fun two(n: Int) = n.toString().padStart(2, '0')
+            "${two(start.hour)}:${two(start.minute)} – ${two(end.hour)}:${two(end.minute)}"
+        }
+        val day = when (date) {
+            slot.date -> "Today"
+            slot.date.plus(1, DateTimeUnit.DAY) -> "Tomorrow"
+            else -> date.toString()
+        }
+        return PlannedNotification(
+            slot = slot,
+            fireAtMillis = fireAtMillis(slot, timeZone),
+            title = event.title,
+            text = "$day · $text",
+            lines = listOfNotNull(event.notes.takeIf { it.isNotBlank() }?.take(200)),
+            actions = emptyList(),
+        )
     }
 
     /** All moments of [date] the settings ask for, whether or not there is anything to say then. */
@@ -173,7 +246,7 @@ object NotificationPlanner {
 
     /** The notification for [slot] as of now, or `null` if there is nothing open to remind of. */
     fun build(slot: NotificationSlot, state: LocalState, today: LocalDate, timeZone: TimeZone): PlannedNotification? =
-        build(slot, state.openTasksOn(slot.date, today), timeZone)
+        if (slot.kind == NotificationKind.EVENT) buildEvent(slot, state, timeZone) else build(slot, state.openTasksOn(slot.date, today), timeZone)
 
     /** One challenge's tasks of a day that aren't complete yet. */
     private class OpenTasks(val participation: Participation, val challenge: Challenge, val tasks: List<DayTask>)
@@ -188,6 +261,7 @@ object NotificationPlanner {
             }
 
     private fun build(slot: NotificationSlot, openOfDay: List<OpenTasks>, timeZone: TimeZone): PlannedNotification? {
+        if (slot.kind == NotificationKind.EVENT) return null
         val groups = when (slot.kind) {
             NotificationKind.REMINDER -> openOfDay.filter { it.participation.id == slot.participationId }
             else -> openOfDay
@@ -201,6 +275,7 @@ object NotificationPlanner {
             NotificationKind.MORNING -> "Good morning!" to "$count $tasksWord for today."
             NotificationKind.REMINDER -> groups.first().challenge.title to "$count $tasksWord still open today."
             NotificationKind.COUNTDOWN -> "The day ends soon" to "$count $tasksWord left before midnight."
+            NotificationKind.EVENT -> return null
         }
         val showChallenge = groups.size > 1
         val lines = open.take(MAX_LINES).map { (group, task) -> task.line(group.challenge, showChallenge) }

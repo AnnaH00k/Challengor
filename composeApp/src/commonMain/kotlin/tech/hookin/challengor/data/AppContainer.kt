@@ -40,6 +40,7 @@ class AppContainer(
     val auth = AuthRepository(store, passwordHasher, clock)
     val challenges = ChallengeRepository(store, clock)
     val personalTasks = PersonalTaskRepository(store, clock)
+    val calendar = CalendarRepository(store, clock)
     val gamification = GamificationRepository(store, clock)
     val preferences = AppPreferences(settings)
     val transfer = TransferRepository(store, preferences, clock)
