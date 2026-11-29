@@ -65,7 +65,7 @@ class LocalStoreTest {
 
         val state = testContainer(settings).store.current
 
-        assertEquals(4, state.schemaVersion)
+        assertEquals(LocalState.SCHEMA_VERSION, state.schemaVersion)
         assertEquals(LocalDate(2026, 10, 1), state.adFreezesSince)
         assertEquals(false, state.challenges.single().personal)
         assertEquals(null, state.tasks.single().recurrence)
@@ -95,5 +95,17 @@ class LocalStoreTest {
 
         assertEquals("me", second.store.current.currentUserId)
         assertTrue(settings.keys.none { it.startsWith("state_v2_corrupt_") })
+    }
+
+    @Test
+    fun schemaFourWithoutCalendarEventsStillLoads() {
+        val settings = MapSettings()
+        settings.putString("state_v2", """{"schemaVersion":4,"currentUserId":"u1","adFreezesSince":"2026-10-01"}""")
+
+        val state = testContainer(settings).store.current
+
+        assertEquals(5, state.schemaVersion)
+        assertEquals("u1", state.currentUserId)
+        assertTrue(state.calendarEvents.isEmpty())
     }
 }

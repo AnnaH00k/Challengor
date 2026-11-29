@@ -37,6 +37,7 @@ private val RepeatKind.label: String
 /**
  * "Repeats" picker for a repeating task: every day, on chosen weekdays, N times per week or month,
  * or every N days. Used when creating a challenge and for the everyday tasks on Today.
+ * [kinds] limits the choices, e.g. for calendar events.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -44,11 +45,12 @@ fun RepeatPicker(
     draft: RecurrenceDraft,
     onChange: (RecurrenceDraft) -> Unit,
     modifier: Modifier = Modifier,
+    kinds: List<RepeatKind> = RepeatKind.entries,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("Repeats", style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            RepeatKind.entries.forEach { kind ->
+            kinds.forEach { kind ->
                 FilterChip(
                     selected = draft.kind == kind,
                     onClick = {
