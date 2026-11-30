@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.DownloadSimple
+import com.adamglin.phosphoricons.regular.Heart
 import com.adamglin.phosphoricons.regular.Info
 import com.adamglin.phosphoricons.regular.PencilSimple
 import com.adamglin.phosphoricons.regular.ShieldCheck
@@ -36,8 +37,11 @@ import com.adamglin.phosphoricons.regular.UploadSimple
 import tech.hookin.challengor.data.AppTheme
 import tech.hookin.challengor.data.BackupImport
 import tech.hookin.challengor.data.FileKind
+import tech.hookin.challengor.notifications.rememberNotificationPermission
 import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.components.AdPrivacyOptionsSetting
+import tech.hookin.challengor.ui.components.AdMode
+import tech.hookin.challengor.ui.components.AdsConfig
 import tech.hookin.challengor.ui.components.AdsConsent
 import tech.hookin.challengor.ui.components.Avatar
 import tech.hookin.challengor.ui.components.ContentList
@@ -70,9 +74,14 @@ enum class SettingsSection(val title: String) {
     DATA("Your data"),
 }
 
-/** The sections the Settings screen shows: the admin board only for admins; deleting all data always comes last. */
-fun settingsSections(isAdmin: Boolean): List<SettingsSection> =
-    SettingsSection.entries.filter { it != SettingsSection.ADMIN || isAdmin }
+/**
+ * The sections the Settings screen shows: the admin board only for admins, reminders only where the
+ * platform can notify (not the web); deleting all data always comes last.
+ */
+fun settingsSections(isAdmin: Boolean, notificationsSupported: Boolean = true): List<SettingsSection> =
+    SettingsSection.entries.filter {
+        (it != SettingsSection.ADMIN || isAdmin) && (it != SettingsSection.NOTIFICATIONS || notificationsSupported)
+    }
 
 /** What the Settings screen can do; the app wires these to the container and navigation. */
 class SettingsActions(
@@ -106,6 +115,9 @@ fun SettingsScreen(
         return
     }
     val adPrivacyOptions by AdsConsent.privacyOptionsRequired.collectAsStateWithLifecycle()
+    val notificationsSupported = rememberNotificationPermission().supported
+    // The web has no ads, so there is nothing to turn off there; only the support link is left.
+    val platformHasAds = AdsConfig.defaultMode != AdMode.OFF
     var renaming by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -127,8 +139,9 @@ fun SettingsScreen(
     }
 
     ContentList {
-        settingsSections(profile.isAdmin).forEach { section ->
-            item(key = "title-${section.name}") { SectionTitle(section.title) }
+        settingsSections(profile.isAdmin, notificationsSupported).forEach { section ->
+            val title = if (section == SettingsSection.ADS && !platformHasAds) "Support" else section.title
+            item(key = "title-${section.name}") { SectionTitle(title) }
             when (section) {
                 SettingsSection.ACCOUNT -> item(key = "account") {
                     Row(
@@ -165,7 +178,16 @@ fun SettingsScreen(
 
                 SettingsSection.ADS -> {
                     if (adPrivacyOptions) item(key = "ad-privacy") { AdPrivacyOptionsSetting() }
-                    item(key = "ad-free") { AdFreeSetting(actions.onOpenSupport) }
+                    if (platformHasAds) {
+                        item(key = "ad-free") { AdFreeSetting(actions.onOpenSupport) }
+                    } else {
+                        item(key = "support") {
+                            OutlinedButton(onClick = actions.onOpenSupport) {
+                                Icon(PhosphorIcons.Regular.Heart, contentDescription = null)
+                                Text("Support Challengor", modifier = Modifier.padding(start = 8.dp))
+                            }
+                        }
+                    }
                 }
 
                 SettingsSection.BACKUP -> item(key = "backup") { BackupSetting(actions.onExportBackup, actions.onImportBackup) }

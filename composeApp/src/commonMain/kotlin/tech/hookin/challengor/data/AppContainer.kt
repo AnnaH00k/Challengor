@@ -70,11 +70,14 @@ class AppContainer(
         }
     }
 
+    /** Best effort: storage that can't be read (e.g. FileKit not set up in JVM tests) must not crash the app. */
     private suspend fun forgetMissingFiles() {
-        diary.forgetMissingFiles()
-        profilePictures.forgetMissingFiles()
-        timelapses.cleanUpVideos()
-        workLapses.cleanUp()
+        runCatching {
+            diary.forgetMissingFiles()
+            profilePictures.forgetMissingFiles()
+            timelapses.cleanUpVideos()
+            workLapses.cleanUp()
+        }
     }
 
     /** Restores a backup file; see [TransferRepository.importBackup]. Photo files aren't part of backups yet. */
