@@ -137,6 +137,12 @@ fun CreateChallengeScreen(
                         selected = state.timingKind == TimingKind.FIXED,
                         onSelect = { viewModel.setTimingKind(TimingKind.FIXED) },
                     )
+                    ChoiceCard(
+                        title = "No end date",
+                        description = "Runs from its start day on, as long as you like. For habits and time tracking.",
+                        selected = state.timingKind == TimingKind.ONGOING,
+                        onSelect = { viewModel.setTimingKind(TimingKind.ONGOING) },
+                    )
                     when (state.timingKind) {
                         TimingKind.RELATIVE -> FormField(
                             value = state.durationText,
@@ -149,6 +155,8 @@ fun CreateChallengeScreen(
                             DateButton("Start", state.fixedStart, onPick = viewModel::setFixedStart, Modifier.weight(1f))
                             DateButton("End", state.fixedEnd, onPick = viewModel::setFixedEnd, Modifier.weight(1f))
                         }
+
+                        TimingKind.ONGOING -> DateButton("Start", state.fixedStart, onPick = viewModel::setFixedStart)
                     }
                 }
             }

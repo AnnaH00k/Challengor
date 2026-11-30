@@ -3,6 +3,7 @@
 package tech.hookin.challengor.ui.screens.calendar
 
 import androidx.compose.foundation.background
+import tech.hookin.challengor.ui.utils.isWebPlatform
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -200,7 +201,7 @@ private fun EventDetails(
         Button(onClick = onEdit) { Text("Edit") }
         OutlinedButton(onClick = { actions.onExport(event) }) {
             Icon(PhosphorIcons.Regular.CalendarBlank, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text("Add to device calendar", modifier = Modifier.padding(start = 6.dp))
+            Text(if (isWebPlatform) "Download .ics file" else "Add to device calendar", modifier = Modifier.padding(start = 6.dp))
         }
         TextButton(onClick = { confirmingDelete = true }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
     }

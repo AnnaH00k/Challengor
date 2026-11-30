@@ -21,7 +21,7 @@ import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.Timing
 import tech.hookin.challengor.model.Visibility
 
-enum class TimingKind { RELATIVE, FIXED }
+enum class TimingKind { RELATIVE, FIXED, ONGOING }
 
 data class CreateChallengeUiState(
     val draft: ChallengeDraft,
@@ -156,7 +156,9 @@ class CreateChallengeViewModel(
     /** Saves the challenge and returns its id, or `null` (with [CreateChallengeUiState.error] set) if invalid. */
     fun save(): String? {
         val state = _uiState.value
-        state.draft.validate()?.let { message ->
+        // An edited challenge may keep a window it already had, e.g. a long one imported from Clockify.
+        val keptTiming = state.editingId?.let { container.store.current.challenge(it)?.timing }
+        state.draft.validate(keptTiming)?.let { message ->
             _uiState.update { it.copy(error = message) }
             return null
         }
@@ -179,9 +181,13 @@ class CreateChallengeViewModel(
         val timing = challenge.timing
         return new.copy(
             draft = ChallengeDraft.from(challenge, state.tasksOf(challenge.id)),
-            timingKind = if (timing is Timing.Fixed) TimingKind.FIXED else TimingKind.RELATIVE,
+            timingKind = when (timing) {
+                is Timing.Fixed -> TimingKind.FIXED
+                is Timing.Ongoing -> TimingKind.ONGOING
+                is Timing.Relative -> TimingKind.RELATIVE
+            },
             durationText = ((timing as? Timing.Relative)?.durationDays ?: DEFAULT_DURATION).toString(),
-            fixedStart = (timing as? Timing.Fixed)?.startDate ?: new.fixedStart,
+            fixedStart = (timing as? Timing.Fixed)?.startDate ?: (timing as? Timing.Ongoing)?.startDate ?: new.fixedStart,
             fixedEnd = (timing as? Timing.Fixed)?.endDate ?: new.fixedEnd,
             editingId = challenge.id,
             participantCount = state.participantCount(challenge.id),
@@ -203,6 +209,7 @@ class CreateChallengeViewModel(
         val timing = when (timingKind) {
             TimingKind.RELATIVE -> Timing.Relative(durationText.toIntOrNull() ?: 0)
             TimingKind.FIXED -> Timing.Fixed(fixedStart, fixedEnd)
+            TimingKind.ONGOING -> Timing.Ongoing(fixedStart)
         }
         val updated = copy(draft = draft.copy(timing = timing), error = null)
         return updated.copy(selectedDay = selectedDay.coerceIn(0, (updated.planDays - 1).coerceAtLeast(0)))

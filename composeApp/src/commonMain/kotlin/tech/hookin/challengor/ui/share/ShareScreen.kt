@@ -1,6 +1,7 @@
 package tech.hookin.challengor.ui.share
 
 import androidx.compose.foundation.layout.Arrangement
+import tech.hookin.challengor.ui.utils.isWebPlatform
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -75,7 +76,7 @@ fun ShareScreen(viewModel: ShareViewModel, onBack: () -> Unit) {
                 CardPreview(state, layer, maxWidthPx = constraints.maxWidth, maxHeightPx = constraints.maxHeight)
             }
             MainButton(
-                text = if (exporting) "Preparing…" else "Share",
+                text = if (exporting) "Preparing…" else if (isWebPlatform) "Download image" else "Share",
                 enabled = state.canShare && !exporting,
                 modifier = Modifier.widthIn(min = 200.dp),
                 onClick = {

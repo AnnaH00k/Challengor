@@ -72,9 +72,9 @@ class ChallengeRepository(
      * soft-deleted. If the time window changes, running participations are moved to the new window.
      */
     fun update(challengeId: String, draft: ChallengeDraft, userId: String): Challenge? {
-        if (draft.validate() != null) return null
         // The personal challenge is edited task by task, see PersonalTaskRepository.
         val old = store.current.challenge(challengeId)?.takeIf { it.creatorId == userId && !it.personal } ?: return null
+        if (draft.validate(keptTiming = old.timing) != null) return null
         val anchor = draft.timing.recurrenceAnchor()
         val now = clock.nowMillis()
         val updated = old.copy(

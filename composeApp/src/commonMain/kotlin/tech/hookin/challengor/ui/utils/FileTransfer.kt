@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import io.github.vinceglb.filekit.dialogs.FileKitMode
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.readString
 import io.github.vinceglb.filekit.size
@@ -57,6 +58,35 @@ fun rememberFileOpener(
                     ?: OpenedFile.Unreadable
             }
             currentOnFile(opened)
+        }
+    }
+    return { launcher.launch() }
+}
+
+/**
+ * Like [rememberFileOpener], but the user can pick several files at once; [onFiles] gets them in the
+ * order picked. Nothing happens if the user cancels.
+ */
+@Composable
+fun rememberFilesOpener(
+    maxBytes: Long = ImportLimits.MAX_FILE_BYTES,
+    onFiles: (List<OpenedFile>) -> Unit,
+): () -> Unit {
+    val scope = rememberCoroutineScope()
+    val currentOnFiles by rememberUpdatedState(onFiles)
+    val launcher = rememberFilePickerLauncher(mode = FileKitMode.Multiple()) { files ->
+        if (!files.isNullOrEmpty()) scope.launch {
+            val opened = withContext(Dispatchers.Default) {
+                files.map { file ->
+                    val size = runCatching { file.size() }.getOrNull()
+                    if (size != null && size > maxBytes) {
+                        OpenedFile.TooLarge
+                    } else {
+                        runCatching { file.readString() }.getOrNull()?.let { OpenedFile.Text(it) } ?: OpenedFile.Unreadable
+                    }
+                }
+            }
+            currentOnFiles(opened)
         }
     }
     return { launcher.launch() }

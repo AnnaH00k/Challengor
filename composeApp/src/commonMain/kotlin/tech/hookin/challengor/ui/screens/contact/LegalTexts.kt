@@ -10,10 +10,10 @@ data class LegalSection(val title: String, val paragraphs: List<String>)
  */
 object LegalTexts {
     // ---- Operator details: fill these in. ----
-    const val OPERATOR_NAME = "[[FILL IN: Name]]"
-    const val OPERATOR_STREET = "[[FILL IN: Straße Nr.]]"
-    const val OPERATOR_CITY = "[[FILL IN: PLZ Ort]]"
-    const val CONTACT_EMAIL = "[[FILL IN: E-Mail]]"
+    const val OPERATOR_NAME = "Anna Höök"
+    const val OPERATOR_STREET = "Burtscheider Str. 17e"
+    const val OPERATOR_CITY = "52064 Aachen"
+    const val CONTACT_EMAIL = "challengor.app@gmail.com"
 
     const val WEBSITE_URL = "https://annah00k.github.io/Challengor/"
     const val SUPPORT_URL = "https://annah00k.github.io/Challengor/support.html"

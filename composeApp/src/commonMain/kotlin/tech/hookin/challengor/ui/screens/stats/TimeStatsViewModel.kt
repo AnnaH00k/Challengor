@@ -15,6 +15,7 @@ import tech.hookin.challengor.data.LocalState
 import tech.hookin.challengor.data.challenge
 import tech.hookin.challengor.data.challengeColorsOf
 import tech.hookin.challengor.data.runningTimerOf
+import tech.hookin.challengor.data.timeEntriesOfUser
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
@@ -104,7 +105,10 @@ class TimeStatsViewModel(
         selection.value = StatsSelection.Custom(range)
     }
 
-    fun applyPreset(preset: RangePreset) = setCustomRange(preset.range(container.clock.today()))
+    fun applyPreset(preset: RangePreset) {
+        val firstDay = container.store.current.timeEntriesOfUser(userId).minOfOrNull { it.date }
+        setCustomRange(preset.range(container.clock.today(), firstDay))
+    }
 
     fun shift(steps: Int) = selection.update { sel ->
         when (sel) {

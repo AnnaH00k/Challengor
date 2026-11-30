@@ -36,6 +36,9 @@ to these pages. The web app itself lives in `docs/app/`. To update it:
 # then replace the contents of docs/app/ with composeApp/build/dist/js/productionExecutable/
 ```
 
+Site images live in `docs/img/` (ad-free app) and `docs/img/ads/` (the free version with ads, used in
+the "Free, paid for by ads" section). They are made from the screenshots in `store-screenshots/web/`.
+
 Once the store listings are live, put their URLs into `STORE_URLS` at the bottom of `docs/index.html`.
 Preview locally with `python3 -m http.server -d docs`.
 

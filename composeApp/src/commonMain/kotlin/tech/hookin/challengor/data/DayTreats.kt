@@ -29,6 +29,8 @@ val DayTreats: List<String> = listOf(
     "Go stargazing tonight.",
     "Play your favourite game.",
     "Jump in a puddle – or a pool.",
+    "Touch grass",
+
 )
 
 /** A random treat from [DayTreats], never [except], so asking for another idea always changes it. */

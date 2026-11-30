@@ -44,6 +44,7 @@ class AppContainer(
     val gamification = GamificationRepository(store, clock)
     val preferences = AppPreferences(settings)
     val transfer = TransferRepository(store, preferences, clock)
+    val clockify = ClockifyImporter(store, clock)
     val diary = DiaryRepository(store, photoStorage, clock)
     val profilePictures = ProfilePictureRepository(store, photoStorage, clock)
     val timelapses = TimelapseRepository(store, photoStorage, videoEncoder, clock)

@@ -64,7 +64,7 @@ enum class SettingsSection(val title: String) {
     APPEARANCE("Appearance"),
     NOTIFICATIONS("Reminders & notifications"),
     ADS("Ads & support"),
-    BACKUP("Backup"),
+    BACKUP("Backup & import"),
     ABOUT("Kontakt & Rechtliches"),
     ADMIN("Admin"),
     DATA("Your data"),
@@ -168,7 +168,10 @@ fun SettingsScreen(
                     item(key = "ad-free") { AdFreeSetting(actions.onOpenSupport) }
                 }
 
-                SettingsSection.BACKUP -> item(key = "backup") { BackupSetting(actions.onExportBackup, actions.onImportBackup) }
+                SettingsSection.BACKUP -> {
+                    item(key = "backup") { BackupSetting(actions.onExportBackup, actions.onImportBackup) }
+                    item(key = "clockify") { ClockifyImportSetting() }
+                }
 
                 SettingsSection.ABOUT -> item(key = "contact") {
                     OutlinedButton(onClick = actions.onOpenContact) {

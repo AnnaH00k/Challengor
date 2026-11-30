@@ -8,10 +8,10 @@
         // Challenge links shared before the web app moved to app/ look like /Challengor/#/challenge/<id>.
         if (location.hash.indexOf("#/") === 0) location.replace("app/" + location.hash);
     </script>
-    <meta name="description" content="Challengor helps you take on challenges and stick with them: daily check-ins, streaks, focus mode, work timelapses and a photo diary of your journey. Free on Android and iPhone.">
+    <meta name="description" content="Challengor helps you take on challenges and stick with them: daily check-ins, streaks, a calendar with time tracking, focus mode, work timelapses and a photo diary of your journey. Free on Android and iPhone.">
     <meta name="theme-color" content="#000702">
     <meta property="og:title" content="Challengor – find and create your next challenge">
-    <meta property="og:description" content="Daily check-ins, streaks, focus mode, work timelapses and a photo diary of your journey.">
+    <meta property="og:description" content="Daily check-ins, streaks, a calendar with time tracking, focus mode, work timelapses and a photo diary of your journey.">
     <meta property="og:image" content="https://annah00k.github.io/Challengor/img/01-today.jpg">
     <meta property="og:type" content="website">
     <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
@@ -37,7 +37,7 @@
     <section class="hero">
         <div class="wrap">
             <div>
-                <p class="eyebrow">For Android &amp; iPhone</p>
+                <p class="eyebrow">Challenge or be challenged</p>
                 <h1>Find and create your <span>next challenge.</span></h1>
                 <p class="lead">
                     30 days of running, a language every morning, finally finishing that project.
@@ -75,6 +75,7 @@
                         <li>A good-morning overview and reminders as notifications</li>
                         <li>An end-of-day countdown, so no day slips by</li>
                         <li>A Live Activity countdown on iPhone</li>
+                        <li>Personal everyday tasks next to your challenges</li>
                     </ul>
                 </div>
             </div>
@@ -91,7 +92,7 @@
                 <div class="feature-img"><div class="phone"><img src="img/03-focus-recording.jpg" alt="Focus mode with the timer running" loading="lazy" width="506" height="1100"></div></div>
                 <div>
                     <h3>Focus mode and work timelapses</h3>
-                    <p>Start a timed session and stay with it (on Android, Challengor can turn on Do Not Disturb for you). If you like, it films you while you work and turns the session into a short timelapse video.</p>
+                    <p>Start a timed session on a calm black-and-white flip clock and stay with it (on Android, Challengor can turn on Do Not Disturb for you). If you like, it films you while you work and turns the session into a short timelapse video.</p>
                     <ul>
                         <li>The recording keeps going while you use other apps</li>
                         <li>Videos are saved on your phone only</li>
@@ -101,6 +102,19 @@
             </div>
 
             <div class="feature flip">
+                <div class="feature-img"><div class="phone"><img src="img/09-calendar.jpg" alt="The calendar in week view with events, task badges and tracked time" loading="lazy" width="506" height="1100"></div></div>
+                <div>
+                    <h3>Calendar and time tracking</h3>
+                    <p>See your challenges by day, week or month, next to your own events. Badges show which tasks are done, and tracked time shows up as blocks.</p>
+                    <ul>
+                        <li>Switch Today to Tracker mode for a simple start/stop timer with a weekly total</li>
+                        <li>Edit or fix any time entry afterwards</li>
+                        <li>Export to your phone's calendar or as an .ics file</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="feature">
                 <div class="feature-img"><div class="phone"><img src="img/05-streak-freezes.jpg" alt="Streak sheet with two streak freezes" loading="lazy" width="506" height="1100"></div></div>
                 <div>
                     <h3>Streaks that forgive a bad day</h3>
@@ -108,11 +122,37 @@
                 </div>
             </div>
 
-            <div class="feature">
+            <div class="feature flip">
                 <div class="feature-img"><div class="phone"><img src="img/06-share-card.jpg" alt="A share card of a challenge journey" loading="lazy" width="506" height="1100"></div></div>
                 <div>
                     <h3>Share what you've done</h3>
                     <p>Make a share card of your progress or your whole journey, or send friends a link so they can join your challenge.</p>
+                </div>
+            </div>
+
+            <div class="feature">
+                <div class="feature-img"><div class="phone"><img src="img/11-explore.jpg" alt="Explore with your challenges, challenges to join and people" loading="lazy" width="506" height="1100"></div></div>
+                <div>
+                    <h3>Explore</h3>
+                    <p>One place for everything: your own challenges under Mine, ready-made ones to join under Challenges, and the people you do them with under People.</p>
+                </div>
+            </div>
+
+            <div class="feature-cards">
+                <div class="card">
+                    <div class="phone"><img src="img/12-create.jpg" alt="Creating a challenge with a day plan of repeating tasks" loading="lazy" width="506" height="1100"></div>
+                    <h4>Plans that repeat</h4>
+                    <p>Build a day plan once and let tasks repeat on the days you choose.</p>
+                </div>
+                <div class="card">
+                    <div class="phone"><img src="img/13-stats.jpg" alt="Stats for a custom date range" loading="lazy" width="506" height="1100"></div>
+                    <h4>Stats</h4>
+                    <p>See your time and check-ins for a week, a month or any range you pick.</p>
+                </div>
+                <div class="card">
+                    <div class="phone"><img src="img/14-done.jpg" alt="Today with every task done" loading="lazy" width="506" height="1100"></div>
+                    <h4>Make it yours</h4>
+                    <p>Give each challenge a colour and an icon, tune things in Settings, and enjoy a small celebration when the day is done.</p>
                 </div>
             </div>
         </div>
@@ -131,18 +171,31 @@
         </div>
     </section>
 
+    <section id="ads">
+        <div class="wrap">
+            <p class="eyebrow">Free, paid for by ads</p>
+            <h2>Every feature, free</h2>
+            <p class="section-lead">Nothing in Challengor is locked. Ads pay for its development, so they show up in a few places. If you'd rather not see them, you can go ad-free.</p>
+            <div class="shots">
+                <figure><div class="phone"><img src="img/ads/today.jpg" alt="Today in the free version with a banner ad" loading="lazy" width="506" height="1100"></div><figcaption>A banner on Today</figcaption></figure>
+                <figure><div class="phone"><img src="img/ads/challenge.jpg" alt="A challenge in the free version with a banner ad" loading="lazy" width="506" height="1100"></div><figcaption>A banner on a challenge</figcaption></figure>
+                <figure><div class="phone"><img src="img/ads/support.jpg" alt="The Support Challengor screen with the ad-free option" loading="lazy" width="506" height="1100"></div><figcaption>Go ad-free any time</figcaption></figure>
+            </div>
+        </div>
+    </section>
+
     <section id="pricing">
         <div class="wrap">
             <p class="eyebrow">Pricing</p>
             <h2>Free, with an ad-free option</h2>
-            <p class="section-lead">Every feature is free. Ads keep it that way. If you'd rather not see them, go ad-free.</p>
+            <p class="section-lead">Same app either way. The only difference is the ads.</p>
             <div class="plans">
                 <div class="plan">
                     <h3>Free</h3>
                     <div class="price">€0</div>
                     <ul>
                         <li>All challenges and features</li>
-                        <li>Focus mode, timelapses, streaks, stats</li>
+                        <li>Calendar, time tracking, focus mode, timelapses, streaks, stats</li>
                         <li>Banner ads, and short videos before some actions, like exporting or earning a streak freeze</li>
                         <li>Watch one video to hide the ads on Today until midnight</li>
                     </ul>
@@ -193,7 +246,7 @@
                 </details>
                 <details>
                     <summary>Is there a web version?</summary>
-                    <p>Yes, you can <a href="app/">try Challengor in your browser</a>, without ads. Data there is stored in that browser only. Notifications and the work timelapse need the phone app.</p>
+                    <p>Yes, you can <a href="app/">use Challengor in your browser</a>, without ads: challenges and repeating tasks, Today, the tracker, the calendar (with .ics export), Explore, stats and the focus timer all work there. Your data is stored in that browser only, so export a backup now and then. Progress photos, timelapse videos, reminders and going ad-free need the phone app.</p>
                 </details>
             </div>
         </div>
