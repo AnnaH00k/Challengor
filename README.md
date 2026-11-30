@@ -9,15 +9,17 @@
 **Find and create your next challenge.** Challengor is a Compose Multiplatform app for
 Android, iOS, Desktop (Windows/macOS/Linux) and Web (JS + Wasm). Live web version: `docs/` (GitHub Pages).
 
-### Project structure (composeApp/commonMain, package `tech.hookin.challengor`)
+### Project structure
 
-| Package | Purpose |
+Architecture, data model, UML diagrams and a guide to making changes (in German): [`documentation/`](documentation/README.md).
+
+| Where | Purpose |
 |---|---|
-| `model` | Serializable data classes (`User`, `Challenge`, …) |
-| `domain` | Pure logic: input validation, type parsing |
-| `data` | `ChallengorRepository` (persistence via multiplatform-settings), `PasswordHasher` |
-| `ui` | `AppViewModel`, `screens`, reusable `components`, `theme` (colour palette) |
-| `navigation` | `Screen` enum |
+| `shared/…/model` | Serializable data classes (`Challenge`, `TaskTemplate`, `Participation`, …) |
+| `shared/…/domain` | Pure logic: progress, streaks, recurrence, catch-up, validation |
+| `composeApp/…/data` | `AppContainer`, `LocalStore` (all app data as one JSON document), repositories |
+| `composeApp/…/ui` | Screens, ViewModels, reusable `components`, `theme`, `navigation` (typed routes) |
+| `composeApp/…/notifications`, `focus`, `worklapse` | Reminders, focus mode, work timelapse recording |
 
 Colours: `#C5CDB6` sage · `#1F2C13` forest green · `#000702` near black · `#A94802` errors.
 
