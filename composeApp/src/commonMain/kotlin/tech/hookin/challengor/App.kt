@@ -41,6 +41,9 @@ import tech.hookin.challengor.ui.navigation.ShareRoute
 import tech.hookin.challengor.ui.navigation.shareRoute
 import tech.hookin.challengor.ui.navigation.SupportRoute
 import tech.hookin.challengor.ui.navigation.ContactRoute
+import tech.hookin.challengor.ui.navigation.SettingsRoute
+import tech.hookin.challengor.ui.screens.settings.SettingsActions
+import tech.hookin.challengor.ui.screens.settings.SettingsScreen
 import tech.hookin.challengor.ui.screens.contact.ContactScreen
 import tech.hookin.challengor.ui.navigation.TimeStatsRoute
 import tech.hookin.challengor.ui.navigation.TimelapseRoute
@@ -152,10 +155,8 @@ fun App(
                             onCreate = { navController.navigate(CreateChallengeRoute) },
                             onOpenAdmin = { navController.navigate(AdminRoute) },
                             onOpenTimeStats = { navController.navigate(TimeStatsRoute()) },
-                            onRename = container.auth::rename,
-                            onDeleteAllData = container::deleteAllData,
                             onOpenSupport = { navController.navigate(SupportRoute) },
-                            onOpenContact = { navController.navigate(ContactRoute) },
+                            onOpenSettings = { navController.navigate(SettingsRoute) },
                             onShareDay = { pid, date -> navController.navigate(shareRoute(pid, date)) },
                         )
                     }
@@ -252,6 +253,30 @@ fun App(
                     ) { padding ->
                         Box(Modifier.padding(padding)) {
                             ContactScreen()
+                        }
+                    }
+                }
+                composable<SettingsRoute> {
+                    val me = user ?: return@composable
+                    Scaffold(
+                        topBar = { BackTopBar(title = "Settings", onBack = navController::goBack) },
+                        containerColor = MaterialTheme.colorScheme.background,
+                    ) { padding ->
+                        Box(Modifier.padding(padding)) {
+                            SettingsScreen(
+                                viewModel = viewModel { ProfileViewModel(container, me.id, me.id) },
+                                theme = theme,
+                                actions = SettingsActions(
+                                    onRename = container.auth::rename,
+                                    onThemeChange = container.preferences::setTheme,
+                                    onExportBackup = container.transfer::exportBackup,
+                                    onImportBackup = container::importBackup,
+                                    onOpenSupport = { navController.navigate(SupportRoute) },
+                                    onOpenContact = { navController.navigate(ContactRoute) },
+                                    onOpenAdmin = { navController.navigate(AdminRoute) },
+                                    onDeleteAllData = container::deleteAllData,
+                                ),
+                            )
                         }
                     }
                 }

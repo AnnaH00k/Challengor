@@ -44,8 +44,9 @@ import com.adamglin.phosphoricons.regular.CalendarBlank
 import com.adamglin.phosphoricons.regular.CalendarCheck
 import com.adamglin.phosphoricons.regular.Compass
 import com.adamglin.phosphoricons.regular.FileArrowDown
-import com.adamglin.phosphoricons.regular.Plus
+import com.adamglin.phosphoricons.regular.GearSix
 import com.adamglin.phosphoricons.regular.ShieldCheck
+import com.adamglin.phosphoricons.regular.Trophy
 import com.adamglin.phosphoricons.regular.UserCircle
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -68,7 +69,6 @@ import tech.hookin.challengor.ui.screens.profile.ProfileViewModel
 import tech.hookin.challengor.ui.screens.today.DayNavigator
 import tech.hookin.challengor.ui.screens.today.TodayScreen
 import tech.hookin.challengor.ui.screens.today.TodayViewModel
-import tech.hookin.challengor.ui.theme.LocalAppTheme
 import tech.hookin.challengor.ui.theme.bottomBarShadow
 import tech.hookin.challengor.ui.utils.OpenedFile
 import tech.hookin.challengor.ui.utils.WrongFileKindDialog
@@ -76,6 +76,9 @@ import tech.hookin.challengor.ui.utils.isWideScreen
 import tech.hookin.challengor.ui.utils.message
 import tech.hookin.challengor.ui.utils.problem
 import tech.hookin.challengor.ui.utils.rememberFileOpener
+
+/** "New challenge" everywhere: a trophy, so it can't be mistaken for adding a task or an event. */
+private val NewChallengeIcon: ImageVector get() = PhosphorIcons.Regular.Trophy
 
 enum class DashboardSection(val label: String, val shortLabel: String, val icon: ImageVector) {
     TODAY("Today", "Today", PhosphorIcons.Regular.CalendarCheck),
@@ -95,10 +98,8 @@ fun DashboardScreen(
     onOpenUser: (String) -> Unit,
     onCreate: () -> Unit,
     onOpenAdmin: () -> Unit,
-    onRename: (String) -> Boolean,
-    onDeleteAllData: () -> Unit,
     onOpenSupport: () -> Unit,
-    onOpenContact: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onOpenTimeStats: () -> Unit = {},
     onShareDay: (participationId: String, date: LocalDate) -> Unit = { _, _ -> },
 ) {
@@ -108,7 +109,7 @@ fun DashboardScreen(
         mutableStateOf(if (DemoLaunch.route == ScreenshotRoute.MOMENTS) DashboardSection.PROFILE else DashboardSection.TODAY)
     }
     // The part of the Explore hub that shows; set it together with [section] to open a specific one.
-    var exploreSegment by rememberSaveable { mutableStateOf(ExploreSegment.MINE) }
+    var exploreSegment by rememberSaveable { mutableStateOf(ExploreSegment.Default) }
     val wide = isWideScreen()
     val container = LocalAppContainer.current
     // Shared by the top bar's day navigation and the Today tab.
@@ -120,7 +121,6 @@ fun DashboardScreen(
             todayViewModel.goToToday()
         }
     }
-    val appTheme = LocalAppTheme.current
     val importGate = rememberAdGate(RewardedPlacement.FILE_IMPORT)
     val snackbar = remember { SnackbarHostState() }
     var choosingNew by remember { mutableStateOf(false) }
@@ -192,7 +192,12 @@ fun DashboardScreen(
                 if (user.isAdmin) {
                     IconButton(onClick = onOpenAdmin) { Icon(PhosphorIcons.Regular.ShieldCheck, contentDescription = "Admin board") }
                 }
-                IconButton(onClick = { choosingNew = true }) { Icon(PhosphorIcons.Regular.Plus, contentDescription = "New challenge") }
+                // The Profile tab is the user's public profile; its gear leads to the own settings.
+                if (section == DashboardSection.PROFILE) {
+                    IconButton(onClick = onOpenSettings) { Icon(PhosphorIcons.Regular.GearSix, contentDescription = "Settings") }
+                } else {
+                    IconButton(onClick = { choosingNew = true }) { Icon(NewChallengeIcon, contentDescription = "New challenge") }
+                }
             }
         },
         bottomBar = {
@@ -221,7 +226,7 @@ fun DashboardScreen(
             if (section == DashboardSection.TODAY || (section == DashboardSection.EXPLORE && exploreSegment == ExploreSegment.MINE)) {
                 ExtendedFloatingActionButton(
                     onClick = { choosingNew = true },
-                    icon = { Icon(PhosphorIcons.Regular.Plus, contentDescription = null) },
+                    icon = { Icon(NewChallengeIcon, contentDescription = null) },
                     text = { Text("New challenge") },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -279,15 +284,6 @@ fun DashboardScreen(
                     DashboardSection.PROFILE -> ProfileScreen(
                         viewModel = viewModel(key = "profile-${user.id}") { ProfileViewModel(container, user.id, user.id) },
                         onOpenChallenge = onOpenChallenge,
-                        onOpenAdmin = onOpenAdmin,
-                        onRename = onRename,
-                        onDeleteAllData = onDeleteAllData,
-                        theme = appTheme,
-                        onThemeChange = container.preferences::setTheme,
-                        onExportBackup = container.transfer::exportBackup,
-                        onImportBackup = container::importBackup,
-                        onOpenSupport = onOpenSupport,
-                        onOpenContact = onOpenContact,
                     )
                 }
             }
@@ -306,7 +302,7 @@ private fun NewChallengeDialog(onCreate: () -> Unit, onImport: () -> Unit, onDis
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 OutlinedButton(onClick = onCreate, modifier = Modifier.fillMaxWidth()) {
-                    Icon(PhosphorIcons.Regular.Plus, contentDescription = null)
+                    Icon(NewChallengeIcon, contentDescription = null)
                     Text("Create a new challenge", modifier = Modifier.padding(start = 8.dp))
                 }
                 OutlinedButton(onClick = onImport, modifier = Modifier.fillMaxWidth()) {

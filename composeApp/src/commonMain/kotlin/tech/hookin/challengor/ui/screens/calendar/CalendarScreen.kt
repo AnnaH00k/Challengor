@@ -33,7 +33,7 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.CaretLeft
 import com.adamglin.phosphoricons.regular.CaretRight
-import com.adamglin.phosphoricons.regular.Plus
+import com.adamglin.phosphoricons.regular.CalendarPlus
 import kotlinx.coroutines.delay
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toLocalDateTime
@@ -46,8 +46,9 @@ import kotlin.time.Instant
 private const val CLOCK_TICK_MILLIS = 30_000L
 
 /**
- * The Calendar tab: the user's events and their challenge and everyday tasks in a day, week or month
- * view. Tapping an empty hour plans an event there; tasks can be ticked off and planned into the day.
+ * The Calendar tab: the user's events in a day, week or month view, with each day's challenge tasks as
+ * one count badge. Tapping an empty hour plans an event there; the badge opens the day's tasks, to tick
+ * them off and plan them into the day.
  * Focus mode opens through [LocalFocusLauncher], like on Today.
  */
 @Composable
@@ -60,6 +61,8 @@ fun CalendarScreen(userId: String, modifier: Modifier = Modifier) {
 
     var sheet by remember { mutableStateOf<SheetTarget?>(null) }
     var taskDetails by remember { mutableStateOf<CalendarTask?>(null) }
+    // The day whose task sheet is open, from its count badge.
+    var dayTasks by remember { mutableStateOf<LocalDate?>(null) }
     var nowMillis by remember { mutableLongStateOf(viewModel.nowMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -78,21 +81,21 @@ fun CalendarScreen(userId: String, modifier: Modifier = Modifier) {
             if (viewModel.startTimer(link, date)) {
                 sheet = null
                 taskDetails = null
+                dayTasks = null
                 open(link.participationId, link.taskTemplateId, date)
             }
         }
     }
     val schedule = { task: CalendarTask ->
         taskDetails = null
+        dayTasks = null
         sheet = SheetTarget.New(newEventFor(task, state.linkable, nowHourIfToday(task.date)))
     }
     val actions = CalendarActions(
         onCreateAt = { date, hour -> sheet = SheetTarget.New(newEventAt(date, hour)) },
         onOpenEvent = { sheet = SheetTarget.Existing(it.event.id, it.firstDay) },
         onOpenDay = viewModel::openDay,
-        onToggleTask = viewModel::setTaskDone,
-        onTaskDetails = { taskDetails = it },
-        onScheduleTask = schedule,
+        onOpenDayTasks = { dayTasks = it },
     )
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -109,7 +112,12 @@ fun CalendarScreen(userId: String, modifier: Modifier = Modifier) {
         )
         when (state.mode) {
             CalendarMode.DAY, CalendarMode.WEEK -> TimeGrid(state, nowMillis, actions, Modifier.weight(1f))
-            CalendarMode.MONTH -> MonthGrid(state, onOpenDay = viewModel::openDay, modifier = Modifier.weight(1f))
+            CalendarMode.MONTH -> MonthGrid(
+                state,
+                onOpenDay = viewModel::openDay,
+                onOpenDayTasks = { dayTasks = it },
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 
@@ -126,6 +134,19 @@ fun CalendarScreen(userId: String, modifier: Modifier = Modifier) {
                 onStartTimer = startTimer,
             ),
             onTargetChange = { sheet = it },
+        )
+    }
+    dayTasks?.let { date ->
+        DayTasksSheet(
+            date = date,
+            state = state,
+            actions = DayTaskActions(
+                onToggle = viewModel::setTaskDone,
+                onDetails = { taskDetails = it },
+                onSchedule = schedule,
+                onStartTimer = startTimer?.let { start -> { task -> start(task.link, task.date) } },
+            ),
+            onDismiss = { dayTasks = null },
         )
     }
     taskDetails?.let { selected ->
@@ -173,7 +194,7 @@ private fun CalendarHeader(
                 Icon(PhosphorIcons.Regular.CaretRight, contentDescription = "Next $unit")
             }
             TextButton(onClick = onToday) { Text("Today") }
-            IconButton(onClick = onNew) { Icon(PhosphorIcons.Regular.Plus, contentDescription = "New event") }
+            IconButton(onClick = onNew) { Icon(PhosphorIcons.Regular.CalendarPlus, contentDescription = "New event") }
         }
         ModeRow(mode, onModeChange, Modifier.fillMaxWidth())
     }
