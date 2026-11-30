@@ -17,4 +17,10 @@ class SettingsSectionsTest {
         assertEquals(SettingsSection.DATA, admin.last())
         assertEquals(SettingsSection.entries.toSet() - SettingsSection.ADMIN, user.toSet())
     }
+
+    @Test
+    fun remindersHiddenWhereThePlatformCantNotify() {
+        assertTrue(SettingsSection.NOTIFICATIONS in settingsSections(isAdmin = false))
+        assertFalse(SettingsSection.NOTIFICATIONS in settingsSections(isAdmin = false, notificationsSupported = false))
+    }
 }

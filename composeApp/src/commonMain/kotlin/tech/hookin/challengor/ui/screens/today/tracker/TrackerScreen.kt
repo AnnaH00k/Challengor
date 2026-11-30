@@ -203,8 +203,9 @@ internal fun ChallengeChip(task: TrackerTask?, modifier: Modifier = Modifier) {
 @Composable
 private fun TimerBar(state: TrackerUiState, now: Long, viewModel: TrackerViewModel) {
     val running = state.running
-    val colors = MaterialTheme.colorScheme
     TrackerCard {
+        // Read inside the card: the page scheme's primary is the card's background colour.
+        val colors = MaterialTheme.colorScheme
         if (running != null) {
             Text("Tracking", style = MaterialTheme.typography.labelMedium)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

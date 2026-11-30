@@ -33,8 +33,11 @@ private object AndroidVideoEncoder : VideoEncoder {
 
     private const val MAX_WAIT_ROUNDS = 300
 
-    /** Same dark green as the share images, behind letterboxed photos. */
-    private val BACKGROUND = Color.rgb(0x1F, 0x2C, 0x13)
+    /**
+     * Same dark green as the share images, behind letterboxed photos. A plain ARGB literal: `Color.rgb`
+     * isn't available in JVM unit tests, where the container still creates this object.
+     */
+    private const val BACKGROUND = 0xFF1F2C13.toInt()
 
     override val isSupported = true
 

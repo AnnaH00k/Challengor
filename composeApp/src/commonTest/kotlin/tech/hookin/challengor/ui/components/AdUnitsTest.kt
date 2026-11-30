@@ -55,6 +55,7 @@ class AdUnitsTest {
             AdsConfig.mode = default
         }
         assertEquals(default, AdsConfig.modeFlow.value)
-        assertTrue(rewardedAdsAvailable)
+        // The web has no ads at all (its default is OFF), so gates stay open there.
+        assertEquals(default != AdMode.OFF, rewardedAdsAvailable)
     }
 }
