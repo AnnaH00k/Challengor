@@ -10,6 +10,7 @@ import tech.hookin.challengor.data.EventInput
 import tech.hookin.challengor.data.LocalState
 import tech.hookin.challengor.model.CalendarEvent
 import tech.hookin.challengor.model.TaskLink
+import tech.hookin.challengor.ui.WhileShown
 import tech.hookin.challengor.ui.uiStateOf
 
 class CalendarViewModel(
@@ -26,6 +27,7 @@ class CalendarViewModel(
     val uiState = uiStateOf(
         combine(container.store.state, view, ::build),
         build(container.store.current, view.value),
+        WhileShown,
     )
 
     fun nowMillis(): Long = container.clock.nowMillis()

@@ -12,6 +12,7 @@ import tech.hookin.challengor.domain.StreakInfo
 import tech.hookin.challengor.model.UserProfile
 import tech.hookin.challengor.ui.screens.mychallenges.MyChallengesUiState
 import tech.hookin.challengor.ui.screens.mychallenges.challengesOfUser
+import tech.hookin.challengor.ui.WhileShown
 import tech.hookin.challengor.ui.uiStateOf
 
 data class ProfileUiState(
@@ -47,7 +48,7 @@ class ProfileViewModel(
         viewModelScope.launch { container.profilePictures.removePicture(userId) }
     }
 
-    val uiState = uiStateOf(container.store) { state ->
+    val uiState = uiStateOf(container.store, WhileShown) { state ->
         val isMe = userId == viewerId
         val today = container.clock.today()
         ProfileUiState(

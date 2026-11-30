@@ -1,11 +1,15 @@
 package tech.hookin.challengor.data
 
 import com.russhwolf.settings.Settings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlin.concurrent.Volatile
 
 /**
  * Holds the [LocalState] in memory, exposes it as a flow and persists every change.
@@ -27,9 +31,28 @@ class LocalStore(
 
     val current: LocalState get() = _state.value
 
+    /** Wakes the background writer; conflated, so a burst of changes is written once. */
+    private val pendingSave = Channel<Unit>(Channel.CONFLATED)
+
+    @Volatile
+    private var savesInBackground = false
+
     fun update(transform: (LocalState) -> LocalState) {
         val updated = _state.updateAndGet(transform)
-        store.save(KEY_STATE, updated)
+        if (savesInBackground) pendingSave.trySend(Unit) else store.save(KEY_STATE, updated)
+    }
+
+    /**
+     * From now on, writes changes on [scope] instead of in [update]: encoding the whole state takes
+     * long enough to freeze the screen (e.g. after ticking off a task). One writer always stores the
+     * newest state, so writes can't land out of order. Call once, from the running app; tests keep
+     * the synchronous writes so a second store on the same settings sees every change.
+     */
+    fun saveInBackground(scope: CoroutineScope) {
+        savesInBackground = true
+        scope.launch {
+            for (signal in pendingSave) store.save(KEY_STATE, _state.value)
+        }
     }
 
     private fun initialState(migration: LegacyMigration, nowMillis: () -> Long): LocalState {

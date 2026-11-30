@@ -11,6 +11,7 @@ import tech.hookin.challengor.domain.ProgressStatus
 import tech.hookin.challengor.model.Visibility
 import tech.hookin.challengor.ui.screens.explore.ChallengeListItem
 import tech.hookin.challengor.ui.screens.explore.listItem
+import tech.hookin.challengor.ui.WhileShown
 import tech.hookin.challengor.ui.uiStateOf
 import kotlinx.datetime.LocalDate
 
@@ -48,7 +49,7 @@ class MyChallengesViewModel(
     container: AppContainer,
     userId: String,
 ) : ViewModel() {
-    val uiState = uiStateOf(container.store) { state ->
+    val uiState = uiStateOf(container.store, WhileShown) { state ->
         state.challengesOfUser(userId, viewerId = userId, today = container.clock.today())
             .copy(hasTimeStats = state.hasTimedChallenge(userId))
     }

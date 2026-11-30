@@ -17,6 +17,7 @@ import tech.hookin.challengor.data.topicCounts
 import tech.hookin.challengor.domain.ChallengeProgress
 import tech.hookin.challengor.domain.normalizeTopic
 import tech.hookin.challengor.model.Challenge
+import tech.hookin.challengor.ui.WhileShown
 import tech.hookin.challengor.ui.uiStateOf
 
 /** A challenge in a list, with what the viewer needs to decide whether to open it. */
@@ -54,6 +55,7 @@ class ExploreViewModel(
     val uiState = uiStateOf(
         combine(container.store.state, query, topic, sort, ::build),
         build(container.store.current, "", null, ChallengeSort.NEWEST),
+        WhileShown,
     )
 
     fun setQuery(value: String) {

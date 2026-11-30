@@ -38,6 +38,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.offset
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -49,7 +55,10 @@ import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.MagnifyingGlass
 import com.adamglin.phosphoricons.regular.X
 
-/** A task with a checkbox. The whole row is clickable. */
+/**
+ * A task with a checkbox. Only the checkbox ticks the task off, so a tap on the title can't do it by accident.
+ * The tick shows right away; [checked] takes over again once the change arrives (or after a moment, if it didn't).
+ */
 @Composable
 fun TaskCheckRow(
     title: String,
@@ -59,17 +68,28 @@ fun TaskCheckRow(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    var tapped by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(checked) { tapped = null }
+    LaunchedEffect(tapped) {
+        if (tapped != null) {
+            delay(2_000)
+            tapped = null
+        }
+    }
+    val shown = tapped ?: checked
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange)
-            .padding(vertical = 2.dp),
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // The 48 dp touch target reaches into the start padding, so the box stays where it was.
         Checkbox(
-            checked = checked,
-            onCheckedChange = null,
+            checked = shown,
+            onCheckedChange = { done ->
+                tapped = done
+                onCheckedChange(done)
+            },
             enabled = enabled,
+            modifier = Modifier.offset(x = (-12).dp),
             colors = CheckboxDefaults.colors(
                 checkedColor = colors.primary,
                 uncheckedColor = colors.outline,
@@ -80,9 +100,10 @@ fun TaskCheckRow(
         )
         Text(
             text = title,
-            modifier = Modifier.padding(start = 8.dp),
-            textDecoration = if (checked) TextDecoration.LineThrough else null,
-            color = colors.onSurface.copy(alpha = if (checked || !enabled) 0.7f else 1f),
+            // Pulled back by the whole shift of the box, so the title keeps its place too.
+            modifier = Modifier.offset(x = (-24).dp).padding(start = 8.dp),
+            textDecoration = if (shown) TextDecoration.LineThrough else null,
+            color = colors.onSurface.copy(alpha = if (shown || !enabled) 0.7f else 1f),
         )
     }
 }

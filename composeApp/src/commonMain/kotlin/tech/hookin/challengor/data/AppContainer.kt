@@ -88,6 +88,7 @@ class AppContainer(
 
     /** Starts work that follows the data for the app's lifetime, like keeping notifications up to date. */
     private fun startBackgroundWork() {
+        store.saveInBackground(backgroundScope)
         notifications.start(backgroundScope)
         // Purchases: the ad-free subscription switches all ads off (AdsConfig.adFree).
         backgroundScope.syncAdFree(entitlements.entitlements)

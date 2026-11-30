@@ -9,6 +9,7 @@ import tech.hookin.challengor.data.createdBy
 import tech.hookin.challengor.data.latestParticipationsOf
 import tech.hookin.challengor.data.searchUsers
 import tech.hookin.challengor.model.UserProfile
+import tech.hookin.challengor.ui.WhileShown
 import tech.hookin.challengor.ui.uiStateOf
 
 data class PersonItem(
@@ -32,6 +33,7 @@ class PeopleViewModel(
     val uiState = uiStateOf(
         combine(container.store.state, query, ::build),
         build(container.store.current, ""),
+        WhileShown,
     )
 
     fun setQuery(value: String) {
