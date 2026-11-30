@@ -1,5 +1,6 @@
 package tech.hookin.challengor.ui.screens.calendar
 
+import tech.hookin.challengor.ui.utils.formatDuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +67,7 @@ internal fun MonthGrid(
                         isToday = date == state.today,
                         events = state.occurrencesOn(date),
                         tasks = state.taskCountOn(date),
+                        trackedMillis = state.trackedMillisOn(date),
                         onClick = { onOpenDay(date) },
                         onOpenTasks = { onOpenDayTasks(date) },
                         modifier = Modifier
@@ -89,6 +91,7 @@ private fun MonthCell(
     isToday: Boolean,
     events: List<EventOccurrence>,
     tasks: TaskCount,
+    trackedMillis: Long,
     onClick: () -> Unit,
     onOpenTasks: () -> Unit,
     modifier: Modifier = Modifier,
@@ -112,6 +115,17 @@ private fun MonthCell(
             )
         }
         Spacer(Modifier.weight(1f))
+        if (trackedMillis > 0) {
+            // The day's tracked time, like in the statistics.
+            Text(
+                formatDuration(trackedMillis),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.onSurface.copy(alpha = if (inMonth) 0.85f else 0.45f),
+                maxLines = 1,
+                overflow = TextOverflow.Clip,
+                modifier = Modifier.semantics { contentDescription = "${formatDuration(trackedMillis)} tracked" },
+            )
+        }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             if (events.size > MAX_EVENTS_PER_DAY) {
                 Text("+${events.size - MAX_EVENTS_PER_DAY}", style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)

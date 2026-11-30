@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import tech.hookin.challengor.data.challengeColorsOf
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.LocalState
 import tech.hookin.challengor.data.SampleData
@@ -58,6 +59,10 @@ data class ChallengeDetailUiState(
     val timelapses: List<DiaryTimelapse> = emptyList(),
     /** The viewer's work timelapses of this challenge, newest first. */
     val workLapses: List<WorkLapseItem> = emptyList(),
+    /** The challenge's colour for the viewer: [pickedColor] or the automatic one. */
+    val colorIndex: Int = 0,
+    /** The colour the viewer picked themselves; `null` = automatic. */
+    val pickedColor: Int? = null,
 ) {
     /** The challenge has a task tracked with a timer, so it has time statistics. */
     val hasTimedTasks: Boolean get() = tasksByDay.values.any { tasks -> tasks.any { it.timed && it.isMeasurable } }
@@ -89,6 +94,11 @@ class ChallengeDetailViewModel(
     fun setCatchUp(mode: CatchUpMode) {
         val checklist = uiState.value.checklist ?: return
         container.challenges.setCatchUp(checklist.participation.id, mode)
+    }
+
+    /** The viewer's own colour for this challenge; `null` goes back to the automatic one. */
+    fun setColor(colorIndex: Int?) {
+        container.challenges.setColor(userId, challengeId, colorIndex)
     }
 
     fun setReminders(reminders: ReminderSettings) {
@@ -157,6 +167,8 @@ class ChallengeDetailViewModel(
             workLapses = participation?.let { p ->
                 state.workTimelapsesOf(p.id).map { w -> WorkLapseItem(w, state.tasks.find { it.id == w.taskId }?.title.orEmpty()) }
             }.orEmpty(),
+            colorIndex = state.challengeColorsOf(userId)[challengeId] ?: 0,
+            pickedColor = participation?.colorIndex,
         )
     }
 }

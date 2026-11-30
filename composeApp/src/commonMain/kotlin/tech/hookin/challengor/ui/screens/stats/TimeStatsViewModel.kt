@@ -13,7 +13,15 @@ import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.LocalState
 import tech.hookin.challengor.data.challenge
+import tech.hookin.challengor.data.challengeColorsOf
 import tech.hookin.challengor.data.runningTimerOf
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+import tech.hookin.challengor.domain.DateWindow
+import tech.hookin.challengor.domain.RangePreset
+import tech.hookin.challengor.domain.StatsBar
+import tech.hookin.challengor.domain.StatsBucket
 import tech.hookin.challengor.domain.StatsKey
 import tech.hookin.challengor.domain.StatsPeriod
 import tech.hookin.challengor.domain.TimeStats
@@ -38,11 +46,23 @@ data class TimeStatsUiState(
     val entryLabels: Map<String, String> = emptyMap(),
     /** Entries that may still be deleted (their day is editable). */
     val deletableEntryIds: Set<String> = emptySet(),
+    /** The colour the user picked per challenge id (all challenges only); missing = automatic. */
+    val pickedColors: Map<String, Int> = emptyMap(),
 ) {
     val isAllChallenges: Boolean get() = challengeId == null
 }
 
-private data class Selection(val period: StatsPeriod, val anchor: LocalDate)
+/** What the statistics cover: a [Period] around an anchor day, or a [Custom] range the user picked. */
+sealed interface StatsSelection {
+    data class Period(val period: StatsPeriod, val anchor: LocalDate) : StatsSelection
+    data class Custom(val range: DateWindow) : StatsSelection
+}
+
+/** [range] moved by [steps] times its own length, e.g. the 30 days before. */
+fun shiftRange(range: DateWindow, steps: Int): DateWindow {
+    val days = range.dayCount * steps
+    return DateWindow(range.start.plus(days, DateTimeUnit.DAY), range.end.plus(days, DateTimeUnit.DAY))
+}
 
 /**
  * Time tracked with timed tasks, Clockify-style: by day, week, month or year,
@@ -53,7 +73,7 @@ class TimeStatsViewModel(
     private val userId: String,
     private val challengeId: String?,
 ) : ViewModel() {
-    private val selection = MutableStateFlow(Selection(StatsPeriod.WEEK, container.clock.today()))
+    private val selection = MutableStateFlow<StatsSelection>(StatsSelection.Period(StatsPeriod.WEEK, container.clock.today()))
     private val now = MutableStateFlow(container.clock.nowMillis())
 
     val uiState = uiStateOf(
@@ -71,35 +91,71 @@ class TimeStatsViewModel(
         }
     }
 
-    fun setPeriod(period: StatsPeriod) = selection.update { it.copy(period = period) }
+    /** Switches to a day, week, month or year, around the start of a custom range if one was shown. */
+    fun setPeriod(period: StatsPeriod) = selection.update { sel ->
+        val anchor = when (sel) {
+            is StatsSelection.Period -> sel.anchor
+            is StatsSelection.Custom -> if (container.clock.today() in sel.range) container.clock.today() else sel.range.start
+        }
+        StatsSelection.Period(period, anchor)
+    }
 
-    fun shift(steps: Int) = selection.update { it.copy(anchor = it.period.shift(it.anchor, steps)) }
+    fun setCustomRange(range: DateWindow) {
+        selection.value = StatsSelection.Custom(range)
+    }
 
-    fun goToToday() = selection.update { it.copy(anchor = container.clock.today()) }
+    fun applyPreset(preset: RangePreset) = setCustomRange(preset.range(container.clock.today()))
+
+    fun shift(steps: Int) = selection.update { sel ->
+        when (sel) {
+            is StatsSelection.Period -> sel.copy(anchor = sel.period.shift(sel.anchor, steps))
+            is StatsSelection.Custom -> StatsSelection.Custom(shiftRange(sel.range, steps))
+        }
+    }
+
+    fun goToToday() = selection.update { sel ->
+        when (sel) {
+            is StatsSelection.Period -> sel.copy(anchor = container.clock.today())
+            // Keeps the range's length, ending today.
+            is StatsSelection.Custom -> {
+                val today = container.clock.today()
+                StatsSelection.Custom(DateWindow(today.minus(sel.range.dayCount - 1, DateTimeUnit.DAY), today))
+            }
+        }
+    }
 
     /** Opens a bar's day or month. */
-    fun drillDown(date: LocalDate) = selection.update { sel ->
-        val finer = sel.period.finer ?: return@update sel
-        Selection(finer, date)
+    fun drillDown(bar: StatsBar) = selection.update { sel ->
+        when (sel) {
+            is StatsSelection.Period -> sel.period.finer?.let { StatsSelection.Period(it, bar.range.start) } ?: sel
+            is StatsSelection.Custom -> when (uiState.value.stats.bucket) {
+                StatsBucket.MONTH -> StatsSelection.Period(StatsPeriod.MONTH, bar.range.start)
+                else -> StatsSelection.Period(StatsPeriod.DAY, bar.range.start)
+            }
+        }
+    }
+
+    /** Picks the user's own colour for a challenge; `null` goes back to the automatic one. */
+    fun setChallengeColor(challengeId: String, colorIndex: Int?) {
+        container.challenges.setColor(userId, challengeId, colorIndex)
     }
 
     fun deleteEntry(entryId: String) {
         container.challenges.deleteTimeEntry(entryId)
     }
 
-    private fun build(state: LocalState, sel: Selection, time: Long): TimeStatsUiState =
-        state.timeStatsUiState(userId, challengeId, sel.period, sel.anchor, container.clock.today(), time)
+    private fun build(state: LocalState, sel: StatsSelection, time: Long): TimeStatsUiState =
+        state.timeStatsUiState(userId, challengeId, sel, container.clock.today(), time)
 }
 
 /**
  * The statistics of [userId] for one challenge ([challengeId]) or, with `null`, all challenges together
- * plus a "No challenge" group for the time tracked without one, over the [period] containing [anchor].
+ * plus a "No challenge" group for the time tracked without one, over the [selection]'s days.
  */
 fun LocalState.timeStatsUiState(
     userId: String,
     challengeId: String?,
-    period: StatsPeriod,
-    anchor: LocalDate,
+    selection: StatsSelection,
     today: LocalDate,
     time: Long,
 ): TimeStatsUiState {
@@ -129,7 +185,7 @@ fun LocalState.timeStatsUiState(
     }?.takeIf(::counts)
     val entries = state.timeEntries.filter { !it.deleted && counts(it) } + listOfNotNull(running)
 
-    val challengeOrder = mine.values.sortedBy { it.joinedAt }.map { it.challengeId }.distinct()
+    val challengeColors = state.challengeColorsOf(userId)
     val taskOrder = tasks.values
         .filter { challengeId != null && it.challengeId == challengeId }
         .sortedWith(compareBy({ it.dayIndex ?: -1 }, { it.position }))
@@ -146,13 +202,14 @@ fun LocalState.timeStatsUiState(
         }
     }
 
-    val stats = TimeStatsCalculator.calculate(
-        entries = entries,
-        period = period,
-        anchor = anchor,
-        keyOf = ::keyOf,
-        colorOrder = if (challengeId == null) challengeOrder else taskOrder,
-    )
+    val colorOrder = if (challengeId == null) emptyList() else taskOrder
+    val colorIndex = if (challengeId == null) challengeColors else emptyMap()
+    val stats = when (selection) {
+        is StatsSelection.Period ->
+            TimeStatsCalculator.calculate(entries, selection.period, selection.anchor, ::keyOf, colorOrder, colorIndex)
+        is StatsSelection.Custom ->
+            TimeStatsCalculator.calculateRange(entries, selection.range, ::keyOf, colorOrder, colorIndex)
+    }
     return TimeStatsUiState(
         today = today,
         challengeId = challengeId,
@@ -165,6 +222,10 @@ fun LocalState.timeStatsUiState(
             val challenge = mine[entry.participationId]?.let { state.challenge(it.challengeId)?.title }
             entry.id to if (challengeId == null && challenge != null) "$challenge · $task" else task
         },
+        pickedColors = if (challengeId != null) emptyMap() else mine.values
+            .groupBy { it.challengeId }
+            .mapNotNull { (id, list) -> list.filter { it.colorIndex != null }.maxByOrNull { it.joinedAt }?.let { id to it.colorIndex!! } }
+            .toMap(),
         deletableEntryIds = stats.entries
             .filter { it.id != RUNNING_ENTRY_ID && state.canEditTimeEntry(it, userId, today, time) }
             .mapTo(HashSet()) { it.id },

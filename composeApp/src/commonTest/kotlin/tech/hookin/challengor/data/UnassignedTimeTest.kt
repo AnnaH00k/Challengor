@@ -8,6 +8,7 @@ import tech.hookin.challengor.model.Timing
 import tech.hookin.challengor.model.completionId
 import tech.hookin.challengor.ui.screens.stats.NO_CHALLENGE_GROUP_ID
 import tech.hookin.challengor.ui.screens.stats.NO_CHALLENGE_TITLE
+import tech.hookin.challengor.ui.screens.stats.StatsSelection
 import tech.hookin.challengor.ui.screens.stats.timeStatsUiState
 import tech.hookin.challengor.ui.screens.today.todayUiState
 import kotlin.test.Test
@@ -125,13 +126,13 @@ class UnassignedTimeTest {
         clock.advanceMillis(15 * minute)
         repo.stopTimer(anna.id)
 
-        val all = state.timeStatsUiState(anna.id, null, StatsPeriod.WEEK, clock.today(), clock.today(), clock.nowMillis())
+        val all = state.timeStatsUiState(anna.id, null, StatsSelection.Period(StatsPeriod.WEEK, clock.today()), clock.today(), clock.nowMillis())
         val groups = all.stats.groups.associate { it.id to it.title }
         assertEquals(mapOf(challenge.id to challenge.title, NO_CHALLENGE_GROUP_ID to NO_CHALLENGE_TITLE), groups)
         assertEquals(30L, all.stats.groups.first { it.id == NO_CHALLENGE_GROUP_ID }.millis / minute)
         assertTrue("Emails" in all.entryLabels.values)
 
-        val one = state.timeStatsUiState(anna.id, challenge.id, StatsPeriod.WEEK, clock.today(), clock.today(), clock.nowMillis())
+        val one = state.timeStatsUiState(anna.id, challenge.id, StatsSelection.Period(StatsPeriod.WEEK, clock.today()), clock.today(), clock.nowMillis())
         assertEquals(listOf(journal.id), one.stats.groups.map { it.id })
     }
 

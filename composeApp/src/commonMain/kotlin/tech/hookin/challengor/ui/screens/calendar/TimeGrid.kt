@@ -57,6 +57,9 @@ import tech.hookin.challengor.domain.EventOccurrence
 import tech.hookin.challengor.domain.dayBounds
 import tech.hookin.challengor.domain.layoutLanes
 import tech.hookin.challengor.ui.theme.ChallengorColors
+import tech.hookin.challengor.ui.theme.NoChallengeColor
+import tech.hookin.challengor.ui.theme.challengeColor
+import tech.hookin.challengor.ui.utils.formatDuration
 import tech.hookin.challengor.ui.utils.weekdayShort
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -68,6 +71,8 @@ internal class CalendarActions(
     val onOpenDay: (LocalDate) -> Unit,
     /** Opens the sheet with [LocalDate]'s tasks, from its count badge. */
     val onOpenDayTasks: (LocalDate) -> Unit,
+    /** Opens tracked time: to edit it, or its details while it can't be changed. */
+    val onOpenTracked: (TrackedBlock) -> Unit = {},
 )
 
 /**
@@ -249,6 +254,9 @@ private fun HourLabels() {
 /** A timed block's place in one day column, in minutes after midnight. */
 private class Block(val occurrence: EventOccurrence, val startMinute: Int, val endMinute: Int)
 
+/** Tracked time's place in one day column, in minutes after midnight. */
+private class Tracked(val block: TrackedBlock, val startMinute: Int, val endMinute: Int)
+
 /** Minutes after the day's midnight in wall-clock time, so DST days still fit the 24-hour grid. */
 private fun minuteOfDay(instant: Instant, dayStart: Instant, dayEnd: Instant, timeZone: TimeZone): Int = when {
     instant <= dayStart -> 0
@@ -273,7 +281,15 @@ private fun DayColumn(
     val blocks = state.occurrencesOn(date).filter { !it.allDay }.map { occurrence ->
         Block(occurrence, minuteOfDay(occurrence.start, dayStart, dayEnd, zone), minuteOfDay(occurrence.end, dayStart, dayEnd, zone))
     }
-    val lanes = layoutLanes(blocks.map { it.startMinute.toLong() to maxOf(it.endMinute, it.startMinute + MIN_BLOCK_MINUTES).toLong() })
+    // Tracked time sits next to the planned events, so plan and reality can be compared.
+    val tracked = state.trackedOn(date).map { block ->
+        val start = Instant.fromEpochMilliseconds(block.startMillis)
+        val end = Instant.fromEpochMilliseconds(block.endMillis(nowMillis))
+        Tracked(block, minuteOfDay(start, dayStart, dayEnd, zone), minuteOfDay(end, dayStart, dayEnd, zone))
+    }
+    val spans = (blocks.map { it.startMinute to it.endMinute } + tracked.map { it.startMinute to it.endMinute })
+        .map { (start, end) -> start.toLong() to maxOf(end, start + MIN_BLOCK_MINUTES).toLong() }
+    val lanes = layoutLanes(spans)
     val tasksOfDay = state.tasksOn(date)
     // The tap handler outlives recompositions; always call the latest callbacks.
     val currentActions by rememberUpdatedState(actions)
@@ -306,6 +322,23 @@ private fun DayColumn(
                 onClick = { actions.onOpenEvent(block.occurrence) },
                 modifier = Modifier
                     .offset(x = width * placement.lane, y = HourHeight * block.startMinute / 60)
+                    .width(width)
+                    .height(HourHeight * minutes / 60),
+            )
+        }
+        tracked.forEachIndexed { index, item ->
+            val placement = lanes[blocks.size + index]
+            val width: Dp = columnWidth / placement.lanes
+            val minutes = maxOf(item.endMinute - item.startMinute, MIN_BLOCK_MINUTES)
+            TrackedTimeBlock(
+                block = item.block,
+                nowMillis = nowMillis,
+                compact = compact,
+                showTime = minutes >= 45,
+                timeZone = zone,
+                onClick = { actions.onOpenTracked(item.block) },
+                modifier = Modifier
+                    .offset(x = width * placement.lane, y = HourHeight * item.startMinute / 60)
                     .width(width)
                     .height(HourHeight * minutes / 60),
             )
@@ -357,6 +390,59 @@ private fun EventBlock(
             val start = occurrence.start.toLocalDateTime(timeZone).time
             val end = occurrence.end.toLocalDateTime(timeZone).time
             Text("${start.hhmm()} – ${end.hhmm()}", style = MaterialTheme.typography.labelSmall, color = content.copy(alpha = 0.85f), maxLines = 1)
+        }
+    }
+}
+
+/**
+ * Time that was tracked: a translucent block in the challenge's colour with a solid bar on its left,
+ * so it stands apart from the planned events, which are filled.
+ */
+@Composable
+private fun TrackedTimeBlock(
+    block: TrackedBlock,
+    nowMillis: Long,
+    compact: Boolean,
+    showTime: Boolean,
+    timeZone: TimeZone,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val color = block.colorIndex?.let { challengeColor(it) } ?: NoChallengeColor
+    val content = MaterialTheme.colorScheme.onBackground
+    val end = block.endMillis(nowMillis)
+    Row(
+        modifier = modifier
+            .padding(1.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(color.copy(alpha = 0.22f))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "Tracked: ${block.title}, ${formatDuration(end - block.startMillis)}" },
+    ) {
+        Box(Modifier.width(3.dp).fillMaxHeight().background(color))
+        Column(modifier = Modifier.padding(horizontal = if (compact) 2.dp else 5.dp, vertical = 2.dp)) {
+            Text(
+                block.title,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = content,
+                maxLines = if (compact) 3 else 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (showTime && !compact) {
+                val from = Instant.fromEpochMilliseconds(block.startMillis).toLocalDateTime(timeZone).time
+                val to = Instant.fromEpochMilliseconds(end).toLocalDateTime(timeZone).time
+                val running = if (block.running) " · running" else ""
+                Text(
+                    "${from.hhmm()} – ${to.hhmm()} · ${formatDuration(end - block.startMillis)}$running",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = content.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else if (block.running) {
+                Text("running", style = MaterialTheme.typography.labelSmall, color = content.copy(alpha = 0.8f), maxLines = 1)
+            }
         }
     }
 }

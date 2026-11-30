@@ -3,6 +3,7 @@ package tech.hookin.challengor.ui.screens.today.tracker
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import tech.hookin.challengor.data.LocalState
+import tech.hookin.challengor.data.challengeColorsOf
 import tech.hookin.challengor.data.canEditTimeEntry
 import tech.hookin.challengor.data.challenge
 import tech.hookin.challengor.data.runningTimerOf
@@ -143,7 +144,7 @@ fun LocalState.trackerTasksOn(userId: String, date: LocalDate, today: LocalDate)
     return participations
         .filter { it.userId == userId && canEditDay(it, date, today) }
         .mapNotNull { participation -> challenge(participation.challengeId)?.takeIf { !it.personal }?.let { participation to it } }
-        .sortedBy { lookup.colorIndexOf(it.second.id) }
+        .sortedBy { lookup.orderOf(it.second.id) }
         .flatMap { (participation, challenge) ->
             if (date !in participation.window) return@flatMap emptyList()
             val dayIndex = challenge.timing.planStart(participation).daysUntil(date)
@@ -154,16 +155,21 @@ fun LocalState.trackerTasksOn(userId: String, date: LocalDate, today: LocalDate)
 }
 
 /** Resolves participations, challenges and tasks of one user for the tracker. */
-private class TrackerLookup(private val state: LocalState, userId: String) {
+internal class TrackerLookup(private val state: LocalState, userId: String) {
     val participations: Map<String, Participation> = state.participations
         .filter { it.userId == userId && state.challenge(it.challengeId) != null }
         .associateBy { it.id }
 
-    // Same order as TimeStatsViewModel, so a challenge has the same colour in both places.
-    private val colorOrder: List<String> =
+    // Challenges in the order they were joined.
+    private val order: List<String> =
         participations.values.sortedBy { it.joinedAt }.map { it.challengeId }.distinct()
 
-    fun colorIndexOf(challengeId: String): Int = colorOrder.indexOf(challengeId).let { if (it >= 0) it else colorOrder.size }
+    // The same colours as in the time statistics and the calendar.
+    private val colors: Map<String, Int> = state.challengeColorsOf(userId)
+
+    fun orderOf(challengeId: String): Int = order.indexOf(challengeId).let { if (it >= 0) it else order.size }
+
+    fun colorIndexOf(challengeId: String): Int = colors[challengeId] ?: 0
 
     fun trackerTask(participation: Participation, task: TaskTemplate?, taskId: String = task?.id.orEmpty()): TrackerTask {
         val challenge = state.challenge(participation.challengeId)

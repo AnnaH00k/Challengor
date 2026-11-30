@@ -84,6 +84,7 @@ import tech.hookin.challengor.ui.components.diary.JourneyTimelapses
 import tech.hookin.challengor.ui.components.worklapse.WorkLapseTiles
 import tech.hookin.challengor.ui.components.diary.JourneyTitle
 import tech.hookin.challengor.ui.components.notifications.ChallengeRemindersSetting
+import tech.hookin.challengor.ui.components.ChallengeColorSetting
 import tech.hookin.challengor.ui.components.rememberAdGate
 import tech.hookin.challengor.ui.components.rewardedAdsAvailable
 import tech.hookin.challengor.ui.screens.today.DayChecklist
@@ -229,6 +230,13 @@ fun ChallengeDetailScreen(
                     ChallengeRemindersSetting(
                         reminders = checklist.participation.reminders,
                         onChange = viewModel::setReminders,
+                    )
+                }
+                item {
+                    ChallengeColorSetting(
+                        picked = state.pickedColor,
+                        current = state.colorIndex,
+                        onPick = viewModel::setColor,
                     )
                 }
                 item {

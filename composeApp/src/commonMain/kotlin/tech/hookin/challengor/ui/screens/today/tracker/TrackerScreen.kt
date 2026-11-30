@@ -63,7 +63,8 @@ import tech.hookin.challengor.domain.TimeLogDay
 import tech.hookin.challengor.ui.components.ContentList
 import tech.hookin.challengor.ui.components.EmptyState
 import tech.hookin.challengor.ui.screens.stats.NO_CHALLENGE_TITLE
-import tech.hookin.challengor.ui.screens.stats.groupColors
+import tech.hookin.challengor.ui.theme.NoChallengeColor
+import tech.hookin.challengor.ui.theme.challengeColor
 import tech.hookin.challengor.ui.screens.today.LocalFocusLauncher
 import tech.hookin.challengor.ui.theme.OnCard
 import tech.hookin.challengor.ui.theme.neumorphic
@@ -171,15 +172,12 @@ private fun TrackerCard(content: @Composable () -> Unit) {
 
 /** The colour of a challenge, the same as in the time statistics. */
 @Composable
-private fun colorOf(task: TrackerTask): Color {
-    val palette = groupColors()
-    return palette[task.colorIndex.mod(palette.size)]
-}
+private fun colorOf(task: TrackerTask): Color = challengeColor(task.colorIndex)
 
 /** The coloured "project" chip: the challenge a task belongs to, or "No challenge" for [task] `null`. */
 @Composable
 internal fun ChallengeChip(task: TrackerTask?, modifier: Modifier = Modifier) {
-    val color = if (task != null) colorOf(task) else MaterialTheme.colorScheme.outline
+    val color = if (task != null) colorOf(task) else NoChallengeColor
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
@@ -445,7 +443,12 @@ private fun EntryRow(row: TrackerEntry, onContinue: () -> Unit, onEdit: () -> Un
             Text(row.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             ChallengeChip(row.task)
             Text(
-                "${formatClockTime(row.entry.startedAt)} – ${formatClockTime(row.endedAt)} · ${formatDuration(row.entry.durationMillis)}",
+                // Typed-in minutes have no time of day, so no made-up clock times.
+                if (row.entry.hasTimeOfDay) {
+                    "${formatClockTime(row.entry.startedAt)} – ${formatClockTime(row.endedAt)} · ${formatDuration(row.entry.durationMillis)}"
+                } else {
+                    "Logged · ${formatDuration(row.entry.durationMillis)}"
+                },
                 style = MaterialTheme.typography.labelSmall,
             )
         }

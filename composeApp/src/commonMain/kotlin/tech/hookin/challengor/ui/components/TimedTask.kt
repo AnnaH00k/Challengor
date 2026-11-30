@@ -29,6 +29,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
@@ -189,6 +190,8 @@ private fun AddMinutesRow(onAdd: (Int) -> Unit) {
     val focusManager = LocalFocusManager.current
     var hours by remember { mutableStateOf("") }
     var minutes by remember { mutableStateOf("") }
+    var hoursFocused by remember { mutableStateOf(false) }
+    var minutesFocused by remember { mutableStateOf(false) }
     val total = (hours.toIntOrNull() ?: 0) * 60 + (minutes.toIntOrNull() ?: 0)
     fun commit() {
         if (total > 0) onAdd(total)
@@ -201,20 +204,24 @@ private fun AddMinutesRow(onAdd: (Int) -> Unit) {
             value = hours,
             onValueChange = { input -> if (input.all(Char::isDigit) && input.length <= MAX_MANUAL_HOUR_DIGITS) hours = input },
             singleLine = true,
-            placeholder = { Text("0") },
-            suffix = { Text("h", style = MaterialTheme.typography.labelSmall) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
-            modifier = Modifier.width(90.dp).keepsFocusOnTap(),
+            // While typing, the check takes the unit's place; the placeholder still says what goes in.
+            placeholder = { Text(if (hoursFocused) "h" else "0") },
+            suffix = if (hoursFocused) null else ({ Text("h", style = MaterialTheme.typography.labelSmall) }),
+            trailingIcon = if (hoursFocused) ({ DoneKeyButton(::commit) }) else null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { commit() }),
+            modifier = Modifier.width(90.dp).keepsFocusOnTap().onFocusChanged { hoursFocused = it.isFocused },
         )
         OutlinedTextField(
             value = minutes,
             onValueChange = { input -> if (input.all(Char::isDigit) && input.length <= MAX_MANUAL_MINUTE_DIGITS) minutes = input },
             singleLine = true,
-            placeholder = { Text("0") },
-            suffix = { Text("min", style = MaterialTheme.typography.labelSmall) },
+            placeholder = { Text(if (minutesFocused) "min" else "0") },
+            suffix = if (minutesFocused) null else ({ Text("min", style = MaterialTheme.typography.labelSmall) }),
+            trailingIcon = if (minutesFocused) ({ DoneKeyButton(::commit) }) else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { commit() }),
-            modifier = Modifier.width(100.dp).keepsFocusOnTap(),
+            modifier = Modifier.width(100.dp).keepsFocusOnTap().onFocusChanged { minutesFocused = it.isFocused },
         )
         TextButton(onClick = ::commit, enabled = total > 0) { Text("Add time") }
     }

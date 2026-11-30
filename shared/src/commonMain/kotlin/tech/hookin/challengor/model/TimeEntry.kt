@@ -29,9 +29,20 @@ data class TimeEntry(
     val userId: String = "",
     /** What was worked on, e.g. "Emails"; the title of unassigned entries, which have no task. */
     val description: String = "",
+    /**
+     * Only a length was logged (e.g. 30 minutes typed in), not when it was done; [startedAt] is just
+     * the moment it was logged. Such time counts in the statistics but gets no slot in the calendar.
+     */
+    val untimed: Boolean = false,
 ) {
     /** Counts for a task of a challenge, not just for the user. */
     val isAssigned: Boolean get() = participationId != null && taskTemplateId != null
+
+    /**
+     * It is known when this was done, so it has a place in the calendar. Minutes typed in before
+     * [untimed] existed are told apart by ending after they were logged, which real times can't.
+     */
+    val hasTimeOfDay: Boolean get() = !untimed && !(manual && startedAt + durationMillis > updatedAt)
 }
 
 /**

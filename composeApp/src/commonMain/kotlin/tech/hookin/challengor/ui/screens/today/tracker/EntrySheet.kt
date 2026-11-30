@@ -1,5 +1,7 @@
 package tech.hookin.challengor.ui.screens.today.tracker
 
+import tech.hookin.challengor.model.TimeEntry
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -66,14 +68,17 @@ fun newEntryDraft(now: Long, today: LocalDate, task: TrackerTask? = null): Entry
     return EntryDraft(task, today, localDateTimeOf(start).date, start, end - start)
 }
 
-fun editEntryDraft(row: TrackerEntry): EntryDraft =
+fun editEntryDraft(row: TrackerEntry): EntryDraft = editEntryDraft(row.entry, row.task)
+
+/** Editing [entry], which counts for [task] (`null` = no challenge). */
+fun editEntryDraft(entry: TimeEntry, task: TrackerTask?): EntryDraft =
     EntryDraft(
-        row.task,
-        row.entry.date,
-        localDateTimeOf(row.entry.startedAt).date,
-        row.entry.startedAt,
-        row.entry.durationMillis,
-        row.entry.description,
+        task,
+        entry.date,
+        localDateTimeOf(entry.startedAt).date,
+        entry.startedAt,
+        entry.durationMillis,
+        entry.description,
     )
 
 /**
@@ -91,6 +96,8 @@ internal fun EntrySheet(
     problemWith: (startedAt: Long, durationMillis: Long) -> String?,
     onSave: (task: TrackerTask?, description: String, date: LocalDate, startedAt: Long, durationMillis: Long) -> Boolean,
     onDismiss: () -> Unit,
+    /** Shows a Delete button, e.g. when editing from the calendar. */
+    onDelete: (() -> Unit)? = null,
 ) {
     var task by remember { mutableStateOf(initial.task) }
     var description by remember { mutableStateOf(initial.description) }
@@ -233,6 +240,12 @@ internal fun EntrySheet(
             }
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (onDelete != null) {
+                    TextButton(onClick = { onDelete(); onDismiss() }) {
+                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
                 TextButton(onClick = onDismiss) { Text("Cancel") }
                 Button(
                     onClick = {

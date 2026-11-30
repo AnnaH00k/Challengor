@@ -27,6 +27,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -46,6 +53,7 @@ import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.CaretLeft
 import com.adamglin.phosphoricons.regular.CaretRight
 import tech.hookin.challengor.domain.StatsBar
+import tech.hookin.challengor.domain.StatsBucket
 import tech.hookin.challengor.domain.StatsGroup
 import tech.hookin.challengor.domain.StatsPeriod
 import tech.hookin.challengor.domain.TimeStats
@@ -57,7 +65,10 @@ import tech.hookin.challengor.ui.components.ContentList
 import tech.hookin.challengor.ui.components.EmptyState
 import tech.hookin.challengor.ui.components.SectionTitle
 import tech.hookin.challengor.ui.components.TimeEntryRow
+import tech.hookin.challengor.ui.components.ChallengeColorSheet
+import tech.hookin.challengor.ui.theme.NoChallengeColor
 import tech.hookin.challengor.ui.theme.OnCard
+import tech.hookin.challengor.ui.theme.challengeColor
 import tech.hookin.challengor.ui.theme.neumorphic
 import tech.hookin.challengor.ui.utils.formatDuration
 import tech.hookin.challengor.ui.utils.long
@@ -90,13 +101,16 @@ fun TimeStatsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val stats = state.stats
+    var rangeOpen by remember { mutableStateOf(false) }
+    // The challenge whose colour is being picked from its dot in the breakdown.
+    var coloring by remember { mutableStateOf<StatsGroup?>(null) }
 
     Scaffold(
         topBar = { BackTopBar(title = "Time · ${state.title}", onBack = onBack) },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
         ContentList(Modifier.padding(padding)) {
-            item { PeriodSelector(stats.period, viewModel::setPeriod) }
+            item { PeriodSelector(stats.period, viewModel::setPeriod, onCustom = { rangeOpen = true }) }
             item {
                 PeriodNavigator(
                     stats = stats,
@@ -119,7 +133,7 @@ fun TimeStatsScreen(
                     if (stats.bars.isNotEmpty()) {
                         BarChart(
                             stats = stats,
-                            onSelect = { bar -> viewModel.drillDown(bar.range.start) },
+                            onSelect = viewModel::drillDown,
                             modifier = Modifier.padding(top = 12.dp),
                         )
                     }
@@ -129,22 +143,25 @@ fun TimeStatsScreen(
             item { AdSlot(AdPlacement.TIME_STATS, AdFormat.BANNER) }
 
             if (stats.groups.isEmpty()) {
-                item { EmptyState("No time tracked in this ${stats.period.label.lowercase()}.") }
+                item { EmptyState("No time tracked in this ${stats.period?.label?.lowercase() ?: "range"}.") }
             } else {
                 item { SectionTitle(if (state.isAllChallenges) "By challenge" else "By task") }
                 item {
                     StatsCard {
+                        DonutChart(stats, modifier = Modifier.padding(bottom = 12.dp))
                         stats.groups.forEach { group ->
+                            val isChallenge = state.isAllChallenges && group.id != NO_CHALLENGE_GROUP_ID
                             GroupRow(
                                 group = group,
-                                onClick = if (state.isAllChallenges && group.id != NO_CHALLENGE_GROUP_ID) ({ onOpenChallengeStats(group.id) }) else null,
+                                onClick = if (isChallenge) ({ onOpenChallengeStats(group.id) }) else null,
+                                onPickColor = if (isChallenge) ({ coloring = group }) else null,
                             )
                         }
                     }
                 }
             }
 
-            if (stats.period == StatsPeriod.DAY && stats.entries.isNotEmpty()) {
+            if (stats.bucket == StatsBucket.NONE && stats.entries.isNotEmpty()) {
                 item { SectionTitle("Entries") }
                 item {
                     StatsCard {
@@ -159,6 +176,66 @@ fun TimeStatsScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+
+    if (rangeOpen) {
+        RangeSheet(
+            initial = stats.range,
+            onPreset = { viewModel.applyPreset(it); rangeOpen = false },
+            onPick = { viewModel.setCustomRange(it); rangeOpen = false },
+            onDismiss = { rangeOpen = false },
+        )
+    }
+    coloring?.let { group ->
+        ChallengeColorSheet(
+            title = group.title,
+            picked = state.pickedColors[group.id],
+            current = group.colorIndex,
+            onPick = { viewModel.setChallengeColor(group.id, it) },
+            onDismiss = { coloring = null },
+        )
+    }
+}
+
+/** The colour of a group: a challenge or task from the palette, time without a challenge in grey. */
+@Composable
+internal fun colorOf(group: StatsGroup): Color = if (group.id == NO_CHALLENGE_GROUP_ID) NoChallengeColor else challengeColor(group.colorIndex)
+
+/** Share of each challenge or task as a ring, with the total in the middle. */
+@Composable
+private fun DonutChart(stats: TimeStats, modifier: Modifier = Modifier) {
+    if (stats.total <= 0) return
+    val colors = stats.groups.map { colorOf(it) }
+    Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.widthIn(max = 200.dp).fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val stroke = size.minDimension * 0.16f
+                val inset = stroke / 2
+                val arcSize = Size(size.width - stroke, size.height - stroke)
+                // A small gap between slices, unless one slice is the whole ring.
+                val gap = if (stats.groups.size > 1) 2f else 0f
+                var start = -90f
+                stats.groups.forEachIndexed { i, group ->
+                    val sweep = 360f * group.millis / stats.total
+                    if (sweep - gap > 0f) {
+                        drawArc(
+                            color = colors[i],
+                            startAngle = start + gap / 2,
+                            sweepAngle = sweep - gap,
+                            useCenter = false,
+                            topLeft = Offset(inset, inset),
+                            size = arcSize,
+                            style = Stroke(width = stroke),
+                        )
+                    }
+                    start += sweep
+                }
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(formatDuration(stats.total), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("total", style = MaterialTheme.typography.labelMedium)
             }
         }
     }
@@ -178,23 +255,33 @@ private fun StatsCard(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun PeriodSelector(selected: StatsPeriod, onSelect: (StatsPeriod) -> Unit) {
+private fun PeriodSelector(selected: StatsPeriod?, onSelect: (StatsPeriod) -> Unit, onCustom: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val count = StatsPeriod.entries.size + 1
+    val segmentColors = SegmentedButtonDefaults.colors(
+        activeContainerColor = colors.primary,
+        activeContentColor = colors.onPrimary,
+        inactiveContainerColor = colors.background,
+        inactiveContentColor = colors.onBackground,
+    )
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         StatsPeriod.entries.forEachIndexed { index, period ->
             SegmentedButton(
                 selected = period == selected,
                 onClick = { onSelect(period) },
-                shape = SegmentedButtonDefaults.itemShape(index, StatsPeriod.entries.size),
+                shape = SegmentedButtonDefaults.itemShape(index, count),
                 icon = {},
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = colors.primary,
-                    activeContentColor = colors.onPrimary,
-                    inactiveContainerColor = colors.background,
-                    inactiveContentColor = colors.onBackground,
-                ),
-            ) { Text(period.label) }
+                colors = segmentColors,
+            ) { Text(period.label, maxLines = 1, softWrap = false) }
         }
+        // A range of the user's own; tapping it again picks another one.
+        SegmentedButton(
+            selected = selected == null,
+            onClick = onCustom,
+            shape = SegmentedButtonDefaults.itemShape(count - 1, count),
+            icon = {},
+            colors = segmentColors,
+        ) { Text("Custom", maxLines = 1, softWrap = false) }
     }
 }
 
@@ -206,8 +293,9 @@ private fun PeriodNavigator(stats: TimeStats, showToday: Boolean, onShift: (Int)
         StatsPeriod.WEEK -> "${range.start.short()} – ${range.end.long()}"
         StatsPeriod.MONTH -> "${monthName(range.start.month.ordinal + 1)} ${range.start.year}"
         StatsPeriod.YEAR -> "${range.start.year}"
+        null -> rangeLabel(range)
     }
-    val unit = stats.period.label.lowercase()
+    val unit = stats.period?.label?.lowercase() ?: "range"
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { onShift(-1) }) {
             Icon(PhosphorIcons.Regular.CaretLeft, contentDescription = "Previous $unit")
@@ -227,25 +315,11 @@ private fun PeriodNavigator(stats: TimeStats, showToday: Boolean, onShift: (Int)
     }
 }
 
-/**
- * Colours of the challenges or tasks, taken from the theme so they work in light and dark.
- * The time tracker on Today uses them too, so a challenge has the same colour in both.
- */
-@Composable
-internal fun groupColors(): List<Color> {
-    val c = MaterialTheme.colorScheme
-    return listOf(
-        c.primary, c.tertiary, c.error, c.secondary,
-        c.primary.copy(alpha = 0.5f), c.tertiary.copy(alpha = 0.5f), c.error.copy(alpha = 0.5f), c.outline,
-    )
-}
-
 /** Stacked bars per day (week, month) or per month (year); tap a bar to open it. */
 @Composable
 private fun BarChart(stats: TimeStats, onSelect: (StatsBar) -> Unit, modifier: Modifier = Modifier) {
     val bars = stats.bars
-    val palette = groupColors()
-    val colorIndex = stats.groups.associate { it.id to it.colorIndex }
+    val colorById = stats.groups.associate { it.id to colorOf(it) }
     val order = stats.groups.sortedBy { it.colorIndex }.map { it.id }
     val maxMillis = bars.maxOf { it.total }
     // The scale goes up to whole hours, or quarter hours below one hour.
@@ -281,7 +355,7 @@ private fun BarChart(stats: TimeStats, onSelect: (StatsBar) -> Unit, modifier: M
                     val millis = bar.segments[id] ?: return@forEach
                     val height = size.height * millis / scale
                     drawRoundRect(
-                        color = palette[(colorIndex[id] ?: 0).mod(palette.size)],
+                        color = colorById.getValue(id),
                         topLeft = Offset(left, bottom - height),
                         size = Size(barWidth, height),
                         cornerRadius = radius,
@@ -293,11 +367,10 @@ private fun BarChart(stats: TimeStats, onSelect: (StatsBar) -> Unit, modifier: M
         Row(modifier = Modifier.fillMaxWidth()) {
             bars.forEachIndexed { i, bar ->
                 val date = bar.range.start
-                val text = when (stats.period) {
-                    StatsPeriod.WEEK -> date.weekdayShort()
-                    StatsPeriod.MONTH -> if (date.day == 1 || date.day % 5 == 0) "${date.day}" else ""
-                    StatsPeriod.YEAR -> monthShort(i + 1).take(1)
-                    StatsPeriod.DAY -> ""
+                val text = when {
+                    stats.bucket == StatsBucket.MONTH -> monthShort(date.month.ordinal + 1).take(if (bars.size > 6) 1 else 3)
+                    bars.size <= 7 -> date.weekdayShort()
+                    else -> if (date.day == 1 || date.day % 5 == 0) "${date.day}" else ""
                 }
                 Text(
                     text,
@@ -313,9 +386,8 @@ private fun BarChart(stats: TimeStats, onSelect: (StatsBar) -> Unit, modifier: M
 }
 
 @Composable
-private fun GroupRow(group: StatsGroup, onClick: (() -> Unit)?) {
-    val palette = groupColors()
-    val color = palette[group.colorIndex.mod(palette.size)]
+private fun GroupRow(group: StatsGroup, onClick: (() -> Unit)?, onPickColor: (() -> Unit)? = null) {
+    val color = colorOf(group)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -324,7 +396,14 @@ private fun GroupRow(group: StatsGroup, onClick: (() -> Unit)?) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.size(10.dp).background(color, CircleShape))
+            if (onPickColor != null) {
+                // A bigger target for picking the challenge's colour.
+                IconButton(onClick = onPickColor, modifier = Modifier.size(28.dp)) {
+                    Box(Modifier.size(14.dp).background(color, CircleShape))
+                }
+            } else {
+                Box(Modifier.size(10.dp).background(color, CircleShape))
+            }
             Text(group.title, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(formatDuration(group.millis), fontWeight = FontWeight.SemiBold)
             Text("${(group.share * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)

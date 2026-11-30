@@ -192,6 +192,20 @@ class ChallengeRepository(
         }
     }
 
+    /**
+     * Sets [userId]'s own colour for a challenge, an index into the challenge palette; `null` = automatic.
+     * It goes on all their runs of the challenge, so going back to automatic also clears older ones.
+     */
+    fun setColor(userId: String, challengeId: String, colorIndex: Int?) {
+        store.update { state ->
+            state.copy(
+                participations = state.participations.map {
+                    if (it.userId == userId && it.challengeId == challengeId) it.copy(colorIndex = colorIndex, updatedAt = clock.nowMillis()) else it
+                },
+            )
+        }
+    }
+
     /** Sets the participant's own reminders for one challenge. */
     fun setReminders(participationId: String, reminders: ReminderSettings) {
         val clean = reminders.normalized()
@@ -318,6 +332,8 @@ class ChallengeRepository(
             manual = true,
             updatedAt = now,
             userId = participation.userId,
+            // Just a length: when it was done isn't known.
+            untimed = true,
         )
         store.update { it.copy(timeEntries = it.timeEntries + entry).withTimedAmount(participationId, taskId, date, now) }
         return true
@@ -375,6 +391,9 @@ class ChallengeRepository(
             updatedAt = now,
             userId = userId,
             description = description?.trim()?.take(MAX_ENTRY_DESCRIPTION_LENGTH) ?: old.description,
+            // Typed-in minutes get their place in the calendar once a real start or end is given;
+            // only reassigning them keeps them without a time of day.
+            untimed = !old.hasTimeOfDay && startedAt == old.startedAt && durationMillis == old.durationMillis,
         )
         store.update { current ->
             current.copy(timeEntries = current.timeEntries.map { if (it.id == entryId) updated else it })

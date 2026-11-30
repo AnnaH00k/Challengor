@@ -96,6 +96,8 @@ fun AmountTaskRow(
             singleLine = true,
             placeholder = { Text("0") },
             suffix = { Text(unit, style = MaterialTheme.typography.labelSmall) },
+            // The iPhone's number pad has no Done key, so the field brings its own while typing.
+            trailingIcon = if (focused) ({ DoneKeyButton { focusManager.clearFocus() } }) else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { commit(); focusManager.clearFocus() }),
             modifier = Modifier.keepsFocusOnTap()

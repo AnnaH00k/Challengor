@@ -71,7 +71,7 @@ class CalendarStateTest {
         val run = app.store.current.calendarTasksOn(anna.id, today, today).first { it.title == "Run 5 km" }
         assertTrue(app.challenges.setTaskDone(run.participation.id, run.dayTask.task.id, today, true))
 
-        val state = app.store.current.calendarUiState(anna.id, today, CalendarMode.WEEK, today, TimeZone.UTC)
+        val state = app.store.current.calendarUiState(anna.id, today, CalendarMode.WEEK, today, TimeZone.UTC, clock.nowMillis())
         assertEquals(TaskCount(done = 1, total = 3), state.taskCountOn(today))
         assertEquals("1/3", state.taskCountOn(today).label)
         assertEquals(TaskCount(done = 0, total = 2), state.taskCountOn(today.plus(3, DateTimeUnit.DAY)))
@@ -79,7 +79,7 @@ class CalendarStateTest {
         assertTrue(state.taskCountOn(LocalDate(2026, 11, 29)).isEmpty, "the Sunday before the week")
 
         // The month view counts the same way, for every one of its 42 days.
-        val month = app.store.current.calendarUiState(anna.id, today, CalendarMode.MONTH, today, TimeZone.UTC)
+        val month = app.store.current.calendarUiState(anna.id, today, CalendarMode.MONTH, today, TimeZone.UTC, clock.nowMillis())
         assertEquals(42, month.days.size)
         assertEquals(TaskCount(done = 1, total = 3), month.taskCountOn(today))
         assertEquals(state.taskCountOn(today.plus(3, DateTimeUnit.DAY)), month.taskCountOn(today.plus(3, DateTimeUnit.DAY)))
@@ -88,7 +88,7 @@ class CalendarStateTest {
         app.store.current.calendarTasksOn(anna.id, today, today).filter { !it.isComplete }.forEach {
             assertTrue(app.challenges.setTaskDone(it.participation.id, it.dayTask.task.id, today, true))
         }
-        val done = app.store.current.calendarUiState(anna.id, today, CalendarMode.DAY, today, TimeZone.UTC).taskCountOn(today)
+        val done = app.store.current.calendarUiState(anna.id, today, CalendarMode.DAY, today, TimeZone.UTC, clock.nowMillis()).taskCountOn(today)
         assertTrue(done.allDone)
         assertEquals("3/3", done.label)
     }
@@ -114,10 +114,98 @@ class CalendarStateTest {
 
     @Test
     fun uiStateHasEventsAndLinkableTasks() {
-        val state = app.store.current.calendarUiState(anna.id, clock.today(), CalendarMode.WEEK, clock.today(), TimeZone.UTC)
+        val state = app.store.current.calendarUiState(anna.id, clock.today(), CalendarMode.WEEK, clock.today(), TimeZone.UTC, clock.nowMillis())
         assertEquals("November 2026", state.copy(mode = CalendarMode.MONTH, anchor = LocalDate(2026, 11, 5)).title)
         assertEquals("Nov – Dec 2026", state.title)
         assertEquals(setOf("Run 5 km", "Stretch", "Read 20 pages"), state.linkable.map { it.title }.toSet())
         assertEquals(setOf("Run", "Read"), state.linkable.map { it.group }.toSet())
+    }
+
+    private val hour = 3_600_000L
+
+    @Test
+    fun trackedTimeShowsInTheCalendar() {
+        val today = clock.today()
+        val yesterday = today.minus(1, DateTimeUnit.DAY)
+        val midnight = today.toEpochDays() * 24 * hour
+        clock.advanceMillis(20 * hour) // 20:00 UTC
+        val run = app.store.current.calendarTasksOn(anna.id, today, today).first { it.title == "Run 5 km" }
+
+        val morning = assertNotNull(
+            app.challenges.addManualEntry(anna.id, run.participation.id, run.dayTask.task.id, today, midnight + 9 * hour, 90 * 60_000L),
+        )
+        // Late on the day before, past midnight, without a challenge.
+        val overnight = assertNotNull(
+            app.challenges.addManualEntry(anna.id, null, null, yesterday, midnight - hour / 2, hour, "Emails"),
+        )
+        val gone = assertNotNull(app.challenges.addManualEntry(anna.id, null, null, today, midnight + 12 * hour, hour, "Lunch"))
+        assertTrue(app.challenges.deleteTimeEntry(gone.id))
+        assertTrue(app.challenges.startTimer(run.participation.id, run.dayTask.task.id, today))
+        clock.advanceMillis(hour / 2)
+
+        val state = app.store.current.calendarUiState(anna.id, today, CalendarMode.WEEK, today, TimeZone.UTC, clock.nowMillis())
+        val onToday = state.trackedOn(today)
+        assertEquals(listOf(overnight.id, morning.id, "running"), onToday.map { it.entry.id })
+
+        val block = onToday.first { it.entry.id == morning.id }
+        assertEquals("Run 5 km", block.title)
+        assertEquals("Run", block.challengeTitle)
+        assertEquals(midnight + 9 * hour, block.startMillis)
+        assertEquals(midnight + 10 * hour + hour / 2, block.endMillis(clock.nowMillis()))
+        assertTrue(block.editable)
+
+        val emails = state.trackedOn(yesterday).single()
+        assertEquals("Emails", emails.title)
+        assertEquals(null, emails.colorIndex, "time without a challenge has no challenge colour")
+
+        val running = onToday.single { it.running }
+        assertTrue(running.endMillis(clock.nowMillis() + hour) > running.startMillis + hour / 2, "the running timer grows")
+
+        // Totals count by the day an entry belongs to, like the statistics.
+        assertEquals(hour, state.trackedMillisOn(yesterday))
+        assertEquals(90 * 60_000L + running.entry.durationMillis, state.trackedMillisOn(today))
+    }
+
+    @Test
+    fun trackedTimeHasTheChallengeColour() {
+        val today = clock.today()
+        clock.advanceMillis(20 * hour)
+        val run = app.store.current.calendarTasksOn(anna.id, today, today).first { it.title == "Run 5 km" }
+        val midnight = today.toEpochDays() * 24 * hour
+        assertNotNull(app.challenges.addManualEntry(anna.id, run.participation.id, run.dayTask.task.id, today, midnight + 9 * hour, hour))
+        app.challenges.setColor(anna.id, run.challenge.id, 7)
+        val state = app.store.current.calendarUiState(anna.id, today, CalendarMode.DAY, today, TimeZone.UTC, clock.nowMillis())
+        assertEquals(7, state.trackedOn(today).single().colorIndex)
+    }
+
+    @Test
+    fun typedInMinutesGetNoSlotButCount() {
+        val today = clock.today()
+        clock.advanceMillis(20 * hour)
+        val run = app.store.current.calendarTasksOn(anna.id, today, today).first { it.title == "Run 5 km" }
+        assertTrue(app.challenges.addManualMinutes(run.participation.id, run.dayTask.task.id, today, 30))
+        val typed = app.store.current.timeEntries.single()
+        assertTrue(typed.untimed)
+
+        fun state() = app.store.current.calendarUiState(anna.id, today, CalendarMode.WEEK, today, TimeZone.UTC, clock.nowMillis())
+        assertTrue(state().trackedOn(today).isEmpty(), "no time of day, so no block")
+        assertEquals(30 * 60_000L, state().trackedMillisOn(today), "still counted for the day")
+
+        // Only reassigning it keeps it without a time of day.
+        val midnight = today.toEpochDays() * 24 * hour
+        clock.advanceMillis(hour)
+        val same = assertNotNull(
+            app.challenges.updateTimeEntry(
+                userId = anna.id, entryId = typed.id, startedAt = typed.startedAt, durationMillis = typed.durationMillis, description = "Intervals",
+            ),
+        )
+        assertTrue(same.untimed)
+
+        // Giving it a real start and end puts it into the calendar.
+        val timed = assertNotNull(
+            app.challenges.updateTimeEntry(userId = anna.id, entryId = typed.id, startedAt = midnight + 7 * hour, durationMillis = 30 * 60_000L),
+        )
+        assertTrue(timed.hasTimeOfDay)
+        assertEquals(listOf(typed.id), state().trackedOn(today).map { it.entry.id })
     }
 }

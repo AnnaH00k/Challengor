@@ -40,6 +40,8 @@ import kotlinx.datetime.toLocalDateTime
 import tech.hookin.challengor.model.TaskLink
 import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.screens.today.LocalFocusLauncher
+import tech.hookin.challengor.ui.screens.today.tracker.EntrySheet
+import tech.hookin.challengor.ui.screens.today.tracker.editEntryDraft
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
@@ -63,6 +65,8 @@ fun CalendarScreen(userId: String, modifier: Modifier = Modifier) {
     var taskDetails by remember { mutableStateOf<CalendarTask?>(null) }
     // The day whose task sheet is open, from its count badge.
     var dayTasks by remember { mutableStateOf<LocalDate?>(null) }
+    // Tracked time that was tapped: edited if it still can be, else its details.
+    var tracked by remember { mutableStateOf<TrackedBlock?>(null) }
     var nowMillis by remember { mutableLongStateOf(viewModel.nowMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -96,6 +100,7 @@ fun CalendarScreen(userId: String, modifier: Modifier = Modifier) {
         onOpenEvent = { sheet = SheetTarget.Existing(it.event.id, it.firstDay) },
         onOpenDay = viewModel::openDay,
         onOpenDayTasks = { dayTasks = it },
+        onOpenTracked = { tracked = it },
     )
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -148,6 +153,30 @@ fun CalendarScreen(userId: String, modifier: Modifier = Modifier) {
             ),
             onDismiss = { dayTasks = null },
         )
+    }
+    tracked?.let { block ->
+        if (block.editable && !block.running) {
+            EntrySheet(
+                title = "Edit tracked time",
+                initial = remember(block.entry.id) { editEntryDraft(block.entry, block.task) },
+                today = state.today,
+                tasksOn = viewModel::tasksOn,
+                problemWith = viewModel::problemWith,
+                onSave = { task, description, date, startedAt, duration ->
+                    viewModel.updateEntry(block.entry.id, task, description, date, startedAt, duration)
+                },
+                onDismiss = { tracked = null },
+                onDelete = { viewModel.deleteEntry(block.entry.id) },
+            )
+        } else {
+            TrackedEntrySheet(
+                block = block,
+                nowMillis = nowMillis,
+                timeZone = state.timeZone,
+                onStop = if (block.running) ({ viewModel.stopTimer(); tracked = null }) else null,
+                onDismiss = { tracked = null },
+            )
+        }
     }
     taskDetails?.let { selected ->
         // Follow the live state, so ticking it off shows right away.

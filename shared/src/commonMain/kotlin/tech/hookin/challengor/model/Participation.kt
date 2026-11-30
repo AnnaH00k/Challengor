@@ -18,6 +18,8 @@ data class Participation(
     val catchUp: CatchUpMode = CatchUpMode.OFF,
     /** The participant's own reminders for this challenge. Off by default; the morning overview covers all challenges. */
     val reminders: ReminderSettings = ReminderSettings(),
+    /** The participant's own colour for this challenge, an index into the app's challenge palette; `null` = automatic. */
+    val colorIndex: Int? = null,
 )
 
 /**

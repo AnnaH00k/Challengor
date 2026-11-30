@@ -8,6 +8,9 @@ import kotlinx.datetime.TimeZone
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.EventInput
 import tech.hookin.challengor.data.LocalState
+import tech.hookin.challengor.data.timeEntryProblem
+import tech.hookin.challengor.ui.screens.today.tracker.TrackerTask
+import tech.hookin.challengor.ui.screens.today.tracker.trackerTasksOn
 import tech.hookin.challengor.model.CalendarEvent
 import tech.hookin.challengor.model.TaskLink
 import tech.hookin.challengor.ui.WhileShown
@@ -22,7 +25,7 @@ class CalendarViewModel(
     private val view = MutableStateFlow(View(CalendarMode.WEEK, container.clock.today()))
 
     private fun build(state: LocalState, view: View) =
-        state.calendarUiState(userId, container.clock.today(), view.mode, view.anchor, TimeZone.currentSystemDefault())
+        state.calendarUiState(userId, container.clock.today(), view.mode, view.anchor, TimeZone.currentSystemDefault(), container.clock.nowMillis())
 
     val uiState = uiStateOf(
         combine(container.store.state, view, ::build),
@@ -67,6 +70,36 @@ class CalendarViewModel(
         } else {
             container.challenges.setTaskDone(task.participation.id, t.id, task.date, done)
         }
+    }
+
+    /** The tasks a tracked entry of [date] can be assigned to, as in the tracker. */
+    fun tasksOn(date: LocalDate): List<TrackerTask> =
+        container.store.current.trackerTasksOn(userId, date, container.clock.today())
+
+    /** Why these times can't be saved, or `null`. */
+    fun problemWith(startedAt: Long, durationMillis: Long): String? =
+        if (durationMillis == 0L) "The end must be after the start" else timeEntryProblem(startedAt, durationMillis, nowMillis())
+
+    /** Saves a tracked entry changed in the calendar; `false` if it couldn't be saved. */
+    fun updateEntry(entryId: String, task: TrackerTask?, description: String, date: LocalDate, startedAt: Long, durationMillis: Long): Boolean =
+        container.challenges.updateTimeEntry(
+            userId = userId,
+            entryId = entryId,
+            startedAt = startedAt,
+            durationMillis = durationMillis,
+            taskTemplateId = task?.taskId,
+            participationId = task?.participationId,
+            date = date,
+            unassign = task == null,
+            description = description,
+        ) != null
+
+    fun deleteEntry(entryId: String) {
+        container.challenges.deleteTimeEntry(entryId)
+    }
+
+    fun stopTimer() {
+        container.challenges.stopTimer(userId)
     }
 
     /** Starts tracking time for a linked task; `false` if that day can't be edited. */

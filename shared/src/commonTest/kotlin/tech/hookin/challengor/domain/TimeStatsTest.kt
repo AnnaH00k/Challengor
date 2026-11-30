@@ -4,6 +4,7 @@ import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.model.TimeEntry
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -104,5 +105,74 @@ class TimeStatsTest {
             keyOf = { if (it.taskTemplateId == "journal") byTask(it) else null },
         )
         assertEquals(10 * minute, stats.total)
+    }
+
+    @Test
+    fun customRangesGetDailyOrMonthlyBars() {
+        val entries = listOf(
+            entry("a", LocalDate(2026, 11, 3), 30),
+            entry("b", LocalDate(2026, 11, 20), 60, task = "read"),
+            entry("c", LocalDate(2026, 12, 2), 15),
+        )
+        val month = TimeStatsCalculator.calculateRange(entries, DateWindow(LocalDate(2026, 11, 3), LocalDate(2026, 12, 2)), byTask)
+        assertNull(month.period)
+        assertEquals(StatsBucket.DAY, month.bucket)
+        assertEquals(30, month.bars.size)
+        assertEquals(105 * minute, month.total)
+
+        // Longer than 62 days: a bar per month, the first and last cut to the range.
+        val long = TimeStatsCalculator.calculateRange(entries, DateWindow(LocalDate(2026, 10, 15), LocalDate(2026, 12, 31)), byTask)
+        assertEquals(StatsBucket.MONTH, long.bucket)
+        assertEquals(listOf(LocalDate(2026, 10, 15), LocalDate(2026, 11, 1), LocalDate(2026, 12, 1)), long.bars.map { it.range.start })
+        assertEquals(90 * minute, long.bars[1].total)
+
+        val day = TimeStatsCalculator.calculateRange(entries, DateWindow(LocalDate(2026, 11, 3), LocalDate(2026, 11, 3)), byTask)
+        assertEquals(StatsBucket.NONE, day.bucket)
+        assertTrue(day.bars.isEmpty())
+    }
+
+    @Test
+    fun customRangeOfAWeekMatchesTheWeek() {
+        val anchor = LocalDate(2026, 11, 25)
+        val entries = listOf(entry("a", LocalDate(2026, 11, 23), 30), entry("b", LocalDate(2026, 11, 29), 45, task = "read"))
+        val week = TimeStatsCalculator.calculate(entries, StatsPeriod.WEEK, anchor, byTask)
+        val custom = TimeStatsCalculator.calculateRange(entries, StatsPeriod.WEEK.rangeContaining(anchor), byTask)
+        assertEquals(week.total, custom.total)
+        assertEquals(week.bars, custom.bars)
+        assertEquals(StatsPeriod.WEEK, week.period)
+    }
+
+    @Test
+    fun pinnedColoursWinAndTheOthersAvoidThem() {
+        val entries = listOf(entry("a", LocalDate(2026, 11, 23), 30), entry("b", LocalDate(2026, 11, 23), 45, task = "read"))
+        val stats = TimeStatsCalculator.calculate(entries, StatsPeriod.DAY, LocalDate(2026, 11, 23), byTask, colorIndex = mapOf("read" to 0))
+        assertEquals(mapOf("read" to 0, "journal" to 1), stats.groups.associate { it.id to it.colorIndex })
+    }
+
+    @Test
+    fun presetsResolveFromToday() {
+        val today = LocalDate(2026, 11, 30) // a Monday
+        assertEquals(DateWindow(LocalDate(2026, 11, 23), LocalDate(2026, 11, 29)), RangePreset.LAST_WEEK.range(today))
+        assertEquals(DateWindow(LocalDate(2026, 10, 1), LocalDate(2026, 10, 31)), RangePreset.LAST_MONTH.range(today))
+        assertEquals(DateWindow(LocalDate(2026, 11, 1), LocalDate(2026, 11, 30)), RangePreset.LAST_30_DAYS.range(today))
+        assertEquals(DateWindow(LocalDate(2026, 11, 29), LocalDate(2026, 11, 29)), RangePreset.YESTERDAY.range(today))
+    }
+
+    @Test
+    fun onlyEntriesWithATimeOfDayHaveOne() {
+        val day = LocalDate(2026, 11, 30)
+        val timer = TimeEntry("t", "p1", "journal", day, startedAt = 1_000, durationMillis = 600_000, updatedAt = 601_000)
+        val byHand = timer.copy(id = "h", manual = true, updatedAt = 900_000)
+        val typed = timer.copy(id = "m", manual = true, untimed = true, updatedAt = 1_000)
+        // Typed in before the flag existed: logged at its start, so it would end after it was logged.
+        val legacy = timer.copy(id = "l", manual = true, updatedAt = 1_000)
+        assertTrue(timer.hasTimeOfDay)
+        assertTrue(byHand.hasTimeOfDay)
+        assertFalse(typed.hasTimeOfDay)
+        assertFalse(legacy.hasTimeOfDay)
+
+        // Without a time of day, the time still counts in the statistics.
+        val stats = TimeStatsCalculator.calculate(listOf(timer, typed), StatsPeriod.DAY, day, byTask)
+        assertEquals(1_200_000L, stats.total)
     }
 }

@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalTime::class)
+
 package tech.hookin.challengor.ui.screens.calendar
 
 import kotlinx.datetime.DateTimeUnit
@@ -11,6 +13,15 @@ import tech.hookin.challengor.data.LocalState
 import tech.hookin.challengor.data.calendarEventsOf
 import tech.hookin.challengor.data.challenge
 import tech.hookin.challengor.data.tasksOf
+import tech.hookin.challengor.data.canEditTimeEntry
+import tech.hookin.challengor.data.runningTimerOf
+import tech.hookin.challengor.data.timeEntriesOfUser
+import tech.hookin.challengor.domain.dayBounds
+import tech.hookin.challengor.model.TimeEntry
+import tech.hookin.challengor.ui.screens.stats.NO_CHALLENGE_TITLE
+import tech.hookin.challengor.ui.screens.stats.RUNNING_ENTRY_ID
+import tech.hookin.challengor.ui.screens.today.tracker.TrackerLookup
+import tech.hookin.challengor.ui.screens.today.tracker.TrackerTask
 import tech.hookin.challengor.domain.DateWindow
 import tech.hookin.challengor.domain.EventOccurrence
 import tech.hookin.challengor.domain.canEditDay
@@ -23,6 +34,7 @@ import tech.hookin.challengor.ui.screens.today.DayTask
 import tech.hookin.challengor.ui.screens.today.dayTasksOf
 import tech.hookin.challengor.ui.utils.monthName
 import tech.hookin.challengor.ui.utils.monthShort
+import kotlin.time.ExperimentalTime
 
 enum class CalendarMode(val label: String) {
     DAY("Day"),
@@ -47,6 +59,34 @@ data class CalendarTask(
 
     /** Ticking it off from the calendar; timed tasks are done by logging time, so they open the timer instead. */
     val checkable: Boolean get() = editable && !dayTask.task.timed
+}
+
+/**
+ * Time the user tracked, with the tracker or a task's timer, as a block in the calendar. [running] is the
+ * timer still going: its [entry] is a stand-in that ends when the state was built; the grid lets it grow.
+ */
+data class TrackedBlock(
+    val entry: TimeEntry,
+    /** The task it counts for, `null` for time without a challenge. */
+    val task: TrackerTask?,
+    val running: Boolean,
+    /** It can still be changed or deleted (its day isn't locked). */
+    val editable: Boolean,
+) {
+    /** The task, or what was typed for time without a challenge. */
+    val title: String get() = task?.title ?: entry.description.ifBlank { NO_CHALLENGE_TITLE }
+
+    /** The challenge's title, `null` for time without a challenge. */
+    val challengeTitle: String? get() = task?.challengeTitle
+
+    /** Index into the challenge palette; `null` for time without a challenge. */
+    val colorIndex: Int? get() = task?.colorIndex
+
+    val startMillis: Long get() = entry.startedAt
+
+    /** When it ended, or for the running timer [nowMillis]. */
+    fun endMillis(nowMillis: Long): Long =
+        if (running) maxOf(nowMillis, entry.startedAt) else entry.startedAt + entry.durationMillis
 }
 
 /** A task the user may link an event to, for the event sheet's picker. */
@@ -82,7 +122,20 @@ data class CalendarUiState(
     val linkable: List<LinkableTask> = emptyList(),
     /** The user's events by id, for opening one. */
     val events: Map<String, CalendarEvent> = emptyMap(),
+    /** Time tracked within the shown days whose time of day is known, oldest first. */
+    val tracked: List<TrackedBlock> = emptyList(),
+    /** All time tracked per day, also what was only typed in as minutes, as in the statistics. */
+    val trackedMillisByDate: Map<LocalDate, Long> = emptyMap(),
 ) {
+    /** Tracked time that overlaps [date]; an entry past midnight shows on both days. */
+    fun trackedOn(date: LocalDate): List<TrackedBlock> {
+        val (start, end) = dayBounds(date, timeZone)
+        return tracked.filter { overlaps(it, start.toEpochMilliseconds(), end.toEpochMilliseconds()) }
+    }
+
+    /** Time tracked for [date], counted like in the statistics: by the day an entry belongs to. */
+    fun trackedMillisOn(date: LocalDate): Long = trackedMillisByDate[date] ?: 0L
+
     fun occurrencesOn(date: LocalDate): List<EventOccurrence> = occurrences.filter { it.covers(date) }
 
     fun tasksOn(date: LocalDate): List<CalendarTask> = tasksByDate[date].orEmpty()
@@ -165,6 +218,62 @@ fun LocalState.linkableTasksOf(userId: String, today: LocalDate): List<LinkableT
     }
 }
 
+private fun overlaps(block: TrackedBlock, fromMillis: Long, toMillis: Long): Boolean {
+    val end = block.entry.startedAt + block.entry.durationMillis
+    // A block of no length still shows where it started.
+    return block.startMillis < toMillis && (end > fromMillis || (end == block.startMillis && block.startMillis >= fromMillis))
+}
+
+/**
+ * The time [userId] tracked between [from] and [to] (both days included in [timeZone]): their time
+ * entries and the running timer, each with the task it counts for and its colour, oldest first.
+ * Minutes that were only typed in have no time of day, so they get no block (see [TimeEntry.hasTimeOfDay]).
+ */
+fun LocalState.trackedBlocksOf(
+    userId: String,
+    from: LocalDate,
+    to: LocalDate,
+    timeZone: TimeZone,
+    today: LocalDate,
+    nowMillis: Long,
+): List<TrackedBlock> {
+    val lookup = TrackerLookup(this, userId)
+    fun taskOf(participationId: String?, taskId: String?): TrackerTask? =
+        if (participationId != null && taskId != null) lookup.taskOf(participationId, taskId) else null
+
+    val entries = timeEntriesOfUser(userId).filter { it.hasTimeOfDay }.map { entry ->
+        TrackedBlock(entry, taskOf(entry.participationId, entry.taskTemplateId), running = false, editable = canEditTimeEntry(entry, userId, today, nowMillis))
+    }
+    val running = runningTimerOf(userId)?.let { timer ->
+        val entry = TimeEntry(
+            id = RUNNING_ENTRY_ID,
+            participationId = timer.participationId,
+            taskTemplateId = timer.taskTemplateId,
+            date = timer.date,
+            startedAt = timer.startedAt,
+            durationMillis = (nowMillis - timer.startedAt).coerceAtLeast(0),
+            updatedAt = nowMillis,
+            userId = timer.userId,
+            description = timer.description,
+        )
+        TrackedBlock(entry, taskOf(timer.participationId, timer.taskTemplateId), running = true, editable = false)
+    }
+    val fromMillis = dayBounds(from, timeZone).first.toEpochMilliseconds()
+    val toMillis = dayBounds(to, timeZone).second.toEpochMilliseconds()
+    return (entries + listOfNotNull(running))
+        .filter { overlaps(it, fromMillis, toMillis) }
+        .sortedBy { it.startMillis }
+}
+
+/** All time [userId] tracked per day of [window], counted by the day an entry belongs to, incl. the running timer. */
+fun LocalState.trackedMillisByDate(userId: String, window: DateWindow, nowMillis: Long): Map<LocalDate, Long> {
+    val running = runningTimerOf(userId)?.let { it.date to (nowMillis - it.startedAt).coerceAtLeast(0) }
+    return (timeEntriesOfUser(userId).map { it.date to it.durationMillis } + listOfNotNull(running))
+        .filter { (date, _) -> date in window }
+        .groupBy({ it.first }, { it.second })
+        .mapValues { (_, list) -> list.sum() }
+}
+
 /** Builds the Calendar tab's state for [userId]. */
 fun LocalState.calendarUiState(
     userId: String,
@@ -172,6 +281,7 @@ fun LocalState.calendarUiState(
     mode: CalendarMode,
     anchor: LocalDate,
     timeZone: TimeZone,
+    nowMillis: Long,
 ): CalendarUiState {
     val days = visibleDays(mode, anchor)
     val events = calendarEventsOf(userId)
@@ -185,5 +295,7 @@ fun LocalState.calendarUiState(
         tasksByDate = days.associateWith { calendarTasksOn(userId, it, today) },
         linkable = linkableTasksOf(userId, today),
         events = events.associateBy { it.id },
+        tracked = trackedBlocksOf(userId, days.first(), days.last(), timeZone, today, nowMillis),
+        trackedMillisByDate = trackedMillisByDate(userId, DateWindow(days.first(), days.last()), nowMillis),
     )
 }
