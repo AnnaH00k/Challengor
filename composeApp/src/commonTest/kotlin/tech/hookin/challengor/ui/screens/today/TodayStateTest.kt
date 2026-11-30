@@ -56,6 +56,41 @@ class TodayStateTest {
     }
 
     @Test
+    fun finishedChecklistsMoveToTheDoneSection() {
+        assertNotNull(
+            container.challenges.create(
+                ChallengeDraft(title = "Read", topicsInput = "Mind", timing = Timing.Relative(5), tasks = mapOf(null to listOf(TaskDraft("Read")))),
+                anna.id,
+            ),
+        )
+        val day = clock.today()
+        val start = stateOn(day)
+        assertEquals(2, start.open.size)
+        assertTrue(start.finished.isEmpty())
+        assertFalse(start.allDayDone)
+
+        val run = start.active.single { it.challenge.id == challenge.id }
+        assertTrue(container.challenges.setTaskDone(run.participation.id, run.tasks.single().task.id, day, true))
+        val half = stateOn(day)
+        assertEquals(listOf(challenge.id), half.finished.map { it.challenge.id })
+        assertEquals(1, half.open.size)
+        assertFalse(half.allDayDone)
+
+        val read = half.open.single()
+        assertTrue(container.challenges.setTaskDone(read.participation.id, read.tasks.single().task.id, day, true))
+        val done = stateOn(day)
+        assertTrue(done.open.isEmpty())
+        assertEquals(2, done.finished.size)
+        assertTrue(done.allDayDone)
+    }
+
+    @Test
+    fun anotherTreatIsAlwaysDifferent() {
+        val first = tech.hookin.challengor.data.randomTreat()
+        repeat(50) { assertTrue(tech.hookin.challengor.data.randomTreat(except = first) != first) }
+    }
+
+    @Test
     fun futureDayIsShownReadOnly() {
         val day = assertNotNull(stateOn(LocalDate(2026, 1, 5)).active.singleOrNull())
         assertEquals(challenge.id, day.challenge.id)

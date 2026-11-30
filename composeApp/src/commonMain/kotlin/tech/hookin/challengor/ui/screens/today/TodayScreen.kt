@@ -13,6 +13,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
+import com.adamglin.phosphoricons.regular.CaretDown
 import com.adamglin.phosphoricons.regular.CheckCircle
 import com.adamglin.phosphoricons.regular.ShareNetwork
 import androidx.compose.foundation.layout.widthIn
@@ -78,6 +84,7 @@ import tech.hookin.challengor.ui.components.RewardedPlacement
 import tech.hookin.challengor.ui.components.SectionTitle
 import tech.hookin.challengor.ui.components.diary.DayDiaryRow
 import tech.hookin.challengor.ui.components.diary.DiaryActions
+import tech.hookin.challengor.ui.components.gamification.DayCompleteCelebration
 import tech.hookin.challengor.ui.components.gamification.StreakChip
 import tech.hookin.challengor.ui.components.gamification.StreakSheet
 import tech.hookin.challengor.ui.components.gamification.StreakWeekStrip
@@ -214,6 +221,24 @@ private fun ChecklistMode(
     onHideAds: () -> Unit,
     onOpenStreak: () -> Unit,
 ) {
+    // Finished checklists are tucked away under a "Done" header; open or closed stays across days.
+    var doneExpanded by rememberSaveable { mutableStateOf(false) }
+
+    // Celebrate whenever the shown day turns complete: ticking the last task, again after un-ticking,
+    // on past days too. Opening the tab on, or swiping to, a day that is already complete does not count.
+    var celebrate by remember { mutableStateOf(false) }
+    var lastSeen by remember { mutableStateOf<Pair<LocalDate, Boolean>?>(null) }
+    LaunchedEffect(uiState.selectedDate, uiState.allDayDone) {
+        val before = lastSeen
+        if (uiState.allDayDone && before != null && before.first == uiState.selectedDate && !before.second) {
+            celebrate = true
+        }
+        lastSeen = uiState.selectedDate to uiState.allDayDone
+    }
+    if (celebrate) {
+        DayCompleteCelebration(isToday = uiState.isTodaySelected, onDismiss = { celebrate = false })
+    }
+
     Box(modifier = daySwipe.fillMaxSize()) {
         AnimatedContent(
             targetState = uiState,
@@ -230,7 +255,11 @@ private fun ChecklistMode(
                     alpha = 1f - (abs(dragOffset.value) / size.width).coerceAtMost(0.4f)
                 },
             ) {
-                dayContent(state, viewModel, onOpenChallenge, onCreate, onExplore, onShareDay, adFree, onHideAds, onOpenStreak)
+                dayContent(
+                    state, viewModel, onOpenChallenge, onCreate, onExplore, onShareDay, adFree, onHideAds, onOpenStreak,
+                    doneExpanded = doneExpanded,
+                    onToggleDone = { doneExpanded = !doneExpanded },
+                )
             }
         }
     }
@@ -258,6 +287,8 @@ private fun LazyListScope.dayContent(
     adFree: Boolean,
     onHideAds: () -> Unit,
     onOpenStreak: () -> Unit,
+    doneExpanded: Boolean,
+    onToggleDone: () -> Unit,
 ) {
     if (state.isEmpty) {
         item {
@@ -322,20 +353,42 @@ private fun LazyListScope.dayContent(
         }
     }
 
-    state.active.forEach { item ->
-        item(key = item.participation.id) {
-            ChecklistCard(
-                item = item,
+    @Composable
+    fun LazyItemScope.DayCard(item: DayChecklist) {
+        ChecklistCard(
+            item = item,
+            isToday = state.isTodaySelected,
+            onOpen = { onOpenChallenge(item.challenge.id) },
+            onToggle = { taskId, done -> viewModel.setDone(item.participation.id, taskId, item.date, done) },
+            onLogAmount = { taskId, amount -> viewModel.logAmount(item.participation.id, taskId, item.date, amount) },
+            onShare = { onShareDay(item.participation.id, item.date) },
+            timer = viewModel.timerActions(item.participation.id, item.date),
+            diary = if (item.editable) viewModel.diaryActions(item.participation.id, item.date) else null,
+            modifier = Modifier.animateItem(),
+        )
+    }
+
+    state.open.forEach { item ->
+        // Same key in both sections, so a card glides between them when it is ticked off or reopened.
+        item(key = item.participation.id) { DayCard(item) }
+        adAfter(item.participation.id)
+    }
+
+    if (state.finished.isNotEmpty()) {
+        item(key = "done-header") {
+            DoneHeader(
+                count = state.finished.size,
                 isToday = state.isTodaySelected,
-                onOpen = { onOpenChallenge(item.challenge.id) },
-                onToggle = { taskId, done -> viewModel.setDone(item.participation.id, taskId, item.date, done) },
-                onLogAmount = { taskId, amount -> viewModel.logAmount(item.participation.id, taskId, item.date, amount) },
-                onShare = { onShareDay(item.participation.id, item.date) },
-                timer = viewModel.timerActions(item.participation.id, item.date),
-                diary = if (item.editable) viewModel.diaryActions(item.participation.id, item.date) else null,
+                expanded = doneExpanded,
+                onToggle = onToggleDone,
+                modifier = Modifier.animateItem(),
             )
         }
-        adAfter(item.participation.id)
+        if (doneExpanded) {
+            state.finished.forEach { item ->
+                item(key = item.participation.id) { DayCard(item) }
+            }
+        }
     }
 
     if (state.upcoming.isNotEmpty()) {
@@ -392,23 +445,39 @@ private fun ChecklistCard(
     timer: TimerActions? = null,
     diary: DiaryActions? = null,
     onShare: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
+    // A finished day sits lower and in a softer tint, so it reads as checked off.
+    val finished = item.allDone
     OnCard {
         Card(
             onClick = onOpen,
-            modifier = Modifier.fillMaxWidth().neumorphic(CardDefaults.shape),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            modifier = modifier.fillMaxWidth().neumorphic(CardDefaults.shape, elevation = if (finished) 2.dp else 6.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = if (finished) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+                contentColor = if (finished) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+            ),
             elevation = CardDefaults.cardElevation(0.dp),
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // Only today's part: the whole goal and overall progress live on the challenge page.
-                Text(
-                    text = item.challenge.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (finished) {
+                        Icon(
+                            PhosphorIcons.Regular.CheckCircle,
+                            contentDescription = "Done",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    Text(
+                        text = item.challenge.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Text(
                     text = subtitle ?: "Day ${item.dayNumber} of ${item.progress.days.size}",
                     style = MaterialTheme.typography.labelMedium,
@@ -442,6 +511,35 @@ private fun ChecklistCard(
                 )
             }
         }
+    }
+}
+
+/** The collapsible header of the day's finished checklists. */
+@Composable
+private fun DoneHeader(count: Int, isToday: Boolean, expanded: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "done-caret")
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle)
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(PhosphorIcons.Regular.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Text(
+            if (isToday) "Done today ($count)" else "Done ($count)",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            PhosphorIcons.Regular.CaretDown,
+            contentDescription = if (expanded) "Hide finished challenges" else "Show finished challenges",
+            tint = MaterialTheme.colorScheme.onBackground,
+            modifier = Modifier.rotate(rotation),
+        )
     }
 }
 

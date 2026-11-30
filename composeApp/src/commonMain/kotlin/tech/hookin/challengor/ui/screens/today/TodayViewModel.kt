@@ -107,6 +107,15 @@ data class TodayUiState(
     val tasksDone: Int get() = active.sumOf { item -> item.tasks.count { it.isComplete } }
     val tasksTotal: Int get() = active.sumOf { it.tasks.size }
 
+    /** Checklists still to do, and rest days (nothing to tick); shown first. */
+    val open: List<DayChecklist> get() = active.filterNot { it.allDone }
+
+    /** Checklists ticked off completely; tucked away in the collapsible "Done" section. */
+    val finished: List<DayChecklist> get() = active.filter { it.allDone }
+
+    /** Every task of the day is done, which is worth a celebration. */
+    val allDayDone: Boolean get() = tasksTotal > 0 && tasksDone == tasksTotal
+
     /** Not taking part in any challenge yet. */
     val isEmpty: Boolean get() = !hasParticipations
 }
