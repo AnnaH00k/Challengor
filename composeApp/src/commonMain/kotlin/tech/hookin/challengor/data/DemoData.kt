@@ -10,23 +10,30 @@ import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
+import tech.hookin.challengor.domain.fallsOn
+import tech.hookin.challengor.domain.tasksForDay
+import tech.hookin.challengor.model.CalendarEvent
 import tech.hookin.challengor.model.CameraFacing
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.DayNote
 import tech.hookin.challengor.model.MILLIS_PER_MINUTE
 import tech.hookin.challengor.model.Participation
+import tech.hookin.challengor.model.Recurrence
 import tech.hookin.challengor.model.Role
 import tech.hookin.challengor.model.RunningTimer
 import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.StreakFreeze
+import tech.hookin.challengor.model.TaskLink
 import tech.hookin.challengor.model.TaskCompletion
 import tech.hookin.challengor.model.TaskTemplate
+import tech.hookin.challengor.model.completionId
 import tech.hookin.challengor.model.TimeEntry
 import tech.hookin.challengor.model.Timing
 import tech.hookin.challengor.model.Visibility
 import tech.hookin.challengor.model.WorkTimelapse
 import kotlin.random.Random
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 
 /**
  * A made-up user, "Mia", who has used the app regularly for the past year. For demos and
@@ -50,6 +57,16 @@ object DemoData {
 
     /** A collage video of the journey's photos (made by the platform seeder, which knows the photo ids). */
     const val COLLAGE_ID = "demo-collage"
+
+    /** Mia's own day-plan challenge, with repeating tasks above the per-day to-dos. */
+    const val SPANISH_ID = "demo-spanish-30"
+    const val SPANISH_RUN_ID = "demo-run-spanish"
+
+    /** Coral in the challenge palette: Mia picked her own colour for Spanish. */
+    private const val SPANISH_COLOR = 5
+
+    /** Days back from today that the calendar screenshot shows the week of, so it has days with tracked time. */
+    const val CALENDAR_DAYS_BACK = 3
 
     enum class PhotoTheme { OUTDOORS, READING, WRITING, ADVENTURE, STRETCH, CITY }
 
@@ -111,10 +128,23 @@ object DemoData {
             position = 0,
             updatedAt = stretch.createdAt,
         )
+        val spanishCreated = today.minus(DatePeriod(days = 10))
+        val spanish = Challenge(
+            id = SPANISH_ID,
+            creatorId = USER_ID,
+            title = "Spanish in 30 days",
+            description = "A short lesson every day, a new topic each day, and lots of flashcards. ¡Vamos!",
+            topics = listOf("languages", "learning"),
+            visibility = Visibility.PUBLIC,
+            scheduleMode = ScheduleMode.DAY_PLAN,
+            timing = Timing.Relative(30),
+            createdAt = at(spanishCreated, 20, 40),
+            updatedAt = at(spanishCreated, 21, 10),
+        )
         state = state.copy(
             accounts = state.accounts + mia,
-            challenges = state.challenges + stretch,
-            tasks = state.tasks + stretchTask,
+            challenges = state.challenges + stretch + spanish,
+            tasks = state.tasks + stretchTask + spanishTasks(spanish.createdAt),
             currentUserId = USER_ID,
         )
 
@@ -209,6 +239,12 @@ object DemoData {
                 // No photos: its sessions are filmed instead (the work timelapse).
                 notes = writingNotes, noteChance = 0.2, theme = null, photoChance = 0.0,
             ),
+            // Mia's own day plan, started a week and a half ago, with a photo of her notes now and then; today's lesson is still to do.
+            Run(
+                SPANISH_RUN_ID, SPANISH_ID, today.minus(DatePeriod(days = 9)), 30,
+                chance = { d -> if (d == today) 0.0 else usual(d) },
+                notes = spanishNotes, noteChance = 0.35, theme = PhotoTheme.READING, photoChance = 0.3,
+            ),
         )
 
         val participations = mutableListOf<Participation>()
@@ -230,18 +266,21 @@ object DemoData {
                 joinedAt = joinedAt,
                 updatedAt = run.leftOn?.let { at(it, 20, 15) } ?: joinedAt,
                 left = run.leftOn != null,
+                colorIndex = if (run.id == SPANISH_RUN_ID) SPANISH_COLOR else null,
             )
             val lastDay = minOf(run.end, today, run.leftOn?.minus(DatePeriod(days = 1)) ?: run.end)
             var date = run.start
             while (date <= lastDay) {
                 val dayIndex = run.start.daysUntil(date)
-                val todays = tasks.filter {
-                    if (challenge.scheduleMode == ScheduleMode.DAILY_REPEAT) it.dayIndex == null else it.dayIndex == dayIndex
-                }
+                // Repeating tasks (also those of a day plan) only on the days their rule puts them.
+                val todays = tasksForDay(challenge.scheduleMode, tasks, dayIndex)
+                    .filter { it.dayIndex != null || it.recurrence.fallsOn(date) }
                 val chance = if (isOff(date)) 0.0 else run.chance(date)
                 // Reading happens in the evening, everything else whenever the day allows.
                 val hour = if (run.challengeId == "sample-read-366") random.nextInt(20, 23) else random.nextInt(7, 21)
+                // Nothing today is logged later than now; each run a little earlier than the one before.
                 val doneAt = at(date, hour, random.nextInt(0, 60))
+                    .let { if (date == today) minOf(it, now - (15 + 35 * runs.indexOf(run)) * MILLIS_PER_MINUTE) else it }
                 var anyDone = false
                 var allDone = todays.isNotEmpty()
                 for (task in todays) {
@@ -323,7 +362,13 @@ object DemoData {
             )
         }
 
+        // Today's writing is untouched, so focus mode and the tracker start it from zero.
+        timeEntries.removeAll { it.participationId == WRITING_RUN_ID && it.date == today }
+        completions.removeAll { it.participationId == WRITING_RUN_ID && it.date == today }
+        timeEntries += unassignedTime(today, now, ::at)
+
         state = state.copy(
+            calendarEvents = calendarEvents(today, timeZone, now),
             // The writing round first: on Today it leads with its timer and camera buttons.
             participations = state.participations + participations.sortedBy { it.id != WRITING_RUN_ID },
             completions = completions,
@@ -338,6 +383,124 @@ object DemoData {
         )
         return Result(state, photos)
     }
+
+    /** The day plan of [SPANISH_ID]: two repeating tasks, then a topic per day. */
+    private fun spanishTasks(createdAt: Long): List<TaskTemplate> {
+        fun task(id: String, dayIndex: Int?, title: String, position: Int, recurrence: Recurrence? = null, timed: Boolean = false, target: Int? = null) =
+            TaskTemplate(
+                id = "$SPANISH_ID-$id", challengeId = SPANISH_ID, dayIndex = dayIndex, title = title, position = position,
+                updatedAt = createdAt, target = target, unit = if (timed) "min" else null, timed = timed, recurrence = recurrence,
+            )
+        val repeating = listOf(
+            task("lesson", null, "Language app lesson", 0, Recurrence.Daily, timed = true, target = 15),
+            task("flashcards", null, "Review flashcards", 1, Recurrence.Weekdays(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY))),
+        )
+        val days = (0 until 30).flatMap { day ->
+            val topic = spanishTopics[day % spanishTopics.size]
+            listOfNotNull(
+                task("d$day-topic", day, if (day % 7 == 6) "Review the week, out loud" else "Learn: $topic", 0),
+                if (day % 3 == 1) task("d$day-listen", day, "Listen to a podcast episode", 1) else null,
+                if (day % 4 == 2) task("d$day-write", day, "Write 5 sentences about your day", 2) else null,
+            )
+        }
+        return repeating + days
+    }
+
+    /**
+     * Time without a challenge, typed into the tracker: emails, the tax return, guitar. Only on past
+     * days and earlier today, all with a time of day so they show in the calendar.
+     */
+    private fun unassignedTime(today: LocalDate, now: Long, at: (LocalDate, Int, Int) -> Long): List<TimeEntry> {
+        val random = Random(SEED + 1)
+        val entries = mutableListOf<TimeEntry>()
+        for (back in 20 downTo 0) {
+            val date = today.minus(DatePeriod(days = back))
+            val weekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
+            val plan = buildList {
+                if (!weekend) add(Triple("Emails", 9, 20 + random.nextInt(0, 25)))
+                when (date.dayOfWeek) {
+                    DayOfWeek.TUESDAY, DayOfWeek.THURSDAY -> add(Triple("Tax return", 14, 40 + random.nextInt(0, 50)))
+                    DayOfWeek.WEDNESDAY -> add(Triple("Budget planning", 16, 30 + random.nextInt(0, 20)))
+                    DayOfWeek.SATURDAY, DayOfWeek.SUNDAY -> add(Triple("Guitar practice", 11, 25 + random.nextInt(0, 30)))
+                    else -> {}
+                }
+            }
+            for ((title, hour, minutes) in plan) {
+                val start = at(date, hour, random.nextInt(0, 30))
+                val end = start + minutes * MILLIS_PER_MINUTE
+                if (end > now) continue
+                entries += TimeEntry(
+                    id = "demo-free:$title:$date",
+                    date = date,
+                    startedAt = start,
+                    durationMillis = minutes * MILLIS_PER_MINUTE,
+                    updatedAt = end,
+                    userId = USER_ID,
+                    description = title,
+                )
+            }
+        }
+        return entries
+    }
+
+    /**
+     * Mia's calendar: weekly writing slots linked to the writing task, a seminar and yoga, and a few
+     * one-off plans in the week the calendar screenshot shows (see [CALENDAR_DAYS_BACK]).
+     */
+    @OptIn(ExperimentalTime::class)
+    private fun calendarEvents(today: LocalDate, timeZone: TimeZone, now: Long): List<CalendarEvent> {
+        fun instant(date: LocalDate, hour: Int, minute: Int = 0) = Instant.fromEpochMilliseconds(millisOf(date, hour, minute, timeZone))
+        fun allDay(date: LocalDate) = Instant.fromEpochMilliseconds(millisOf(date, 0, 0, TimeZone.UTC))
+        val shown = today.minus(DatePeriod(days = CALENDAR_DAYS_BACK))
+        val monday = shown.minus(DatePeriod(days = shown.dayOfWeek.ordinal))
+        val firstMonday = monday.minus(DatePeriod(days = 14))
+        fun weekly(id: String, title: String, days: Set<DayOfWeek>, hour: Int, minute: Int, minutes: Int, color: Int?, link: TaskLink? = null) =
+            CalendarEvent(
+                id = "demo-event-$id",
+                ownerId = USER_ID,
+                title = title,
+                start = instant(firstMonday, hour, minute),
+                end = instant(firstMonday, hour, minute).plusMinutes(minutes),
+                recurrence = Recurrence.Weekdays(days),
+                link = link,
+                colorIndex = color,
+                updatedAt = now,
+            )
+        fun once(id: String, title: String, day: Int, hour: Int, minute: Int, minutes: Int, color: Int?, notes: String = "", reminder: Int? = null) =
+            CalendarEvent(
+                id = "demo-event-$id",
+                ownerId = USER_ID,
+                title = title,
+                notes = notes,
+                start = instant(monday.plus(DatePeriod(days = day)), hour, minute),
+                end = instant(monday.plus(DatePeriod(days = day)), hour, minute).plusMinutes(minutes),
+                colorIndex = color,
+                reminderMinutes = reminder,
+                updatedAt = now,
+            )
+        val workdays = setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)
+        return listOf(
+            weekly("writing", "Writing", workdays, 7, 30, 45, null, TaskLink(WRITING_RUN_ID, WRITING_TASK_ID)),
+            weekly("seminar", "Seminar", setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), 10, 0, 90, 1),
+            weekly("yoga", "Yoga class", setOf(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY), 18, 0, 60, 2),
+            once("lunch", "Lunch with Lena", 1, 12, 30, 60, 4),
+            once("dentist", "Dentist", 3, 15, 0, 45, 3, notes = "Check-up, bring the insurance card", reminder = 60),
+            once("market", "Farmers' market", 5, 9, 30, 90, 4),
+            CalendarEvent(
+                id = "demo-event-birthday",
+                ownerId = USER_ID,
+                title = "Mum's birthday",
+                start = allDay(monday.plus(DatePeriod(days = 4))),
+                end = allDay(monday.plus(DatePeriod(days = 5))),
+                allDay = true,
+                colorIndex = 5,
+                updatedAt = now,
+            ),
+        )
+    }
+
+    @OptIn(ExperimentalTime::class)
+    private fun Instant.plusMinutes(minutes: Int): Instant = Instant.fromEpochMilliseconds(toEpochMilliseconds() + minutes * MILLIS_PER_MINUTE)
 
     /** The frames a recording of [recordedMs] ends with, by the same rules as a real one. */
     fun workLapseProgressAfter(recordedMs: Long): WorkLapseProgress {
@@ -358,6 +521,55 @@ object DemoData {
             // One timer at a time, like starting it in the app.
             runningTimers = listOf(RunningTimer(WRITING_RUN_ID, WRITING_TASK_ID, today, now - minutes * MILLIS_PER_MINUTE, userId = USER_ID)),
         )
+
+    /**
+     * For the day-complete screenshot: every task Mia has today ticked off, timed ones with an entry
+     * that ended a little before [now]. [withTodayAsSeeded] undoes it.
+     */
+    fun withDayComplete(state: LocalState, today: LocalDate, now: Long): LocalState {
+        val completions = state.completions.toMutableList()
+        val entries = state.timeEntries.toMutableList()
+        var end = now - 5 * MILLIS_PER_MINUTE
+        state.participations
+            .filter { it.userId == USER_ID && !it.left && today in it.startDate..it.endDate }
+            .forEach { participation ->
+                val challenge = state.challenge(participation.challengeId) ?: return@forEach
+                val mine = completions.filter { it.participationId == participation.id }
+                val due = tasksForDay(challenge.scheduleMode, state.tasksOf(challenge.id), participation.startDate.daysUntil(today), today, mine)
+                for (task in due) {
+                    val target = task.target
+                    val logged = completions.find { it.participationId == participation.id && it.taskTemplateId == task.id && it.date == today }
+                    if (logged != null && (if (target == null) logged.done else (logged.amount ?: 0) >= target)) continue
+                    completions.removeAll { it.id == completionId(participation.id, task.id, today) }
+                    if (task.timed && target != null) {
+                        val missing = target - (logged?.amount ?: 0)
+                        entries += TimeEntry(
+                            id = "demo-done:${participation.id}:${task.id}:$today",
+                            participationId = participation.id,
+                            taskTemplateId = task.id,
+                            date = today,
+                            startedAt = end - missing * MILLIS_PER_MINUTE,
+                            durationMillis = missing * MILLIS_PER_MINUTE,
+                            updatedAt = end,
+                            userId = USER_ID,
+                        )
+                        end -= (missing + 10) * MILLIS_PER_MINUTE
+                    }
+                    completions += TaskCompletion(participation.id, task.id, today, target == null, now, amount = target)
+                }
+            }
+        return state.copy(completions = completions, timeEntries = entries)
+    }
+
+    /**
+     * Today's ticks and tracked time back as the seeder left them (from a [fresh] build of the same
+     * day), after [withDayComplete] or anything done by hand in between.
+     */
+    fun withTodayAsSeeded(state: LocalState, fresh: LocalState, today: LocalDate): LocalState = state.copy(
+        completions = state.completions.filter { it.date != today } + fresh.completions.filter { it.date == today },
+        timeEntries = state.timeEntries.filter { it.date != today || it.userId != USER_ID } +
+            fresh.timeEntries.filter { it.date == today },
+    )
 
     @OptIn(ExperimentalTime::class)
     private fun millisOf(date: LocalDate, hour: Int, minute: Int, timeZone: TimeZone): Long =
@@ -445,6 +657,18 @@ object DemoData {
         "Halfway! 50,000 words!",
         "Rewrote nothing, just kept going. Rule is rule.",
         "Wrote on the train both ways.",
+    )
+    private val spanishTopics = listOf(
+        "Greetings and introductions", "Numbers 1 to 100", "Ordering in a café", "Days and months",
+        "Asking for directions", "Family words", "At the market", "Talking about the weather",
+        "Ser vs. estar", "Hobbies", "At the doctor's", "Past tense: -ar verbs", "Travel and trains",
+    )
+    private val spanishNotes = listOf(
+        "Ordered my coffee in Spanish in my head. Progress!",
+        "Ser vs. estar is going to haunt me.",
+        "Flashcards on the tram, 40 words in 10 minutes.",
+        "Understood half of the podcast without subtitles!",
+        "Wrote about my day: short, but all in Spanish.",
     )
     private val stretchNotes = listOf(
         "Back feels so much better.",

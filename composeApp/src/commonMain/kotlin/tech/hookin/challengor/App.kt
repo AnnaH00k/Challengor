@@ -122,6 +122,8 @@ fun App(
                 val destination = DemoLaunch.route?.let { demoDestination(it, container.clock.today()) } ?: return@LaunchedEffect
                 DemoLaunch.scrollToJourney = DemoLaunch.route == ScreenshotRoute.CHALLENGE
                 DemoLaunch.scrollToOffers = DemoLaunch.route == ScreenshotRoute.SUPPORT
+                DemoLaunch.createDraftFrom = DemoData.SPANISH_ID.takeIf { DemoLaunch.route == ScreenshotRoute.CREATE }
+                DemoLaunch.customStatsRange = DemoLaunch.route == ScreenshotRoute.STATS
                 DemoLaunch.route = null
                 navController.navigate(destination)
             }
@@ -326,7 +328,10 @@ private fun demoDestination(route: ScreenshotRoute, today: LocalDate): Any? = wh
     ScreenshotRoute.WORK_LAPSE -> WorkLapseRoute(DemoData.WORK_LAPSE_ID)
     ScreenshotRoute.SHARE -> shareRoute(DemoData.JOURNEY_RUN_ID, today, journey = true)
     ScreenshotRoute.SUPPORT -> SupportRoute
-    ScreenshotRoute.TODAY, ScreenshotRoute.STREAK, ScreenshotRoute.MOMENTS -> null
+    ScreenshotRoute.CREATE -> CreateChallengeRoute
+    ScreenshotRoute.STATS -> TimeStatsRoute()
+    ScreenshotRoute.TODAY, ScreenshotRoute.STREAK, ScreenshotRoute.MOMENTS, ScreenshotRoute.CALENDAR,
+    ScreenshotRoute.TRACKER, ScreenshotRoute.EXPLORE, ScreenshotRoute.DONE -> null
 }
 
 /**

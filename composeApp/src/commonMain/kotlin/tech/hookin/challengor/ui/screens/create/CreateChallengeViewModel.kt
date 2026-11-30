@@ -20,6 +20,7 @@ import tech.hookin.challengor.domain.validate
 import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.Timing
 import tech.hookin.challengor.model.Visibility
+import tech.hookin.challengor.ui.navigation.DemoLaunch
 
 enum class TimingKind { RELATIVE, FIXED, ONGOING }
 
@@ -66,6 +67,9 @@ class CreateChallengeViewModel(
     private val userId: String,
     editChallengeId: String? = null,
 ) : ViewModel() {
+
+    /** Debug screenshot: the screen opens scrolled to the tasks, once. */
+    var demoScrollToTasks: Boolean = false
 
     private val _uiState = MutableStateFlow(initialState(editChallengeId))
     val uiState: StateFlow<CreateChallengeUiState> = _uiState.asStateFlow()
@@ -177,6 +181,17 @@ class CreateChallengeViewModel(
             fixedEnd = today.plus(DEFAULT_FIXED_DAYS - 1, DateTimeUnit.DAY),
         )
         val state = container.store.current
+        // Debug screenshot of a day plan: a new challenge filled in from the demo user's own, on its third day.
+        val template = DemoLaunch.createDraftFrom?.takeIf { editChallengeId == null }?.let(state::challenge)
+        if (template != null) {
+            DemoLaunch.createDraftFrom = null
+            demoScrollToTasks = true
+            return new.copy(
+                draft = ChallengeDraft.from(template, state.tasksOf(template.id)),
+                durationText = ((template.timing as? Timing.Relative)?.durationDays ?: DEFAULT_DURATION).toString(),
+                selectedDay = 2,
+            )
+        }
         val challenge = editChallengeId?.let(state::challenge)?.takeIf { it.creatorId == userId } ?: return new
         val timing = challenge.timing
         return new.copy(

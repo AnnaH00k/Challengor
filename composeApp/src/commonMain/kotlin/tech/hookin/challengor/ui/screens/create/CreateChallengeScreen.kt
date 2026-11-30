@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -27,10 +29,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -78,11 +82,29 @@ fun CreateChallengeScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val draft = state.draft
 
+    val listState = rememberLazyListState()
+    // Debug screenshot: scrolled down to the day plan, its repeating tasks and a day of to-dos.
+    LaunchedEffect(Unit) {
+        if (!viewModel.demoScrollToTasks) return@LaunchedEffect
+        viewModel.demoScrollToTasks = false
+        repeat(20) {
+            delay(200)
+            val days = listState.layoutInfo.visibleItemsInfo.find { it.key == DAY_SELECTOR_KEY }
+            if (days != null) {
+                // The end of the repeating tasks above, the day's own to-dos below.
+                listState.scrollToItem(days.index)
+                listState.scrollBy(-listState.layoutInfo.viewportSize.height * 0.4f)
+                return@LaunchedEffect
+            }
+            listState.scrollBy(listState.layoutInfo.viewportSize.height * 0.7f)
+        }
+    }
+
     Scaffold(
         topBar = { BackTopBar(title = if (state.isEditing) "Edit challenge" else "New challenge", onBack = onBack) },
         containerColor = MaterialTheme.colorScheme.background,
     ) { padding ->
-        ContentList(Modifier.padding(padding)) {
+        ContentList(Modifier.padding(padding), state = listState) {
             if (state.isEditing && state.participantCount > 0) {
                 item {
                     Text(
@@ -164,7 +186,7 @@ fun CreateChallengeScreen(
             item { SectionTitle("4 · Tasks") }
             if (draft.scheduleMode == ScheduleMode.DAY_PLAN) {
                 item { RepeatingTaskEditor(state = state, viewModel = viewModel) }
-                item { DaySelector(state, viewModel::selectDay) }
+                item(key = DAY_SELECTOR_KEY) { DaySelector(state, viewModel::selectDay) }
             }
             item {
                 TaskEditor(state = state, viewModel = viewModel)
@@ -222,6 +244,8 @@ fun CreateChallengeScreen(
         }
     }
 }
+
+private const val DAY_SELECTOR_KEY = "day-selector"
 
 @Composable
 private fun FormField(

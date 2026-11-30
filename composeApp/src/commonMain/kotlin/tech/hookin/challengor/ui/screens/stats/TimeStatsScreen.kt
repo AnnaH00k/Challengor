@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -272,7 +273,7 @@ private fun PeriodSelector(selected: StatsPeriod?, onSelect: (StatsPeriod) -> Un
                 shape = SegmentedButtonDefaults.itemShape(index, count),
                 icon = {},
                 colors = segmentColors,
-            ) { Text(period.label, maxLines = 1, softWrap = false) }
+            ) { Text(period.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) }
         }
         // A range of the user's own; tapping it again picks another one.
         SegmentedButton(
@@ -281,7 +282,7 @@ private fun PeriodSelector(selected: StatsPeriod?, onSelect: (StatsPeriod) -> Un
             shape = SegmentedButtonDefaults.itemShape(count - 1, count),
             icon = {},
             colors = segmentColors,
-        ) { Text("Custom", maxLines = 1, softWrap = false) }
+        ) { Text("Custom", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) }
     }
 }
 
@@ -374,7 +375,7 @@ private fun BarChart(stats: TimeStats, onSelect: (StatsBar) -> Unit, modifier: M
                 }
                 Text(
                     text,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).wrapContentWidth(unbounded = true),
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,

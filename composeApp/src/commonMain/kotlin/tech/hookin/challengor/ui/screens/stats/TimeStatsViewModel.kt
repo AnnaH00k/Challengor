@@ -21,6 +21,7 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import tech.hookin.challengor.domain.DateWindow
 import tech.hookin.challengor.domain.RangePreset
+import tech.hookin.challengor.ui.navigation.DemoLaunch
 import tech.hookin.challengor.domain.StatsBar
 import tech.hookin.challengor.domain.StatsBucket
 import tech.hookin.challengor.domain.StatsKey
@@ -74,7 +75,15 @@ class TimeStatsViewModel(
     private val userId: String,
     private val challengeId: String?,
 ) : ViewModel() {
-    private val selection = MutableStateFlow<StatsSelection>(StatsSelection.Period(StatsPeriod.WEEK, container.clock.today()))
+    private val selection = MutableStateFlow<StatsSelection>(
+        // The debug screenshot opens on a custom range.
+        if (DemoLaunch.customStatsRange) {
+            DemoLaunch.customStatsRange = false
+            StatsSelection.Custom(RangePreset.LAST_30_DAYS.range(container.clock.today()))
+        } else {
+            StatsSelection.Period(StatsPeriod.WEEK, container.clock.today())
+        },
+    )
     private val now = MutableStateFlow(container.clock.nowMillis())
 
     val uiState = uiStateOf(

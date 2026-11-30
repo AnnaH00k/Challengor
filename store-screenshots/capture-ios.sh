@@ -20,6 +20,29 @@ xcrun simctl install $UDID $DERIVED/Build/Products/Debug-iphonesimulator/Challen
 xcrun simctl status_bar $UDID override --time 9:41 --batteryState charged --batteryLevel 100 \
   --wifiBars 3 --cellularMode active --cellularBars 4 --dataNetwork wifi
 
+# Every screen: number, route and file name (see README.md).
+SCREENS=(
+  01:today:01-today
+  02:challenge:02-challenge-journey
+  03:focus:03-focus-recording
+  04:worklapse:04-work-timelapse
+  05:streak:05-streak-freezes
+  06:share:06-share-card
+  07:moments:07-moments
+  08:support:08-support-ad-free
+  09:calendar:09-calendar
+  10:tracker:10-tracker
+  11:explore:11-explore
+  12:create:12-create
+  13:stats:13-stats
+  14:done:14-done
+)
+# The App Store takes at most 10 per set.
+STORE_PREMIUM=(01 02 03 04 05 09 10 12 13 14)
+STORE_FREE=(01 02 03 04 09 10 12 13 14 08)
+route_of() { for s in $SCREENS; do [[ ${s%%:*} == $1 ]] && { echo ${${s#*:}%%:*}; return; }; done; }
+name_of() { for s in $SCREENS; do [[ ${s%%:*} == $1 ]] && { echo ${s##*:}; return; }; done; }
+
 # Starts the app with demo arguments and waits until the demo is ready and the screen has settled.
 launch() { # <ad free YES|NO> <route> [extra args...]
   local adfree=$1 route=$2; shift 2
@@ -37,9 +60,10 @@ launch() { # <ad free YES|NO> <route> [extra args...]
   sleep ${SETTLE:-6}
 }
 
-shot() { # <ad free YES|NO> <route> <file>
-  [[ -n "$ONLY" && " $ONLY " != *" $2 "* ]] && return
-  launch $1 $2
+shot() { # <ad free YES|NO> <nn> <file>
+  local route=$(route_of $2)
+  [[ -n "$ONLY" && " $ONLY " != *" $route "* ]] && return
+  launch $1 $route
   xcrun simctl io $UDID screenshot --type=png "$3" >/dev/null 2>&1
   kill $CONSOLE 2>/dev/null || true
   echo "$3: $(sips -g pixelWidth -g pixelHeight "$3" | tail -2 | awk '{print $2}' | paste -sd x -)"
@@ -57,14 +81,9 @@ for mode in ${=MODES:-free premium}; do
   adfree=$([[ $mode == premium ]] && echo YES || echo NO)
   dir=$OUT/$mode
   mkdir -p $dir
-  shot $adfree today $dir/01-today.png
-  shot $adfree challenge $dir/02-challenge-journey.png
-  shot $adfree focus $dir/03-focus-recording.png
-  shot $adfree worklapse $dir/04-work-timelapse.png
-  shot $adfree streak $dir/05-streak-freezes.png
-  shot $adfree share $dir/06-share-card.png
-  shot $adfree moments $dir/07-moments.png
-  if [[ $mode == free ]]; then shot $adfree support $dir/08-support-ad-free.png; fi
+  [[ -z "$ONLY" ]] && rm -f $dir/*.png(N)
+  if [[ $mode == premium ]]; then set=($STORE_PREMIUM); else set=($STORE_FREE); fi
+  for nn in $set; do shot $adfree $nn $dir/$(name_of $nn).png; done
 done
 
 xcrun simctl status_bar $UDID clear

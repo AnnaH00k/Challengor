@@ -4,7 +4,12 @@ import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import tech.hookin.challengor.data.DemoData
+import tech.hookin.challengor.ui.navigation.DemoLaunch
+import tech.hookin.challengor.ui.navigation.ScreenshotRoute
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.EventInput
 import tech.hookin.challengor.data.LocalState
@@ -22,7 +27,13 @@ class CalendarViewModel(
 ) : ViewModel() {
     private data class View(val mode: CalendarMode, val anchor: LocalDate)
 
-    private val view = MutableStateFlow(View(CalendarMode.WEEK, container.clock.today()))
+    // The debug screenshot shows a week with days of tracked time behind it (see DemoData.CALENDAR_DAYS_BACK).
+    private val view = MutableStateFlow(
+        View(
+            CalendarMode.WEEK,
+            container.clock.today().let { if (DemoLaunch.route == ScreenshotRoute.CALENDAR) it.minus(DemoData.CALENDAR_DAYS_BACK, DateTimeUnit.DAY) else it },
+        ),
+    )
 
     private fun build(state: LocalState, view: View) =
         state.calendarUiState(userId, container.clock.today(), view.mode, view.anchor, TimeZone.currentSystemDefault(), container.clock.nowMillis())

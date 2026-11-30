@@ -29,6 +29,24 @@ enum class ScreenshotRoute(val key: String) {
 
     /** Support Challengor: tips and going ad-free. */
     SUPPORT("support"),
+
+    /** The calendar's week view: events, task badges and tracked time. */
+    CALENDAR("calendar"),
+
+    /** Today in tracker mode, with a running timer and the week's total. */
+    TRACKER("tracker"),
+
+    /** The Explore hub on its Challenges tab. */
+    EXPLORE("explore"),
+
+    /** A new challenge's day plan with its repeating tasks, filled in from Mia's Spanish challenge. */
+    CREATE("create"),
+
+    /** The time statistics over a custom range (the last 30 days). */
+    STATS("stats"),
+
+    /** Today with every task done, as the day-complete celebration shows. */
+    DONE("done"),
     ;
 
     companion object {
@@ -52,4 +70,10 @@ object DemoLaunch {
 
     /** The support page opens scrolled to going ad-free and tips, once. */
     var scrollToOffers: Boolean = false
+
+    /** A new challenge starts as a copy of this challenge's draft, scrolled to its tasks, once. */
+    var createDraftFrom: String? = null
+
+    /** The time statistics open on the last 30 days as a custom range, once. */
+    var customStatsRange: Boolean = false
 }
