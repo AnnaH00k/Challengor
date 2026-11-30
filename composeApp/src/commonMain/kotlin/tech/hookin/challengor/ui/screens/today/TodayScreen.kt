@@ -106,7 +106,8 @@ fun TodayScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     // Checklist (the day's tasks) or tracker (Clockify-style time tracking); kept across recreation.
-    var mode by rememberSaveable { mutableStateOf(TodayMode.CHECKLIST) }
+    // Debug screenshots of the tracker start there.
+    var mode by rememberSaveable { mutableStateOf(if (DemoLaunch.route == ScreenshotRoute.TRACKER) TodayMode.TRACKER else TodayMode.CHECKLIST) }
     // One watched video hides the banners on Today until midnight.
     val container = LocalAppContainer.current
     val adFreeOn by container.preferences.todayAdFreeOn.collectAsStateWithLifecycle()
@@ -228,9 +229,15 @@ private fun ChecklistMode(
     // on past days too. Opening the tab on, or swiping to, a day that is already complete does not count.
     var celebrate by remember { mutableStateOf(false) }
     var lastSeen by remember { mutableStateOf<Pair<LocalDate, Boolean>?>(null) }
+    // The debug screenshot of a completed day celebrates it once, though it opens already complete.
+    var demoCelebrate by remember { mutableStateOf(DemoLaunch.route == ScreenshotRoute.DONE) }
     LaunchedEffect(uiState.selectedDate, uiState.allDayDone) {
         val before = lastSeen
         if (uiState.allDayDone && before != null && before.first == uiState.selectedDate && !before.second) {
+            celebrate = true
+        }
+        if (uiState.allDayDone && demoCelebrate) {
+            demoCelebrate = false
             celebrate = true
         }
         lastSeen = uiState.selectedDate to uiState.allDayDone

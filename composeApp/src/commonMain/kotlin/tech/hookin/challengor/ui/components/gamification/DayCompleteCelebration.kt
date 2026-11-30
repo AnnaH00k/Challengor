@@ -55,6 +55,8 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
+import tech.hookin.challengor.ui.navigation.DemoLaunch
+import tech.hookin.challengor.ui.navigation.ScreenshotRoute
 
 /**
  * Shown whenever every task of a day gets done: a burst of confetti and a little reward,
@@ -158,6 +160,7 @@ private val ConfettiColors = listOf(
 )
 
 private const val ConfettiSeconds = 2.8f
+private const val DemoConfettiSeconds = 0.55f
 private const val Gravity = 900f
 
 /** Two bursts of confetti from the top that tumble down and fade out. */
@@ -179,6 +182,11 @@ private fun Confetti(modifier: Modifier = Modifier) {
     }
     var elapsed by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
+        // The debug screenshot keeps the confetti in mid-air.
+        if (DemoLaunch.route == ScreenshotRoute.DONE) {
+            elapsed = DemoConfettiSeconds
+            return@LaunchedEffect
+        }
         val start = withFrameNanos { it }
         while (elapsed < ConfettiSeconds + 0.4f) {
             withFrameNanos { elapsed = (it - start) / 1_000_000_000f }
@@ -194,14 +202,16 @@ private fun Confetti(modifier: Modifier = Modifier) {
             val x = origin.x + cos(piece.angle) * piece.speed * t
             val y = origin.y + sin(piece.angle) * piece.speed * t + Gravity * t * t / 2f
             val color = piece.color.copy(alpha = fade)
+            // Sizes are in dp, so the pieces are as big on dense screens.
+            val pieceSize = piece.size * density
             if (piece.round) {
-                drawCircle(color, radius = piece.size / 2f, center = Offset(x, y))
+                drawCircle(color, radius = pieceSize / 2f, center = Offset(x, y))
             } else {
                 rotate(piece.spin * t, pivot = Offset(x, y)) {
                     drawRect(
                         color,
-                        topLeft = Offset(x - piece.size / 2f, y - piece.size / 4f),
-                        size = Size(piece.size, piece.size / 2f),
+                        topLeft = Offset(x - pieceSize / 2f, y - pieceSize / 4f),
+                        size = Size(pieceSize, pieceSize / 2f),
                     )
                 }
             }

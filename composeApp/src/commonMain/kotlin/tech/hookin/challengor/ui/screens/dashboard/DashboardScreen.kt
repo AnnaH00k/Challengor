@@ -104,9 +104,16 @@ fun DashboardScreen(
     onShareDay: (participationId: String, date: LocalDate) -> Unit = { _, _ -> },
 ) {
     BadgeCelebrationHost(user.id)
-    // Debug screenshots of the moments start on the profile.
+    // Debug screenshots of the moments start on the profile, those of the calendar and Explore there.
     var section by rememberSaveable {
-        mutableStateOf(if (DemoLaunch.route == ScreenshotRoute.MOMENTS) DashboardSection.PROFILE else DashboardSection.TODAY)
+        mutableStateOf(
+            when (DemoLaunch.route) {
+                ScreenshotRoute.MOMENTS -> DashboardSection.PROFILE
+                ScreenshotRoute.CALENDAR -> DashboardSection.CALENDAR
+                ScreenshotRoute.EXPLORE -> DashboardSection.EXPLORE
+                else -> DashboardSection.TODAY
+            },
+        )
     }
     // The part of the Explore hub that shows; set it together with [section] to open a specific one.
     var exploreSegment by rememberSaveable { mutableStateOf(ExploreSegment.Default) }

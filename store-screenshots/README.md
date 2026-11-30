@@ -9,6 +9,7 @@ ignore them.
 android/{free,premium}/NN-name.png   1080 x 2160, Pixel 9 Pro emulator
 ios/{free,premium}/NN-name.png       1320 x 2868, iPhone 17 Pro Max simulator (6.9")
 ios-ipad/{free,premium}/NN-name.png  2064 x 2752, iPad Pro 13-inch simulator
+web/{free,premium}/NN-name.png       1080 x 2160, Pixel 9 Pro emulator, for the website
 ```
 
 | #  | Screen                                           | Route        |
@@ -21,6 +22,37 @@ ios-ipad/{free,premium}/NN-name.png  2064 x 2752, iPad Pro 13-inch simulator
 | 06 | Share card of the whole journey                  | `share`      |
 | 07 | Profile with its moments                         | `moments`    |
 | 08 | Support Challengor / going ad-free (free only)   | `support`    |
+| 09 | Calendar week: events, task badges, tracked time | `calendar`   |
+| 10 | Tracker with a running timer and the week total  | `tracker`    |
+| 11 | Explore hub, Challenges tab                      | `explore`    |
+| 12 | New challenge: day plan with repeating tasks     | `create`     |
+| 13 | Time statistics over a custom range              | `stats`      |
+| 14 | Today, all done, with the day-complete celebration | `done`     |
+
+The stores take fewer screenshots than there are screens, so each set is a pick (the `PLAY_*` and
+`STORE_*` lists in the scripts):
+
+| Set                  | Screens                                    |
+|----------------------|--------------------------------------------|
+| Google Play premium  | 01 02 03 09 10 13 12 14 (max 8)            |
+| Google Play free     | 01 02 03 09 10 13 14 08 (max 8)            |
+| App Store premium    | 01 02 03 04 05 09 10 12 13 14 (max 10)     |
+| App Store free       | 01 02 03 04 09 10 12 13 14 08 (max 10)     |
+| Website premium      | all but 08                                 |
+| Website free         | 01 02 08                                   |
+
+The website's JPEGs in `docs/img/` (`NN-name.jpg`, and `ads/{today,challenge,support}.jpg` with ads)
+are made from the `web/` shots, about 506 px wide:
+
+```sh
+sips -Z 1012 --setProperty format jpeg --setProperty formatOptions 80 web/premium/01-today.png --out ../docs/img/01-today.jpg
+```
+
+The demo data behind the newer screens: Mia's own day-plan challenge "Spanish in 30 days" (two
+repeating tasks above each day's to-dos, a colour she picked), time without a challenge (emails, the
+tax return, guitar), and a calendar of weekly slots (one linked to the writing task) and one-off
+plans. The calendar shows the week of three days ago, so it always has days of tracked time. The
+`done` screen ticks off all of today's tasks; every other route puts today back as seeded.
 
 ## Demo media
 
@@ -49,7 +81,10 @@ store-screenshots/capture-android.sh            # add --no-seed to keep the exis
 
 The script sets `adb shell wm size 1080x2160` and the SystemUI demo mode (09:41, full battery and
 wifi, no notifications). It seeds the demo once and then takes every shot with `adb exec-out
-screencap -p`. When it is done, it resets the size and leaves demo mode.
+screencap -p`. When it is done, it resets the size and leaves demo mode. A busy emulator sometimes
+kills the app while it starts, so each start gets 90 seconds (`LAUNCH_TIMEOUT`) and one retry; after
+that the shot is skipped with a warning. To redo only some shots, set `ONLY` (routes) and `MODES`, e.g.
+`MODES=premium ONLY="calendar done" store-screenshots/capture-android.sh --no-seed`.
 
 ### iOS
 
