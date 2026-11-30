@@ -12,15 +12,10 @@ import kotlinx.datetime.plus
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.LocalState
 import tech.hookin.challengor.data.PhotoError
-import tech.hookin.challengor.data.TaskMeasure
 import tech.hookin.challengor.data.catchUpPlanOf
-import tech.hookin.challengor.data.personalChallengeOf
-import tech.hookin.challengor.data.personalTasksOf
 import tech.hookin.challengor.domain.PeriodProgress
 import tech.hookin.challengor.domain.doneDatesByTask
 import tech.hookin.challengor.domain.periodProgress
-import tech.hookin.challengor.model.Recurrence
-import tech.hookin.challengor.model.ScheduleMode
 
 import tech.hookin.challengor.data.challenge
 import tech.hookin.challengor.data.noteOf
@@ -97,22 +92,23 @@ data class TodayUiState(
     /** Checklists of [selectedDate]. */
     val active: List<DayChecklist> = emptyList(),
     val upcoming: List<DayChecklist> = emptyList(),
-    /** The user's own everyday tasks on [selectedDate]; `null` until they added the first one. */
-    val personal: DayChecklist? = null,
-    /** The personal tasks that still count today or later, for managing them. */
-    val personalTasks: List<TaskTemplate> = emptyList(),
-    /** Whether the user takes part in any challenge at all (the personal tasks aside). */
+    /** Whether the user takes part in any challenge at all. */
     val hasParticipations: Boolean = false,
+    /**
+     * Leftover of the removed everyday tasks: a personal challenge's day, if one still exists (the
+     * schema 6 migration removes them). Not shown on Today and not counted; only the calendar's
+     * consistency test still reads it, until the calendar drops its personal tasks too.
+     */
+    val personal: DayChecklist? = null,
     /** The user's streak over all challenges. */
     val streak: StreakInfo = StreakInfo.empty(today),
 ) {
     val isTodaySelected: Boolean get() = selectedDate == today
-    private val allChecklists: List<DayChecklist> get() = active + listOfNotNull(personal)
-    val tasksDone: Int get() = allChecklists.sumOf { item -> item.tasks.count { it.isComplete } }
-    val tasksTotal: Int get() = allChecklists.sumOf { it.tasks.size }
+    val tasksDone: Int get() = active.sumOf { item -> item.tasks.count { it.isComplete } }
+    val tasksTotal: Int get() = active.sumOf { it.tasks.size }
 
-    /** Neither a challenge nor an everyday task yet; adding everyday tasks is still offered. */
-    val isEmpty: Boolean get() = !hasParticipations && personal == null
+    /** Not taking part in any challenge yet. */
+    val isEmpty: Boolean get() = !hasParticipations
 }
 
 /** Builds the Today tab's state for [userId], showing [selectedDate]. */
@@ -121,10 +117,9 @@ fun LocalState.todayUiState(
     today: LocalDate,
     selectedDate: LocalDate,
 ): TodayUiState {
+    // Personal challenges are gone since schema 6; the filter keeps an odd leftover out of Today.
     val all = participations.filter { it.userId == userId && !it.left && challenge(it.challengeId) != null }
-    val personalId = personalChallengeOf(userId)?.id
     val (personal, mine) = all.partition { challenge(it.challengeId)?.personal == true }
-    val personalParticipation = personal.filter { it.challengeId == personalId }.maxByOrNull { it.joinedAt }
     return TodayUiState(
         today = today,
         selectedDate = selectedDate,
@@ -137,9 +132,8 @@ fun LocalState.todayUiState(
             .filter { it.startDate > today }
             .sortedBy { it.startDate }
             .mapNotNull { checklistFor(it, it.startDate, today) },
-        personal = personalParticipation?.let { checklistFor(it, selectedDate, today) },
-        personalTasks = personalTasksOf(userId, today),
         hasParticipations = mine.isNotEmpty(),
+        personal = personal.maxByOrNull { it.joinedAt }?.let { checklistFor(it, selectedDate, today) },
         streak = streakOf(userId, today),
     )
 }
@@ -202,15 +196,6 @@ class TodayViewModel(
         container.challenges.logAmount(participationId, taskId, date, amount)
     }
 
-    /** Adds an everyday task from today on; `false` if the input isn't valid. */
-    fun addPersonalTask(title: String, recurrence: Recurrence?, measure: TaskMeasure = TaskMeasure.None): Boolean =
-        container.personalTasks.addTask(userId, title, recurrence, measure) != null
-
-    /** Removes an everyday task from today on; earlier days keep it. */
-    fun deletePersonalTask(taskId: String) {
-        container.personalTasks.deleteTask(userId, taskId)
-    }
-
     fun timerActions(participationId: String, date: LocalDate) =
         timerActionsFor(container, userId, participationId, date)
 
@@ -262,7 +247,6 @@ fun LocalState.dayTasksOf(participation: Participation, challenge: Challenge, da
     val tasks = tasksForDay(challenge.scheduleMode, tasksOf(challenge.id), dayIndex, date, own)
     if (tasks.isEmpty()) return emptyList()
     val doneDates = doneDatesByTask(own)
-    val repeating = challenge.scheduleMode == ScheduleMode.DAILY_REPEAT
     val entries = completions
         .filter { it.participationId == participation.id && it.date == date }
         .associateBy { it.id }
@@ -283,7 +267,8 @@ fun LocalState.dayTasksOf(participation: Participation, challenge: Challenge, da
             entries = if (task.timed) timeEntriesOf(participation.id, task.id, date) else emptyList(),
             runningSince = running?.takeIf { it.taskTemplateId == task.id }?.startedAt,
             catchUp = extraTaskIds[task.id] ?: 0,
-            period = if (repeating) periodProgress(task.recurrence, date, doneDates[task.id].orEmpty()) else null,
+            // Repeating tasks (no plan day) show how far their week or month got, in either schedule mode.
+            period = if (task.dayIndex == null) periodProgress(task.recurrence, date, doneDates[task.id].orEmpty()) else null,
         )
     }
 }

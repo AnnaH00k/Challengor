@@ -1,5 +1,6 @@
 package tech.hookin.challengor.ui.screens.stats
 
+import tech.hookin.challengor.data.canEditTimeEntry
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.delay
@@ -17,7 +18,6 @@ import tech.hookin.challengor.domain.StatsKey
 import tech.hookin.challengor.domain.StatsPeriod
 import tech.hookin.challengor.domain.TimeStats
 import tech.hookin.challengor.domain.TimeStatsCalculator
-import tech.hookin.challengor.domain.canEditDay
 import tech.hookin.challengor.domain.finer
 import tech.hookin.challengor.domain.shift
 import tech.hookin.challengor.model.TimeEntry
@@ -87,64 +87,92 @@ class TimeStatsViewModel(
         container.challenges.deleteTimeEntry(entryId)
     }
 
-    private fun build(state: LocalState, sel: Selection, time: Long): TimeStatsUiState {
-        val today = container.clock.today()
-        val mine = state.participations
-            .filter { it.userId == userId && (challengeId == null || it.challengeId == challengeId) }
-            .filter { state.challenge(it.challengeId) != null }
-            .associateBy { it.id }
-        // Any task can be tracked from Today's tracker, not only timed ones.
-        val tasks = state.tasks.associateBy { it.id }
-
-        val running = state.runningTimerOf(userId)?.takeIf { it.participationId in mine }?.let {
-            TimeEntry(
-                id = RUNNING_ENTRY_ID,
-                participationId = it.participationId,
-                taskTemplateId = it.taskTemplateId,
-                date = it.date,
-                startedAt = it.startedAt,
-                durationMillis = (time - it.startedAt).coerceAtLeast(0),
-                updatedAt = time,
-            )
-        }
-        val entries = state.timeEntries.filter { it.participationId in mine && !it.deleted } + listOfNotNull(running)
-
-        val challengeOrder = mine.values.sortedBy { it.joinedAt }.map { it.challengeId }.distinct()
-        val taskOrder = tasks.values
-            .filter { challengeId != null && it.challengeId == challengeId }
-            .sortedWith(compareBy({ it.dayIndex ?: -1 }, { it.position }))
-            .map { it.id }
-
-        fun keyOf(entry: TimeEntry): StatsKey? {
-            val participation = mine[entry.participationId] ?: return null
-            return if (challengeId == null) {
-                state.challenge(participation.challengeId)?.let { StatsKey(it.id, it.title) }
-            } else {
-                StatsKey(entry.taskTemplateId, tasks[entry.taskTemplateId]?.title ?: "Removed task")
-            }
-        }
-
-        val stats = TimeStatsCalculator.calculate(
-            entries = entries,
-            period = sel.period,
-            anchor = sel.anchor,
-            keyOf = ::keyOf,
-            colorOrder = if (challengeId == null) challengeOrder else taskOrder,
-        )
-        return TimeStatsUiState(
-            today = today,
-            challengeId = challengeId,
-            title = challengeId?.let { state.challenge(it)?.title } ?: "All challenges",
-            stats = stats,
-            isRunning = running != null,
-            entryLabels = stats.entries.associate { entry ->
-                val task = tasks[entry.taskTemplateId]?.title ?: "Removed task"
-                val challenge = mine[entry.participationId]?.let { state.challenge(it.challengeId)?.title }
-                entry.id to if (challengeId == null && challenge != null) "$challenge · $task" else task
-            },
-            deletableEntryIds = stats.entries
-                .filter { it.id != RUNNING_ENTRY_ID && mine[it.participationId]?.let { p -> canEditDay(p, it.date, today) } == true }
-                .mapTo(HashSet()) { it.id },
-        )
-    }
+    private fun build(state: LocalState, sel: Selection, time: Long): TimeStatsUiState =
+        state.timeStatsUiState(userId, challengeId, sel.period, sel.anchor, container.clock.today(), time)
 }
+
+/**
+ * The statistics of [userId] for one challenge ([challengeId]) or, with `null`, all challenges together
+ * plus a "No challenge" group for the time tracked without one, over the [period] containing [anchor].
+ */
+fun LocalState.timeStatsUiState(
+    userId: String,
+    challengeId: String?,
+    period: StatsPeriod,
+    anchor: LocalDate,
+    today: LocalDate,
+    time: Long,
+): TimeStatsUiState {
+    val state = this
+    val mine = state.participations
+        .filter { it.userId == userId && (challengeId == null || it.challengeId == challengeId) }
+        .filter { state.challenge(it.challengeId) != null }
+        .associateBy { it.id }
+    // Any task can be tracked from Today's tracker, not only timed ones.
+    val tasks = state.tasks.associateBy { it.id }
+    // Time without a challenge only shows with all challenges together, as its own group.
+    fun counts(entry: TimeEntry): Boolean =
+        if (entry.isAssigned) entry.participationId in mine else challengeId == null && entry.userId == userId
+
+    val running = state.runningTimerOf(userId)?.let {
+        TimeEntry(
+            id = RUNNING_ENTRY_ID,
+            participationId = it.participationId,
+            taskTemplateId = it.taskTemplateId,
+            date = it.date,
+            startedAt = it.startedAt,
+            durationMillis = (time - it.startedAt).coerceAtLeast(0),
+            updatedAt = time,
+            userId = it.userId,
+            description = it.description,
+        )
+    }?.takeIf(::counts)
+    val entries = state.timeEntries.filter { !it.deleted && counts(it) } + listOfNotNull(running)
+
+    val challengeOrder = mine.values.sortedBy { it.joinedAt }.map { it.challengeId }.distinct()
+    val taskOrder = tasks.values
+        .filter { challengeId != null && it.challengeId == challengeId }
+        .sortedWith(compareBy({ it.dayIndex ?: -1 }, { it.position }))
+        .map { it.id }
+
+    fun keyOf(entry: TimeEntry): StatsKey? {
+        if (!entry.isAssigned) return if (challengeId == null) StatsKey(NO_CHALLENGE_GROUP_ID, NO_CHALLENGE_TITLE) else null
+        val participation = mine[entry.participationId] ?: return null
+        val taskId = entry.taskTemplateId ?: return null
+        return if (challengeId == null) {
+            state.challenge(participation.challengeId)?.let { StatsKey(it.id, it.title) }
+        } else {
+            StatsKey(taskId, tasks[taskId]?.title ?: "Removed task")
+        }
+    }
+
+    val stats = TimeStatsCalculator.calculate(
+        entries = entries,
+        period = period,
+        anchor = anchor,
+        keyOf = ::keyOf,
+        colorOrder = if (challengeId == null) challengeOrder else taskOrder,
+    )
+    return TimeStatsUiState(
+        today = today,
+        challengeId = challengeId,
+        title = challengeId?.let { state.challenge(it)?.title } ?: "All challenges",
+        stats = stats,
+        isRunning = running != null,
+        entryLabels = stats.entries.associate { entry ->
+            if (!entry.isAssigned) return@associate entry.id to entry.description.ifBlank { NO_CHALLENGE_TITLE }
+            val task = tasks[entry.taskTemplateId]?.title ?: "Removed task"
+            val challenge = mine[entry.participationId]?.let { state.challenge(it.challengeId)?.title }
+            entry.id to if (challengeId == null && challenge != null) "$challenge · $task" else task
+        },
+        deletableEntryIds = stats.entries
+            .filter { it.id != RUNNING_ENTRY_ID && state.canEditTimeEntry(it, userId, today, time) }
+            .mapTo(HashSet()) { it.id },
+    )
+}
+
+/** Group of the time tracked without a challenge, in the statistics of all challenges. */
+const val NO_CHALLENGE_GROUP_ID = "no-challenge"
+
+/** How time without a challenge is labelled, in the statistics and the tracker. */
+const val NO_CHALLENGE_TITLE = "No challenge"

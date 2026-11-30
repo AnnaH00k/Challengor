@@ -51,7 +51,7 @@ import com.adamglin.phosphoricons.regular.CaretDown
 import com.adamglin.phosphoricons.regular.ChartBar
 import com.adamglin.phosphoricons.regular.PencilSimple
 import com.adamglin.phosphoricons.regular.Play
-import com.adamglin.phosphoricons.regular.Plus
+import com.adamglin.phosphoricons.regular.ClockCounterClockwise
 import com.adamglin.phosphoricons.regular.Stop
 import com.adamglin.phosphoricons.regular.Target
 import com.adamglin.phosphoricons.regular.Trash
@@ -62,6 +62,7 @@ import kotlinx.datetime.minus
 import tech.hookin.challengor.domain.TimeLogDay
 import tech.hookin.challengor.ui.components.ContentList
 import tech.hookin.challengor.ui.components.EmptyState
+import tech.hookin.challengor.ui.screens.stats.NO_CHALLENGE_TITLE
 import tech.hookin.challengor.ui.screens.stats.groupColors
 import tech.hookin.challengor.ui.screens.today.LocalFocusLauncher
 import tech.hookin.challengor.ui.theme.OnCard
@@ -103,7 +104,6 @@ fun TrackerScreen(viewModel: TrackerViewModel, onOpenTimeStats: () -> Unit) {
                 totalMillis = state.weekTotalMillis(now),
                 onOpenReports = onOpenTimeStats,
                 onAddManual = { sheet = SheetTarget.New },
-                canAdd = state.tasks.isNotEmpty(),
             )
         }
         if (state.days.isEmpty()) {
@@ -133,11 +133,13 @@ fun TrackerScreen(viewModel: TrackerViewModel, onOpenTimeStats: () -> Unit) {
         null -> Unit
         SheetTarget.New -> EntrySheet(
             title = "Add manual entry",
-            initial = remember { newEntryDraft(viewModel.now(), state.today, state.tasks.firstOrNull()) },
+            initial = remember { newEntryDraft(viewModel.now(), state.today) },
             today = state.today,
             tasksOn = viewModel::tasksOn,
             problemWith = viewModel::problemWith,
-            onSave = { task, date, startedAt, duration -> viewModel.addManualEntry(task, date, startedAt, duration) },
+            onSave = { task, description, date, startedAt, duration ->
+                viewModel.addManualEntry(task, description, date, startedAt, duration)
+            },
             onDismiss = { sheet = null },
         )
         is SheetTarget.Edit -> EntrySheet(
@@ -146,8 +148,8 @@ fun TrackerScreen(viewModel: TrackerViewModel, onOpenTimeStats: () -> Unit) {
             today = state.today,
             tasksOn = viewModel::tasksOn,
             problemWith = viewModel::problemWith,
-            onSave = { task, date, startedAt, duration ->
-                viewModel.updateEntry(target.row.entry.id, task, date, startedAt, duration)
+            onSave = { task, description, date, startedAt, duration ->
+                viewModel.updateEntry(target.row.entry.id, task, description, date, startedAt, duration)
             },
             onDismiss = { sheet = null },
         )
@@ -174,10 +176,10 @@ private fun colorOf(task: TrackerTask): Color {
     return palette[task.colorIndex.mod(palette.size)]
 }
 
-/** The coloured "project" chip: the challenge a task belongs to. */
+/** The coloured "project" chip: the challenge a task belongs to, or "No challenge" for [task] `null`. */
 @Composable
-internal fun ChallengeChip(task: TrackerTask, modifier: Modifier = Modifier) {
-    val color = colorOf(task)
+internal fun ChallengeChip(task: TrackerTask?, modifier: Modifier = Modifier) {
+    val color = if (task != null) colorOf(task) else MaterialTheme.colorScheme.outline
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
@@ -191,7 +193,7 @@ internal fun ChallengeChip(task: TrackerTask, modifier: Modifier = Modifier) {
         ) {
             Box(Modifier.size(8.dp).background(color, CircleShape))
             Text(
-                task.challengeTitle,
+                task?.challengeTitle ?: NO_CHALLENGE_TITLE,
                 style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -210,7 +212,7 @@ private fun TimerBar(state: TrackerUiState, now: Long, viewModel: TrackerViewMod
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        running.task.title,
+                        running.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
@@ -227,9 +229,11 @@ private fun TimerBar(state: TrackerUiState, now: Long, viewModel: TrackerViewMod
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val openFocus = LocalFocusLauncher.current
-                // The focus clock counts down a daily target, which only timed tasks have.
-                if (openFocus != null && running.task.timed) {
-                    TextButton(onClick = { openFocus(running.task.participationId, running.task.taskId, running.date) }) {
+                // The focus clock counts down a daily target, which only timed tasks have; time without
+                // a challenge has none.
+                val task = running.task
+                if (openFocus != null && task != null && task.timed) {
+                    TextButton(onClick = { openFocus(task.participationId, task.taskId, running.date) }) {
                         Icon(PhosphorIcons.Regular.Target, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text("Open the focus clock", modifier = Modifier.padding(start = 6.dp))
                     }
@@ -255,13 +259,14 @@ private fun IdleTimer(state: TrackerUiState, viewModel: TrackerViewModel) {
     val focusManager = LocalFocusManager.current
     var text by rememberSaveable { mutableStateOf("") }
     var picked by remember { mutableStateOf<TrackerTask?>(null) }
-    // A picked task that is gone (e.g. after midnight) no longer counts.
-    val selected = picked?.takeIf { it in state.tasks && it.title == text.trim() } ?: state.exactMatch(text)
+    // Only a picked suggestion (or task) starts a challenge task; typed text alone is tracked without
+    // a challenge. A picked task that is gone (e.g. after midnight) or was typed over no longer counts.
+    val selected = picked?.takeIf { it in state.tasks && it.title == text.trim() }
     val suggestions = if (selected == null) state.suggestionsFor(text) else emptyList()
     val colors = MaterialTheme.colorScheme
 
     fun start() {
-        val started = selected?.let(viewModel::start) ?: viewModel.startByTitle(text)
+        val started = selected?.let(viewModel::start) ?: viewModel.startUnassigned(text)
         if (started) {
             text = ""
             picked = null
@@ -296,7 +301,7 @@ private fun IdleTimer(state: TrackerUiState, viewModel: TrackerViewModel) {
     }
     if (selected == null && text.isNotBlank()) {
         Text(
-            "Starting adds “${text.trim()}” as a new everyday task.",
+            "Starts “${text.trim()}” without a challenge. You can assign it to a task later.",
             style = MaterialTheme.typography.labelSmall,
             color = colors.onSurfaceVariant,
         )
@@ -327,11 +332,13 @@ internal fun TaskPicker(
     onPick: (TrackerTask) -> Unit,
     modifier: Modifier = Modifier,
     placeholder: String = "Pick a task",
+    /** Offers "No task" at the top of the menu, for time without a challenge. */
+    onClear: (() -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
         Row(
-            modifier = Modifier.clickable(enabled = tasks.isNotEmpty()) { open = true }.padding(vertical = 8.dp),
+            modifier = Modifier.clickable(enabled = tasks.isNotEmpty() || onClear != null) { open = true }.padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -346,11 +353,21 @@ internal fun TaskPicker(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (tasks.isNotEmpty()) {
+            if (tasks.isNotEmpty() || onClear != null) {
                 Icon(PhosphorIcons.Regular.CaretDown, contentDescription = "Choose a task", modifier = Modifier.size(14.dp))
             }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (onClear != null) {
+                DropdownMenuItem(
+                    text = { Text("No task") },
+                    leadingIcon = { Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.outline, CircleShape)) },
+                    onClick = {
+                        onClear()
+                        open = false
+                    },
+                )
+            }
             tasks.forEach { task ->
                 DropdownMenuItem(
                     text = {
@@ -371,7 +388,7 @@ internal fun TaskPicker(
 }
 
 @Composable
-private fun WeekHeader(totalMillis: Long, onOpenReports: () -> Unit, onAddManual: () -> Unit, canAdd: Boolean) {
+private fun WeekHeader(totalMillis: Long, onOpenReports: () -> Unit, onAddManual: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
@@ -388,8 +405,8 @@ private fun WeekHeader(totalMillis: Long, onOpenReports: () -> Unit, onAddManual
                 Text("Reports", modifier = Modifier.padding(start = 6.dp))
             }
         }
-        TextButton(onClick = onAddManual, enabled = canAdd) {
-            Icon(PhosphorIcons.Regular.Plus, contentDescription = null, modifier = Modifier.size(18.dp))
+        TextButton(onClick = onAddManual) {
+            Icon(PhosphorIcons.Regular.ClockCounterClockwise, contentDescription = null, modifier = Modifier.size(18.dp))
             Text("Add manual entry", modifier = Modifier.padding(start = 6.dp))
         }
     }
@@ -425,7 +442,7 @@ private fun DayCard(
 private fun EntryRow(row: TrackerEntry, onContinue: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(row.task.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(row.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
             ChallengeChip(row.task)
             Text(
                 "${formatClockTime(row.entry.startedAt)} – ${formatClockTime(row.endedAt)} · ${formatDuration(row.entry.durationMillis)}",

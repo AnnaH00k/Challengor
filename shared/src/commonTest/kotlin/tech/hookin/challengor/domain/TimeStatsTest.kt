@@ -13,7 +13,7 @@ class TimeStatsTest {
     private fun entry(id: String, date: LocalDate, minutes: Long, task: String = "journal", deleted: Boolean = false) =
         TimeEntry(id, "p1", task, date, startedAt = 0, durationMillis = minutes * minute, updatedAt = 0, deleted = deleted)
 
-    private val byTask: (TimeEntry) -> StatsKey = { StatsKey(it.taskTemplateId, it.taskTemplateId) }
+    private val byTask: (TimeEntry) -> StatsKey = { StatsKey(it.taskTemplateId!!, it.taskTemplateId!!) }
 
     @Test
     fun rangesOfEachPeriod() {

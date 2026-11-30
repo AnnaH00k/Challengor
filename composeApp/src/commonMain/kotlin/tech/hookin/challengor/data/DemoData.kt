@@ -270,6 +270,7 @@ object DemoData {
                                     durationMillis = minutes * MILLIS_PER_MINUTE + random.nextLong(0, 59_000),
                                     manual = random.nextInt(10) == 0,
                                     updatedAt = doneAt,
+                                    userId = USER_ID,
                                 )
                                 completions += TaskCompletion(run.id, task.id, date, false, doneAt, amount = minutes)
                             }
@@ -355,7 +356,7 @@ object DemoData {
     fun withRunningWritingTimer(state: LocalState, today: LocalDate, now: Long, minutes: Int): LocalState =
         state.copy(
             // One timer at a time, like starting it in the app.
-            runningTimers = listOf(RunningTimer(WRITING_RUN_ID, WRITING_TASK_ID, today, now - minutes * MILLIS_PER_MINUTE)),
+            runningTimers = listOf(RunningTimer(WRITING_RUN_ID, WRITING_TASK_ID, today, now - minutes * MILLIS_PER_MINUTE, userId = USER_ID)),
         )
 
     @OptIn(ExperimentalTime::class)

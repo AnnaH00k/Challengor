@@ -4,10 +4,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import tech.hookin.challengor.data.FakeClock
-import tech.hookin.challengor.data.PersonalTaskRepository
 import tech.hookin.challengor.data.activeParticipation
-import tech.hookin.challengor.data.personalParticipationOf
-import tech.hookin.challengor.data.personalTasksOf
 import tech.hookin.challengor.data.runningTimerOf
 import tech.hookin.challengor.data.testContainer
 import tech.hookin.challengor.domain.ChallengeDraft
@@ -38,49 +35,63 @@ class TrackerStateTest {
     )
     private val participation = assertNotNull(state.activeParticipation(challenge.id, anna.id))
 
-    private fun tracker() = state.trackerUiState(anna.id, clock.today())
+    private fun tracker() = state.trackerUiState(anna.id, clock.today(), clock.nowMillis())
 
     @Test
-    fun freeTextCreatesAnEverydayTaskAndStartsIt() {
+    fun freeTextStartsATimerWithoutAChallenge() {
         clock.advanceMillis(3_600_000)
-        val task = assertNotNull(container.startTrackingByTitle(anna.id, "  Tax return "))
+        val tasksBefore = state.tasks
+        assertTrue(container.challenges.startUnassignedTimer(anna.id, "  Emails "))
 
-        val created = state.personalTasksOf(anna.id, clock.today()).single()
-        assertEquals("Tax return", created.title)
-        assertNull(created.recurrence)
-        assertNull(created.target)
-        assertFalse(created.timed)
-        assertEquals(created.id, task.taskId)
-        assertTrue(task.personal)
-        assertEquals(PersonalTaskRepository.PERSONAL_TITLE, task.challengeTitle)
+        assertEquals(tasksBefore, state.tasks, "no task created")
+        val timer = assertNotNull(state.runningTimerOf(anna.id))
+        assertNull(timer.participationId)
+        assertNull(timer.taskTemplateId)
+        assertEquals("Emails", timer.description)
+        val running = assertNotNull(tracker().running)
+        assertNull(running.task)
+        assertEquals("Emails", running.title)
 
-        val running = assertNotNull(state.runningTimerOf(anna.id))
-        assertEquals(state.personalParticipationOf(anna.id)?.id, running.participationId)
-        assertEquals(created.id, running.taskTemplateId)
-        assertEquals(task, tracker().running?.task)
+        clock.advanceMillis(25 * 60_000L)
+        val entry = assertNotNull(container.challenges.stopTimer(anna.id))
+        assertEquals(anna.id, entry.userId)
+        assertEquals("Emails", entry.description)
+        assertEquals(25L, entry.durationMillis / 60_000L)
+        val row = tracker().days.single().items.single()
+        assertNull(row.task)
+        assertEquals("Emails", row.title)
+        assertTrue(row.editable)
+        assertTrue(row.canContinue)
+        assertTrue(state.completions.none { it.amount != null }, "no task got any time")
+
+        assertFalse(container.challenges.startUnassignedTimer(anna.id, "   "))
+        assertNull(state.runningTimerOf(anna.id))
     }
 
     @Test
-    fun freeTextMatchingATaskStartsThatTask() {
-        val task = assertNotNull(container.startTrackingByTitle(anna.id, "journal"))
-        assertEquals(participation.id, task.participationId)
-        assertEquals("Journal", task.title)
-        assertTrue(state.personalTasksOf(anna.id, clock.today()).isEmpty(), "no everyday task added")
-        assertNull(container.startTrackingByTitle(anna.id, "   "))
+    fun startingATaskStopsAnUnassignedTimerAndTheOtherWayRound() {
+        val journal = tracker().tasks.first()
+        assertTrue(container.challenges.startUnassignedTimer(anna.id, "Emails"))
+        clock.advanceMillis(60_000L)
+        assertTrue(container.challenges.startTimer(journal.participationId, journal.taskId, clock.today()))
+        assertEquals(journal, tracker().running?.task)
+        assertEquals(listOf("Emails"), state.timeEntries.map { it.description })
+        clock.advanceMillis(60_000L)
+        assertTrue(container.challenges.startUnassignedTimer(anna.id, "Calls"))
+        assertEquals(1, state.runningTimers.size)
+        assertEquals(listOf(null, participation.id), state.timeEntries.map { it.participationId })
     }
 
     @Test
-    fun pickerOffersTodaysTasksThenEverydayTasks() {
+    fun pickerOffersTodaysChallengeTasks() {
+        // A leftover everyday task (before schema 6) isn't offered any more.
         container.personalTasks.addTask(anna.id, "Water plants")
         val tasks = tracker().tasks
-        assertEquals(listOf("Journal", "Stretch", "Water plants"), tasks.map { it.title })
-        assertEquals(listOf(false, false, true), tasks.map { it.personal })
-        assertEquals(listOf(true, false, false), tasks.map { it.timed })
+        assertEquals(listOf("Journal", "Stretch"), tasks.map { it.title })
+        assertEquals(listOf(true, false), tasks.map { it.timed })
         // Colours follow the statistics' order: challenges by when they were joined.
         assertEquals(0, tasks.first().colorIndex)
-        assertEquals(1, tasks.last().colorIndex)
         assertEquals(listOf("Journal"), tracker().suggestionsFor("jour").map { it.title })
-        assertEquals("Stretch", tracker().exactMatch(" stretch")?.title)
     }
 
     @Test
