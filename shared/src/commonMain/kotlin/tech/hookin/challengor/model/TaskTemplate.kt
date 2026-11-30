@@ -9,7 +9,8 @@ data class TaskTemplate(
     val id: String,
     val challengeId: String,
     /**
-     * `null` = repeats every day ([ScheduleMode.DAILY_REPEAT]).
+     * `null` = a repeating task, due by [recurrence]: every task of a [ScheduleMode.DAILY_REPEAT]
+     * challenge, and the "Repeating tasks" of a [ScheduleMode.DAY_PLAN] one (on plan days only).
      * Otherwise the 0-based day of the challenge this task belongs to ([ScheduleMode.DAY_PLAN]).
      */
     val dayIndex: Int?,
@@ -31,8 +32,8 @@ data class TaskTemplate(
      */
     val timed: Boolean = false,
     /**
-     * How often a repeating task ([ScheduleMode.DAILY_REPEAT]) is due; `null` = every day.
-     * Ignored for day-plan tasks, see `tech.hookin.challengor.domain.isDueOn`.
+     * How often a repeating task ([dayIndex] `null`) is due; `null` = every day.
+     * Ignored for tasks of one plan day, see `tech.hookin.challengor.domain.isDueOn`.
      */
     val recurrence: Recurrence? = null,
     /** First day the task counts, e.g. the day a personal task was added. `null` = from the start. */

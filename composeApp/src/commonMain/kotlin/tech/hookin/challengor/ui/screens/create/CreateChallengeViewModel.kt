@@ -44,10 +44,13 @@ data class CreateChallengeUiState(
     /** Number of days to edit, or 0 while the timing is invalid. */
     val planDays: Int get() = if (draft.timing.validate() == null) draft.timing.planDays else 0
 
-    /** Key in [ChallengeDraft.tasks] the task editor currently works on. */
+    /** Key in [ChallengeDraft.tasks] of the per-day list the task editor currently works on. */
     val taskKey: Int? get() = if (draft.scheduleMode == ScheduleMode.DAILY_REPEAT) null else selectedDay
 
     val currentTasks: List<TaskDraft> get() = draft.tasks[taskKey].orEmpty()
+
+    /** The repeating tasks (key `null`): all tasks of a repeating challenge, the extra list of a day plan. */
+    val repeatingTasks: List<TaskDraft> get() = draft.tasks[null].orEmpty()
 
     fun dayHasTasks(day: Int): Boolean = draft.tasks[day].orEmpty().any { it.title.isNotBlank() }
 }
@@ -78,7 +81,10 @@ class CreateChallengeViewModel(
 
     fun setScheduleMode(mode: ScheduleMode) = _uiState.update { state ->
         val key = if (mode == ScheduleMode.DAILY_REPEAT) null else 0
-        val tasks = state.draft.tasks.let { if (it[key].isNullOrEmpty()) it + (key to listOf(TaskDraft())) else it }
+        var tasks = state.draft.tasks
+        // A day plan keeps the repeating tasks typed so far, but no empty placeholder rows.
+        if (mode == ScheduleMode.DAY_PLAN) tasks = tasks + (null to tasks[null].orEmpty().filter { it.title.isNotBlank() })
+        if (tasks[key].isNullOrEmpty()) tasks = tasks + (key to listOf(TaskDraft()))
         state.copy(draft = state.draft.copy(scheduleMode = mode, tasks = tasks), selectedDay = 0, error = null)
     }
 
@@ -96,30 +102,50 @@ class CreateChallengeViewModel(
 
     fun selectDay(day: Int) = _uiState.update { it.copy(selectedDay = day) }
 
-    fun addTask() = editTasks { it + TaskDraft() }
-    fun removeTask(index: Int) = editTasks { tasks -> tasks.filterIndexed { i, _ -> i != index } }
+    // The task functions take the list they work on: [CreateChallengeUiState.taskKey] for the
+    // (selected day's) tasks, `null` for the repeating tasks of a day plan.
 
-    fun setTaskTitle(index: Int, title: String) = editTask(index) { copy(title = title) }
+    fun addTask(key: Int?) = editTasks(key) { it + TaskDraft() }
+    fun removeTask(key: Int?, index: Int) = editTasks(key) { tasks -> tasks.filterIndexed { i, _ -> i != index } }
+
+    fun setTaskTitle(key: Int?, index: Int, title: String) = editTask(key, index) { copy(title = title) }
 
     /** A measured task has a daily amount target (e.g. 1000 words) instead of a checkbox. */
-    fun setTaskMeasured(index: Int, measured: Boolean) = editTask(index) { copy(measured = measured, timed = false) }
+    fun setTaskMeasured(key: Int?, index: Int, measured: Boolean) = editTask(key, index) { copy(measured = measured, timed = false) }
 
     /** A timed task has a daily target in minutes and is tracked with a timer. */
-    fun setTaskTimed(index: Int, timed: Boolean) = editTask(index) { copy(measured = timed, timed = timed) }
+    fun setTaskTimed(key: Int?, index: Int, timed: Boolean) = editTask(key, index) { copy(measured = timed, timed = timed) }
 
-    fun setTaskTarget(index: Int, target: String) {
-        if (target.all(Char::isDigit) && target.length <= MAX_TARGET_DIGITS) editTask(index) { copy(target = target) }
+    fun setTaskTarget(key: Int?, index: Int, target: String) {
+        if (target.all(Char::isDigit) && target.length <= MAX_TARGET_DIGITS) editTask(key, index) { copy(target = target) }
     }
 
     /** Hours part of a timed task's daily target; the minutes stay in the target. */
-    fun setTaskHours(index: Int, hours: String) {
-        if (hours.all(Char::isDigit) && hours.length <= MAX_HOUR_DIGITS) editTask(index) { copy(hours = hours) }
+    fun setTaskHours(key: Int?, index: Int, hours: String) {
+        if (hours.all(Char::isDigit) && hours.length <= MAX_HOUR_DIGITS) editTask(key, index) { copy(hours = hours) }
     }
 
-    fun setTaskUnit(index: Int, unit: String) = editTask(index) { copy(unit = unit) }
+    fun setTaskUnit(key: Int?, index: Int, unit: String) = editTask(key, index) { copy(unit = unit) }
 
-    /** How often a task of a repeating challenge is due, e.g. 3× per week. */
-    fun setTaskRepeat(index: Int, repeat: RecurrenceDraft) = editTask(index) { copy(repeat = repeat) }
+    /** How often a repeating task is due, e.g. 3× per week. */
+    fun setTaskRepeat(key: Int?, index: Int, repeat: RecurrenceDraft) = editTask(key, index) { copy(repeat = repeat) }
+
+    /**
+     * Day plan: moves a task between the selected day ([toRepeating] = false) and the repeating tasks
+     * (true), keeping what was typed. A task moved to a day loses its rule, since it is only due that day.
+     */
+    fun moveTask(index: Int, toRepeating: Boolean) = _uiState.update { state ->
+        if (state.draft.scheduleMode != ScheduleMode.DAY_PLAN) return@update state
+        val from: Int? = if (toRepeating) state.selectedDay else null
+        val to: Int? = if (toRepeating) null else state.selectedDay
+        val source = state.draft.tasks[from].orEmpty()
+        val task = source.getOrNull(index) ?: return@update state
+        val moved = if (toRepeating) task else task.copy(repeat = RecurrenceDraft())
+        val tasks = state.draft.tasks +
+            (from to source.filterIndexed { i, _ -> i != index }) +
+            (to to state.draft.tasks[to].orEmpty() + moved)
+        state.copy(draft = state.draft.copy(tasks = tasks), error = null)
+    }
 
     /** Day plan: replaces the selected day's tasks with copies of the ones of the day before. */
     fun copyPreviousDay() = _uiState.update { state ->
@@ -165,12 +191,12 @@ class CreateChallengeViewModel(
     private fun updateDraft(change: ChallengeDraft.() -> ChallengeDraft) =
         _uiState.update { it.copy(draft = it.draft.change(), error = null) }
 
-    private fun editTask(index: Int, change: TaskDraft.() -> TaskDraft) =
-        editTasks { tasks -> tasks.mapIndexed { i, task -> if (i == index) task.change() else task } }
+    private fun editTask(key: Int?, index: Int, change: TaskDraft.() -> TaskDraft) =
+        editTasks(key) { tasks -> tasks.mapIndexed { i, task -> if (i == index) task.change() else task } }
 
-    private fun editTasks(change: (List<TaskDraft>) -> List<TaskDraft>) = _uiState.update { state ->
-        val key = state.taskKey
-        state.copy(draft = state.draft.copy(tasks = state.draft.tasks + (key to change(state.currentTasks))), error = null)
+    private fun editTasks(key: Int?, change: (List<TaskDraft>) -> List<TaskDraft>) = _uiState.update { state ->
+        val tasks = state.draft.tasks[key].orEmpty()
+        state.copy(draft = state.draft.copy(tasks = state.draft.tasks + (key to change(tasks))), error = null)
     }
 
     private fun CreateChallengeUiState.withTiming(): CreateChallengeUiState {

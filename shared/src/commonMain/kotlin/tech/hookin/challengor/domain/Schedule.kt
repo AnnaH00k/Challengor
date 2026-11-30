@@ -84,6 +84,9 @@ fun Timing.trackedWindow(participation: Participation, today: LocalDate): DateWi
 /**
  * The tasks on plan day [dayIndex], in display order, by schedule mode only. It doesn't look at
  * [TaskTemplate.recurrence] or the active range; use the overload taking a date and completions for that.
+ *
+ * A day plan can also have repeating tasks ([TaskTemplate.dayIndex] `null`): they are candidates on
+ * every plan day (whether they are due is up to their recurrence) and come before the day's own to-dos.
  */
 fun tasksForDay(mode: ScheduleMode, templates: List<TaskTemplate>, dayIndex: Int): List<TaskTemplate> =
     templates
@@ -91,10 +94,10 @@ fun tasksForDay(mode: ScheduleMode, templates: List<TaskTemplate>, dayIndex: Int
         .filter {
             when (mode) {
                 ScheduleMode.DAILY_REPEAT -> it.dayIndex == null
-                ScheduleMode.DAY_PLAN -> it.dayIndex == dayIndex
+                ScheduleMode.DAY_PLAN -> it.dayIndex == dayIndex || (it.dayIndex == null && dayIndex >= 0)
             }
         }
-        .sortedBy { it.position }
+        .sortedWith(compareBy<TaskTemplate> { it.dayIndex != null }.thenBy { it.position })
 
 /**
  * A participant may tick tasks of today and of earlier days (to catch up),

@@ -206,6 +206,25 @@ class ChallengeRepositoryTest {
     }
 
     @Test
+    fun dayPlanRepeatingTasksAreSavedAndCountEveryDay() {
+        val plan = runDraft.copy(
+            scheduleMode = ScheduleMode.DAY_PLAN,
+            tasks = mapOf(
+                null to listOf(TaskDraft("Stretch", repeat = RecurrenceDraft(RepeatKind.EVERY_N_DAYS, count = "2"))),
+                2 to listOf(TaskDraft("Race")),
+            ),
+        )
+        val challenge = assertNotNull(repo.create(plan, anna.id))
+        val stretch = state.tasksOf(challenge.id).single { it.title == "Stretch" }
+        assertNull(stretch.dayIndex)
+        assertEquals(2, (stretch.recurrence as Recurrence.EveryNDays).n)
+        val participation = assertNotNull(state.activeParticipation(challenge.id, anna.id))
+        val progress = assertNotNull(state.progressOf(participation, clock.date))
+        // Stretch on days 1 and 3 (every other day from the start), the race on day 3.
+        assertEquals(listOf(1, 0, 2), progress.days.map { it.total })
+    }
+
+    @Test
     fun searchFiltersAndSorts() {
         val run = assertNotNull(repo.create(runDraft, anna.id))
         clock.advanceDays(1)

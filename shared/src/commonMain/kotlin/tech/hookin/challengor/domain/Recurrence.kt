@@ -82,8 +82,9 @@ fun TaskTemplate.isActiveOn(date: LocalDate): Boolean =
 fun TaskTemplate.isActiveFrom(date: LocalDate): Boolean = activeUntil == null || activeUntil >= date
 
 /**
- * Whether this task shows on [date] for a participant who did it on [doneDates]. Day-plan tasks
- * ([TaskTemplate.dayIndex] set) only check the active range: their day is matched by [tasksForDay].
+ * Whether this task shows on [date] for a participant who did it on [doneDates]. Tasks of one plan
+ * day ([TaskTemplate.dayIndex] set) only check the active range: their day is matched by [tasksForDay].
+ * Repeating tasks (`dayIndex == null`, in either schedule mode) follow their [TaskTemplate.recurrence].
  */
 fun TaskTemplate.isDueOn(date: LocalDate, doneDates: Set<LocalDate>): Boolean =
     !deleted && isActiveOn(date) && (dayIndex != null || isDueOn(recurrence, date, doneDates))
@@ -113,7 +114,9 @@ fun doneDatesByTask(completions: Iterable<TaskCompletion>): Map<String, Set<Loca
 /**
  * The tasks due on [date] (plan day [dayIndex]), in display order, for a participant whose
  * [completions] (of this participation) are given. Unlike the plain [tasksForDay] this respects
- * [TaskTemplate.recurrence] and the active range. Recurrence only applies to [ScheduleMode.DAILY_REPEAT].
+ * [TaskTemplate.recurrence] and the active range. Recurrence applies to repeating tasks
+ * ([TaskTemplate.dayIndex] `null`): all tasks of a [ScheduleMode.DAILY_REPEAT] challenge and the
+ * "Repeating tasks" of a [ScheduleMode.DAY_PLAN] one.
  */
 fun tasksForDay(
     mode: ScheduleMode,
@@ -143,7 +146,8 @@ data class Occurrence(
  * Every time a task of [challenge] counts for [participation] on a day in [dates] (usually
  * [trackedWindow]), oldest first.
  *
- * - Fixed-day rules (every day, weekdays, every n days) and day-plan tasks count on each day they fall on.
+ * - Fixed-day rules (every day, weekdays, every n days) and tasks of one plan day count on each day they fall on.
+ *   Repeating tasks of a day plan follow their rule like those of a repeating challenge.
  * - A times-per-period task counts on the days it was done, up to its quota per period (clipped to
  *   the participant's window and the task's active range: joining on a Saturday with 3× per week asks
  *   for at most 2). Whatever is still open when the period ends counts as [Occurrence.missed] on its last day,
@@ -160,8 +164,8 @@ fun occurrencesOf(
     val window = participation.window
     val planStart = challenge.timing.planStart(participation)
     val done = doneDatesByTask(completions.filter { it.participationId == participation.id })
-    val repeating = challenge.scheduleMode == ScheduleMode.DAILY_REPEAT
-    val (flexible, fixed) = own.partition { repeating && it.recurrence.isFlexible }
+    // Only repeating tasks (no plan day) follow a rule; a task of one plan day is just due on that day.
+    val (flexible, fixed) = own.partition { it.dayIndex == null && it.recurrence.isFlexible }
 
     val result = mutableListOf<Occurrence>()
     for (date in dates.dates()) {
