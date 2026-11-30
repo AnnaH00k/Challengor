@@ -104,7 +104,7 @@ class LocalStoreTest {
 
         val state = testContainer(settings).store.current
 
-        assertEquals(5, state.schemaVersion)
+        assertEquals(LocalState.SCHEMA_VERSION, state.schemaVersion)
         assertEquals("u1", state.currentUserId)
         assertTrue(state.calendarEvents.isEmpty())
     }

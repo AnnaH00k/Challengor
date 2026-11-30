@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -35,6 +36,7 @@ import com.adamglin.phosphoricons.regular.CaretRight
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
+import tech.hookin.challengor.model.MAX_ENTRY_DESCRIPTION_LENGTH
 import tech.hookin.challengor.model.MILLIS_PER_MINUTE
 import tech.hookin.challengor.ui.theme.SheetSystemBarsEffect
 import tech.hookin.challengor.ui.utils.long
@@ -48,27 +50,36 @@ private const val DEFAULT_MANUAL_MINUTES = 30L
  * doesn't move the start.
  */
 data class EntryDraft(
+    /** `null` = no task: time without a challenge. */
     val task: TrackerTask?,
     val date: LocalDate,
     val startDay: LocalDate,
     val startedAt: Long,
     val durationMillis: Long,
+    val description: String = "",
 )
 
-/** A new entry by hand: the last half hour, for today. */
-fun newEntryDraft(now: Long, today: LocalDate, task: TrackerTask?): EntryDraft {
+/** A new entry by hand: the last half hour, for today, without a task until one is picked. */
+fun newEntryDraft(now: Long, today: LocalDate, task: TrackerTask? = null): EntryDraft {
     val end = now - now % MILLIS_PER_MINUTE
     val start = end - DEFAULT_MANUAL_MINUTES * MILLIS_PER_MINUTE
     return EntryDraft(task, today, localDateTimeOf(start).date, start, end - start)
 }
 
 fun editEntryDraft(row: TrackerEntry): EntryDraft =
-    EntryDraft(row.task, row.entry.date, localDateTimeOf(row.entry.startedAt).date, row.entry.startedAt, row.entry.durationMillis)
+    EntryDraft(
+        row.task,
+        row.entry.date,
+        localDateTimeOf(row.entry.startedAt).date,
+        row.entry.startedAt,
+        row.entry.durationMillis,
+        row.entry.description,
+    )
 
 /**
- * Changes an entry's day, task, start and end (or length); the end and the length follow each other.
- * [onSave] returns `false` if the entry couldn't be saved, e.g. because that task's challenge
- * doesn't cover the chosen day.
+ * Changes an entry's description, day, task (or "No task"), start and end (or length); the end and
+ * the length follow each other. [onSave] returns `false` if the entry couldn't be saved, e.g. because
+ * that task's challenge doesn't cover the chosen day.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,10 +89,11 @@ internal fun EntrySheet(
     today: LocalDate,
     tasksOn: (LocalDate) -> List<TrackerTask>,
     problemWith: (startedAt: Long, durationMillis: Long) -> String?,
-    onSave: (task: TrackerTask, date: LocalDate, startedAt: Long, durationMillis: Long) -> Boolean,
+    onSave: (task: TrackerTask?, description: String, date: LocalDate, startedAt: Long, durationMillis: Long) -> Boolean,
     onDismiss: () -> Unit,
 ) {
     var task by remember { mutableStateOf(initial.task) }
+    var description by remember { mutableStateOf(initial.description) }
     var date by remember { mutableStateOf(initial.date) }
     var startDay by remember { mutableStateOf(initial.startDay) }
     var startedAt by remember { mutableStateOf(initial.startedAt) }
@@ -96,7 +108,7 @@ internal fun EntrySheet(
     val problem = when {
         !startValid -> "Enter the start as 9:05"
         durationMillis == null -> "Enter the end as 17:30 or the length as 1:30"
-        task == null -> "Pick a task"
+        task == null && description.isBlank() -> "Describe what you did or pick a task"
         else -> problemWith(startedAt, durationMillis!!)
     }
 
@@ -143,6 +155,19 @@ internal fun EntrySheet(
                 }
             }
 
+            OutlinedTextField(
+                value = description,
+                onValueChange = {
+                    description = it.take(MAX_ENTRY_DESCRIPTION_LENGTH)
+                    saveFailed = false
+                },
+                label = { Text("Description") },
+                placeholder = { Text("What did you work on?") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(task?.title ?: "No task", fontWeight = FontWeight.SemiBold)
                 TaskPicker(
@@ -152,7 +177,11 @@ internal fun EntrySheet(
                         task = it
                         saveFailed = false
                     },
-                    placeholder = "Pick a task",
+                    placeholder = "Assign to a task",
+                    onClear = {
+                        task = null
+                        saveFailed = false
+                    },
                 )
             }
 
@@ -207,9 +236,8 @@ internal fun EntrySheet(
                 TextButton(onClick = onDismiss) { Text("Cancel") }
                 Button(
                     onClick = {
-                        val chosen = task ?: return@Button
                         val length = durationMillis ?: return@Button
-                        if (onSave(chosen, date, startedAt, length)) onDismiss() else saveFailed = true
+                        if (onSave(task, description.trim(), date, startedAt, length)) onDismiss() else saveFailed = true
                     },
                     enabled = problem == null,
                 ) { Text("Save") }

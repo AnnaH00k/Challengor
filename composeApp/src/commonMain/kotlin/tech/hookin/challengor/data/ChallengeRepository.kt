@@ -9,6 +9,7 @@ import tech.hookin.challengor.domain.ONGOING_END
 import tech.hookin.challengor.domain.canEditDay
 import tech.hookin.challengor.domain.windowFor
 import tech.hookin.challengor.model.Challenge
+import tech.hookin.challengor.model.MAX_ENTRY_DESCRIPTION_LENGTH
 import tech.hookin.challengor.model.MILLIS_PER_MINUTE
 import tech.hookin.challengor.model.CatchUpMode
 import tech.hookin.challengor.model.Participation
@@ -262,7 +263,30 @@ class ChallengeRepository(
                 return@update state
             }
             val stopped = if (running != null) state.stopped(running, now) else state
-            stopped.copy(runningTimers = stopped.runningTimers + RunningTimer(participationId, taskId, date, now))
+            val timer = RunningTimer(participationId, taskId, date, now, userId = participation.userId)
+            stopped.copy(runningTimers = stopped.runningTimers + timer)
+        }
+        return true
+    }
+
+    /**
+     * Starts a timer for no challenge, for what the user typed (e.g. "Emails"), on today. It creates
+     * no task: the entry can be assigned to one later. Like [startTimer], any other running timer is
+     * stopped first. Returns `false` if [description] is blank or the user is unknown.
+     */
+    fun startUnassignedTimer(userId: String, description: String): Boolean {
+        val clean = description.trim().take(MAX_ENTRY_DESCRIPTION_LENGTH)
+        if (clean.isEmpty() || store.current.account(userId) == null) return false
+        val today = clock.today()
+        val now = clock.nowMillis()
+        store.update { state ->
+            val running = state.runningTimerOf(userId)
+            if (running != null && !running.isAssigned && running.description == clean && running.date == today) {
+                return@update state
+            }
+            val stopped = if (running != null) state.stopped(running, now) else state
+            val timer = RunningTimer(date = today, startedAt = now, userId = userId, description = clean)
+            stopped.copy(runningTimers = stopped.runningTimers + timer)
         }
         return true
     }
@@ -293,6 +317,7 @@ class ChallengeRepository(
             durationMillis = minutes * MILLIS_PER_MINUTE,
             manual = true,
             updatedAt = now,
+            userId = participation.userId,
         )
         store.update { it.copy(timeEntries = it.timeEntries + entry).withTimedAmount(participationId, taskId, date, now) }
         return true
@@ -300,9 +325,11 @@ class ChallengeRepository(
 
     /**
      * Changes a time entry of [userId]: its start, its length and, if given, the task, participation
-     * and day it counts for. The amounts of the old and the new task/day are both recomputed.
+     * and day it counts for, or its [description]. [unassign] takes it off its task ("No task"); giving
+     * a task assigns an unassigned entry. The amounts of the old and the new task/day are both recomputed.
      * Returns the updated entry, or `null` if the input is invalid (see [timeEntryProblem]), the entry
-     * isn't the user's, the task isn't part of the (new) challenge, or one of the days can't be edited.
+     * isn't the user's or can't be edited (see [canEditTimeEntry]), the task isn't part of the (new)
+     * challenge, or one of the days can't be edited.
      */
     fun updateTimeEntry(
         userId: String,
@@ -312,30 +339,42 @@ class ChallengeRepository(
         taskTemplateId: String? = null,
         participationId: String? = null,
         date: LocalDate? = null,
+        unassign: Boolean = false,
+        description: String? = null,
     ): TimeEntry? {
         val now = clock.nowMillis()
         if (timeEntryProblem(startedAt, durationMillis, now) != null) return null
         val state = store.current
         val today = clock.today()
         val old = state.timeEntries.find { it.id == entryId && !it.deleted } ?: return null
-        val oldParticipation = state.participations.find { it.id == old.participationId && it.userId == userId } ?: return null
-        if (!canEditDay(oldParticipation, old.date, today)) return null
-        val newParticipation = state.participations.find { it.id == (participationId ?: old.participationId) && it.userId == userId }
-            ?: return null
+        if (!state.canEditTimeEntry(old, userId, today, now)) return null
         val newDate = date ?: old.date
-        if (!canEditDay(newParticipation, newDate, today)) return null
-        val newTaskId = taskTemplateId ?: old.taskTemplateId
-        // A kept task must still exist; a removed one may only stay if nothing else changes.
-        val taskChanged = newTaskId != old.taskTemplateId || newParticipation.id != old.participationId
-        if (taskChanged && state.taskOfParticipation(newParticipation, newTaskId) == null) return null
+        val target: Pair<Participation, String>? = when {
+            unassign -> null
+            participationId == null && taskTemplateId == null && !old.isAssigned -> null
+            else -> {
+                val newParticipation = state.participations
+                    .find { it.id == (participationId ?: old.participationId) && it.userId == userId } ?: return null
+                val newTaskId = taskTemplateId ?: old.taskTemplateId ?: return null
+                if (!canEditDay(newParticipation, newDate, today)) return null
+                // A kept task must still exist; a removed one may only stay if nothing else changes.
+                val taskChanged = newTaskId != old.taskTemplateId || newParticipation.id != old.participationId
+                if (taskChanged && state.taskOfParticipation(newParticipation, newTaskId) == null) return null
+                newParticipation to newTaskId
+            }
+        }
+        // Without a challenge, any day up to today will do.
+        if (target == null && newDate > today) return null
 
         val updated = old.copy(
-            participationId = newParticipation.id,
-            taskTemplateId = newTaskId,
+            participationId = target?.first?.id,
+            taskTemplateId = target?.second,
             date = newDate,
             startedAt = startedAt,
             durationMillis = durationMillis,
             updatedAt = now,
+            userId = userId,
+            description = description?.trim()?.take(MAX_ENTRY_DESCRIPTION_LENGTH) ?: old.description,
         )
         store.update { current ->
             current.copy(timeEntries = current.timeEntries.map { if (it.id == entryId) updated else it })
@@ -346,24 +385,31 @@ class ChallengeRepository(
     }
 
     /**
-     * Adds time done without the timer, from [startedAt] for [durationMillis], counting for [date].
+     * Adds time done without the timer, from [startedAt] for [durationMillis], counting for [date]:
+     * for a task of a challenge, or for none if [participationId] and [taskTemplateId] are `null`.
      * Returns the new entry, or `null` if the input is invalid (see [timeEntryProblem]; the length must
      * also be positive), the participation isn't the user's, the task isn't part of its challenge or
      * that day can't be edited.
      */
     fun addManualEntry(
         userId: String,
-        participationId: String,
-        taskTemplateId: String,
+        participationId: String?,
+        taskTemplateId: String?,
         date: LocalDate,
         startedAt: Long,
         durationMillis: Long,
+        description: String = "",
     ): TimeEntry? {
         val now = clock.nowMillis()
         if (durationMillis <= 0 || timeEntryProblem(startedAt, durationMillis, now) != null) return null
-        val participation = store.current.participations.find { it.id == participationId && it.userId == userId } ?: return null
-        if (!canEditDay(participation, date, clock.today())) return null
-        if (store.current.taskOfParticipation(participation, taskTemplateId) == null) return null
+        if ((participationId == null) != (taskTemplateId == null)) return null
+        if (participationId != null && taskTemplateId != null) {
+            val participation = store.current.participations.find { it.id == participationId && it.userId == userId } ?: return null
+            if (!canEditDay(participation, date, clock.today())) return null
+            if (store.current.taskOfParticipation(participation, taskTemplateId) == null) return null
+        } else if (store.current.account(userId) == null || date > clock.today()) {
+            return null
+        }
         val entry = TimeEntry(
             id = newId(),
             participationId = participationId,
@@ -373,6 +419,8 @@ class ChallengeRepository(
             durationMillis = durationMillis,
             manual = true,
             updatedAt = now,
+            userId = userId,
+            description = description.trim().take(MAX_ENTRY_DESCRIPTION_LENGTH),
         )
         store.update { it.copy(timeEntries = it.timeEntries + entry).withTimedAmount(participationId, taskTemplateId, date, now) }
         return entry
@@ -381,8 +429,10 @@ class ChallengeRepository(
     /** Removes a time entry, e.g. a timer that was left running by mistake. */
     fun deleteTimeEntry(entryId: String): Boolean {
         val entry = store.current.timeEntries.find { it.id == entryId && !it.deleted } ?: return false
-        val participation = store.current.participations.find { it.id == entry.participationId } ?: return false
-        if (!canEditDay(participation, entry.date, clock.today())) return false
+        if (entry.isAssigned) {
+            val participation = store.current.participations.find { it.id == entry.participationId } ?: return false
+            if (!canEditDay(participation, entry.date, clock.today())) return false
+        }
         val now = clock.nowMillis()
         store.update { state ->
             state.copy(timeEntries = state.timeEntries.map { if (it.id == entryId) it.copy(deleted = true, updatedAt = now) else it })
@@ -401,6 +451,8 @@ class ChallengeRepository(
             startedAt = running.startedAt,
             durationMillis = (now - running.startedAt).coerceAtLeast(0),
             updatedAt = now,
+            userId = running.userId,
+            description = running.description,
         )
         return copy(timeEntries = timeEntries + entry, runningTimers = runningTimers - running)
             .withTimedAmount(running.participationId, running.taskTemplateId, running.date, now)
@@ -408,9 +460,11 @@ class ChallengeRepository(
 
     /**
      * Sets a timed task's logged amount of that day to the whole minutes of its time entries, so progress
-     * counts them. Other tasks keep their tick or amount: their time is only tracked.
+     * counts them. Other tasks keep their tick or amount: their time is only tracked. Unassigned time
+     * (both ids `null`) counts for no task.
      */
-    private fun LocalState.withTimedAmount(participationId: String, taskId: String, date: LocalDate, now: Long): LocalState {
+    private fun LocalState.withTimedAmount(participationId: String?, taskId: String?, date: LocalDate, now: Long): LocalState {
+        if (participationId == null || taskId == null) return this
         if (tasks.find { it.id == taskId }?.timed != true) return this
         val minutes = (timedMillis(participationId, taskId, date) / MILLIS_PER_MINUTE).toInt()
         val completion = TaskCompletion(participationId, taskId, date, done = minutes > 0, updatedAt = now, amount = minutes)

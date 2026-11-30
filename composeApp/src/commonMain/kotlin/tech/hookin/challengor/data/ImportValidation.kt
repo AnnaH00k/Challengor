@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import tech.hookin.challengor.model.Challenge
+import tech.hookin.challengor.model.MAX_ENTRY_DESCRIPTION_LENGTH
 import tech.hookin.challengor.model.MAX_EVENT_NOTES_LENGTH
 import tech.hookin.challengor.model.MAX_EVENT_REMINDER_MINUTES
 import tech.hookin.challengor.model.MAX_EVENT_TITLE_LENGTH
@@ -182,9 +183,21 @@ internal fun sanitizeBackupState(
         .keep { it.participationId in participationIds && it.taskTemplateId in taskIds }
         .distinctBy { it.id }
         .map { it.copy(amount = it.amount?.coerceIn(0, 10_000_000)) }
+    // An entry of a task belongs to that participation's user; one without a task to a known user.
+    fun ownerOf(participationId: String?, taskId: String?, userId: String): String? = when {
+        participationId == null && taskId == null -> userId.takeIf { it in accountIds }
+        participationId in participationIds && taskId in taskIds -> userOfParticipation[participationId]
+        else -> null
+    }
     val timeEntries = state.timeEntries
-        .keep { isSafeId(it.id) && it.participationId in participationIds && it.taskTemplateId in taskIds && it.durationMillis >= 0 }
+        .keep { isSafeId(it.id) && it.durationMillis >= 0 && ownerOf(it.participationId, it.taskTemplateId, it.userId) != null }
         .distinctBy { it.id }
+        .map { entry ->
+            entry.copy(
+                userId = ownerOf(entry.participationId, entry.taskTemplateId, entry.userId)!!,
+                description = cleanText(entry.description, MAX_ENTRY_DESCRIPTION_LENGTH),
+            )
+        }
     val notes = state.notes
         .keep { it.participationId in participationIds }
         .distinctBy { it.id }
@@ -206,8 +219,14 @@ internal fun sanitizeBackupState(
         .keep { isSafeId(it.id) && it.userId in accountIds }
         .distinctBy { it.id }
     val runningTimers = state.runningTimers
-        .keep { it.participationId in participationIds && it.taskTemplateId in taskIds }
-        .distinctBy { timer -> userOfParticipation[timer.participationId] }
+        .keep { ownerOf(it.participationId, it.taskTemplateId, it.userId) != null }
+        .map { timer ->
+            timer.copy(
+                userId = ownerOf(timer.participationId, timer.taskTemplateId, timer.userId)!!,
+                description = cleanText(timer.description, MAX_ENTRY_DESCRIPTION_LENGTH),
+            )
+        }
+        .distinctBy { it.userId }
 
     // An event's task link may point at a participation that didn't survive; the event itself stays.
     val calendarEvents = state.calendarEvents

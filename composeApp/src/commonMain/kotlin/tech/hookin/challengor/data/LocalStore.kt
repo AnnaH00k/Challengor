@@ -34,10 +34,10 @@ class LocalStore(
 
     private fun initialState(migration: LegacyMigration, nowMillis: () -> Long): LocalState {
         val raw = settings.getStringOrNull(KEY_STATE)
-            ?: return migrate(migration.migrate(store), today()).also { store.save(KEY_STATE, it) }
+            ?: return migrate(migration.migrate(store), today(), nowMillis()).also { store.save(KEY_STATE, it) }
         val decoded = runCatching { AppJson.decodeFromString<LocalState>(raw) }.getOrNull()
         if (decoded != null) {
-            return migrate(decoded, today()).also { if (it != decoded) store.save(KEY_STATE, it) }
+            return migrate(decoded, today(), nowMillis()).also { if (it != decoded) store.save(KEY_STATE, it) }
         }
         settings.putString("$KEY_CORRUPT_PREFIX${nowMillis()}", raw)
         return LocalState(schemaVersion = LocalState.SCHEMA_VERSION).also { store.save(KEY_STATE, it) }
@@ -49,12 +49,15 @@ class LocalStore(
          * - 3: freezes are only earned by ads from [today] on; missed days before it keep the weekly freeze.
          * - 4: no-op; task recurrence, open-ended timing and personal challenges only add fields with defaults.
          * - 5: no-op; calendar events are a new list that starts empty.
+         * - 6: time entries and timers get their user; the personal "Everyday" challenge is removed and
+         *   its time kept as entries without a challenge (see [withoutPersonalChallenges]), at [now].
          */
-        fun migrate(state: LocalState, today: LocalDate): LocalState {
+        fun migrate(state: LocalState, today: LocalDate, now: Long = 0L): LocalState {
             if (state.schemaVersion >= LocalState.SCHEMA_VERSION) return state
             var upgraded = state
             if (upgraded.schemaVersion < 3) upgraded = upgraded.copy(adFreezesSince = upgraded.adFreezesSince ?: today)
             // 4 and 5: nothing to convert, the stored data only gains fields with defaults.
+            if (upgraded.schemaVersion < 6) upgraded = upgraded.withTimeOwners().withoutPersonalChallenges(now)
             return upgraded.copy(schemaVersion = LocalState.SCHEMA_VERSION)
         }
 

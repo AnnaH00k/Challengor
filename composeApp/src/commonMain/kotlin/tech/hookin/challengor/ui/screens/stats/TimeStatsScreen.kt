@@ -137,7 +137,7 @@ fun TimeStatsScreen(
                         stats.groups.forEach { group ->
                             GroupRow(
                                 group = group,
-                                onClick = if (state.isAllChallenges) ({ onOpenChallengeStats(group.id) }) else null,
+                                onClick = if (state.isAllChallenges && group.id != NO_CHALLENGE_GROUP_ID) ({ onOpenChallengeStats(group.id) }) else null,
                             )
                         }
                     }

@@ -80,7 +80,8 @@ data class LocalState(
          * 3: freezes come from ads, see [adFreezesSince].
          * 4: task recurrence, open-ended timing and the personal challenge; the new fields all have defaults.
          * 5: calendar events ([calendarEvents], empty by default).
+         * 6: time entries and timers have a user and may belong to no challenge; no personal challenge.
          */
-        const val SCHEMA_VERSION = 5
+        const val SCHEMA_VERSION = 6
     }
 }

@@ -14,6 +14,8 @@ import tech.hookin.challengor.domain.PeriodProgress
 import tech.hookin.challengor.domain.RecurrencePeriod
 import tech.hookin.challengor.domain.StreakDay
 import tech.hookin.challengor.domain.TaskDraft
+import tech.hookin.challengor.domain.RecurrenceDraft
+import tech.hookin.challengor.domain.RepeatKind
 import tech.hookin.challengor.model.Recurrence
 import tech.hookin.challengor.model.Timing
 import tech.hookin.challengor.ui.components.label
@@ -104,49 +106,35 @@ class TodayStateTest {
     }
 
     @Test
-    fun personalTasksShowInTheEverydayGroupOnly() {
-        assertNull(stateOn(clock.today()).personal, "nothing until the first task")
-        val read = assertNotNull(container.personalTasks.addTask(anna.id, "Read"))
-
+    fun leftoverEverydayTasksAreNotOnToday() {
+        // Only an old personal challenge (before schema 6) could still have them.
+        assertNotNull(container.personalTasks.addTask(anna.id, "Read"))
         val state = stateOn(clock.today())
-        val everyday = assertNotNull(state.personal)
-        assertEquals(listOf(read.id), everyday.tasks.map { it.task.id })
         assertEquals(listOf(challenge.id), state.active.map { it.challenge.id }, "not listed as a challenge")
-        assertEquals(listOf(read.id), state.personalTasks.map { it.id })
-        assertEquals(2, state.tasksTotal)
+        assertEquals(1, state.tasksTotal, "nor counted")
 
-        assertTrue(container.challenges.setTaskDone(everyday.participation.id, read.id, clock.today(), true))
-        assertTrue(assertNotNull(stateOn(clock.today()).personal).allDone)
-        assertEquals(1, stateOn(clock.today()).tasksDone)
-        assertTrue(stateOn(jan1).personal?.tasks.isNullOrEmpty(), "added today, so not on earlier days")
-
-        // Hidden everywhere challenges are listed.
-        val state2 = container.store.current
-        val personalId = everyday.challenge.id
-        assertTrue(state2.searchChallenges("", null, ChallengeSort.NEWEST).none { it.id == personalId })
-        assertTrue(state2.latestParticipationsOf(anna.id).none { it.challengeId == personalId })
-        assertTrue(state2.createdBy(anna.id, anna.id).none { it.id == personalId })
-        assertNull(container.transfer.exportChallenge(personalId))
-        assertEquals(1, state2.badgeFactsOf(anna.id, clock.today()).joined)
-    }
-
-    @Test
-    fun personalTasksWithoutChallengesStillShow() {
         container.challenges.leave(challenge.id, anna.id)
-        assertTrue(stateOn(clock.today()).isEmpty)
-        assertNotNull(container.personalTasks.addTask(anna.id, "Stretch"))
-        val state = stateOn(clock.today())
-        assertFalse(state.isEmpty)
-        assertEquals(1, assertNotNull(state.personal).tasks.size)
+        assertTrue(stateOn(clock.today()).isEmpty, "everyday tasks don't count as taking part")
     }
 
     @Test
     fun timesPerWeekDisappearsAfterItsQuotaAndComesBackOnMonday() {
         val monday = LocalDate(2026, 1, 5)
         clock.date = monday
-        val gym = assertNotNull(container.personalTasks.addTask(anna.id, "Gym", Recurrence.TimesPerWeek(2)))
-        val participationId = assertNotNull(stateOn(monday).personal).participation.id
-        fun gymOn(date: LocalDate) = stateOn(date).personal?.tasks?.find { it.task.id == gym.id }
+        val gymChallenge = assertNotNull(
+            container.challenges.create(
+                ChallengeDraft(
+                    title = "Gym",
+                    topicsInput = "Sport",
+                    timing = Timing.Relative(30),
+                    tasks = mapOf(null to listOf(TaskDraft("Gym", repeat = RecurrenceDraft(RepeatKind.TIMES_PER_WEEK, count = "2")))),
+                ),
+                anna.id,
+            ),
+        )
+        fun gymOn(date: LocalDate) = stateOn(date).active.find { it.challenge.id == gymChallenge.id }?.tasks?.singleOrNull()
+        val participationId = assertNotNull(stateOn(monday).active.find { it.challenge.id == gymChallenge.id }).participation.id
+        val gym = assertNotNull(gymOn(monday)).task
 
         assertEquals("0/2 this week", assertNotNull(gymOn(monday)).period?.label())
         assertTrue(container.challenges.setTaskDone(participationId, gym.id, monday, true))
@@ -162,21 +150,6 @@ class TodayStateTest {
         assertNull(gymOn(LocalDate(2026, 1, 11)), "and for the rest of the week")
         clock.date = LocalDate(2026, 1, 12)
         assertEquals("0/2 this week", assertNotNull(gymOn(clock.today()), "back next Monday").period?.label())
-    }
-
-    @Test
-    fun removedPersonalTaskStaysOnEarlierDays() {
-        val read = assertNotNull(container.personalTasks.addTask(anna.id, "Read"))
-        val participationId = assertNotNull(stateOn(clock.today()).personal).participation.id
-        val addedOn = clock.today()
-        assertTrue(container.challenges.setTaskDone(participationId, read.id, addedOn, true))
-        clock.advanceDays(1)
-        assertTrue(container.personalTasks.deleteTask(anna.id, read.id))
-
-        assertTrue(stateOn(clock.today()).personal?.tasks.isNullOrEmpty())
-        assertTrue(stateOn(clock.today()).personalTasks.isEmpty())
-        assertEquals(listOf(read.id), stateOn(addedOn).personal?.tasks?.map { it.task.id })
-        assertEquals(StreakDay.DONE, stateOn(clock.today()).streak.days[addedOn], "the everyday task counts for the streak")
     }
 
     @Test

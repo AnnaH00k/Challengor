@@ -188,7 +188,9 @@ class TransferRepository(
         val sanitized = sanitizeBackupState(backup.state, roleFor, reasons) ?: return BackupImport.Invalid(reasons)
         // An older backup is upgraded like stored data; the weekly-freeze cutover can't lie in the future.
         val today = clock.today()
-        val restored = LocalStore.migrate(sanitized.state, today)
+        // Everyday tasks are gone: whatever schema the backup has, their time becomes unassigned.
+        val now = clock.nowMillis()
+        val restored = LocalStore.migrate(sanitized.state, today, now).withoutPersonalChallenges(now)
         store.update { restored.copy(adFreezesSince = restored.adFreezesSince?.let { minOf(it, today) }) }
         preferences.setTheme(backup.theme)
         return BackupImport.Restored(sanitized.skipped)

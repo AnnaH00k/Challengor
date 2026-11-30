@@ -5,6 +5,7 @@ import tech.hookin.challengor.domain.CatchUpPlan
 import tech.hookin.challengor.domain.CatchUpPlanner
 import tech.hookin.challengor.domain.ChallengeProgress
 import tech.hookin.challengor.domain.ProgressCalculator
+import tech.hookin.challengor.domain.canEditDay
 import tech.hookin.challengor.domain.isActiveFrom
 import tech.hookin.challengor.domain.normalizeTopic
 import tech.hookin.challengor.domain.windowFor
@@ -146,10 +147,24 @@ fun LocalState.personalTasksOf(userId: String, today: LocalDate): List<TaskTempl
     return tasksOf(challenge.id).filter { it.isActiveFrom(today) }.sortedBy { it.position }
 }
 
-/** The running timer of a user, if any. */
-fun LocalState.runningTimerOf(userId: String): RunningTimer? {
-    val mine = participations.filter { it.userId == userId }.mapTo(HashSet()) { it.id }
-    return runningTimers.firstOrNull { it.participationId in mine }
+/** The running timer of a user, if any: for a task of a challenge or for no challenge. */
+fun LocalState.runningTimerOf(userId: String): RunningTimer? =
+    runningTimers.firstOrNull { it.userId == userId }
+
+/** Non-deleted time entries of [userId], assigned to a task or not, in stored order. */
+fun LocalState.timeEntriesOfUser(userId: String): List<TimeEntry> =
+    timeEntries.filter { !it.deleted && it.userId == userId }
+
+/**
+ * Whether [userId] may still change or delete [entry] on [today] at [now]. An entry of a task follows
+ * the day rules of its participation ([canEditDay]); one without a task only has to be the user's own
+ * and must not end in the future.
+ */
+fun LocalState.canEditTimeEntry(entry: TimeEntry, userId: String, today: LocalDate, now: Long): Boolean {
+    if (entry.deleted) return false
+    if (!entry.isAssigned) return entry.userId == userId && entry.startedAt + entry.durationMillis <= now
+    val participation = participations.find { it.id == entry.participationId && it.userId == userId } ?: return false
+    return canEditDay(participation, entry.date, today)
 }
 
 /** Non-deleted time entries of one task on one day, oldest first. */
