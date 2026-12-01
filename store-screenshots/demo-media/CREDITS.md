@@ -1,7 +1,11 @@
 # Demo media credits
 
 Photos: [Unsplash License](https://unsplash.com/license) (free for commercial use, no attribution required).
-Work timelapse and avatar: frames of a [Pexels](https://www.pexels.com/license/) video (free for commercial use, no attribution required).
+Work timelapse: frames of a [Pexels](https://www.pexels.com/license/) video (free for commercial use, no attribution required).
+Avatar: square crop of `photos/adventure/05.jpg`.
+
+No demo picture shows a recognisable face: the demo user "Mia" is fictional and must not look like a real
+person endorsing the app. Keep it that way when adding pictures.
 
 | File | Source | Photographer |
 |---|---|---|
@@ -57,4 +61,12 @@ Work timelapse and avatar: frames of a [Pexels](https://www.pexels.com/license/)
 | photos/stretch/03.jpg | https://unsplash.com/photos/b8Q5fHBsyik | Samantha Sheppard |
 | photos/stretch/04.jpg | https://unsplash.com/photos/G9H5edUL0T8 | Junseong Lee |
 | photos/stretch/05.jpg | https://unsplash.com/photos/YmaOkRjoBVc | Tuaans |
-| avatar.jpg, worklapse/ | https://www.pexels.com/video/woman-writing-in-book-9198577/ | Mikhail Nilov |
+| worklapse/ | https://www.pexels.com/video/close-up-of-hand-writing-in-notebook-at-desk-32421244/ | Jakub Zerdzicki |
+| avatar.jpg | crop of photos/adventure/05.jpg (Unsplash) | Vadim Sadovski |
+
+## Pictures in the app
+
+| File | Source |
+|---|---|
+| composeApp/src/commonMain/composeResources/files/avatars/hookintech.jpg, hookbook.jpg | Own photos, © Anna Höök |
+| composeApp/src/commonMain/composeResources/files/avatars/challengor.png | Challengor logo, © Anna Höök |

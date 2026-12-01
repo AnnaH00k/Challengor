@@ -58,8 +58,9 @@ plans. The calendar shows the week of three days ago, so it always has days of t
 
 `demo-media/` holds the pictures the demo is seeded with: stock photos for the progress photos
 (`photos/<theme>/`, one folder per `DemoData.PhotoTheme`), the profile picture (`avatar.jpg`), and
-the frames of a stock clip for the work timelapse (`worklapse/`). The avatar is a frame of that
-clip, so "Mia" is the same person in both. `demo-media/CREDITS.md` lists the source and licence
+the frames of a stock clip for the work timelapse (`worklapse/`). The avatar is a crop of a progress
+photo, and none of the pictures shows a recognisable face: "Mia" is fictional and must not look like a
+real person advertising the app. `demo-media/CREDITS.md` lists the source and licence
 of each file (Unsplash and Pexels, free for commercial use, no watermark).
 
 The capture scripts copy the folder into the app's files (`files/demo-media` on Android,
