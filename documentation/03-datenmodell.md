@@ -20,6 +20,7 @@ classDiagram
         notesEnabled: Boolean
         photosEnabled: Boolean
         personal: Boolean
+        trackingOnly: Boolean
         createdAt, updatedAt: Long
         deleted: Boolean
     }
@@ -96,6 +97,9 @@ classDiagram
         left: Boolean
         catchUp: CatchUpMode
         reminders: ReminderSettings
+        colorIndex: Int?
+        trackerHidden: Boolean
+        hiddenTaskIds: Set~String~
     }
     class CatchUpMode {
         <<enum>>
@@ -270,6 +274,27 @@ erDiagram
     CalendarEvent }o--o| TaskTemplate : "TaskLink"
 ```
 
+**Profilbilder:** Ein `ProfileImage` zeigt normalerweise auf eine Datei im Fotoordner (`localFile`).
+Die Beispiel-Ersteller haben stattdessen ein mitgeliefertes Bild: Ihre `id` beginnt mit
+`SampleData.BUNDLED_AVATAR_PREFIX` (`"bundled:"`), dahinter steht der Ressourcenpfad
+(z. B. `bundled:files/avatars/hookbook.jpg`). `SampleData.bundledAvatarPath()` erkennt das,
+`ProfilePictureRepository.imageOf()` liest dann aus den Ressourcen statt aus dem Fotoordner.
+
+**Tracking-only-Challenges** (`Challenge.trackingOnly`, Logik in `TrackingOnly.kt`): langfristige Projekte nur
+für die Zeiterfassung, z. B. aus dem Clockify-Import. Keine tägliche Checkliste: nicht auf Today, nicht in
+Moments, zählen nicht für die Streak (`LocalState.hasChecklist`). Ihre Tasks wählt man im Tracker; dort lassen
+sich ganze Challenges (`Participation.trackerHidden`) oder einzelne Tasks (`hiddenTaskIds`) ausblenden.
+
+**Clockify-Import** (`ClockifyFiles.kt`, `ClockifyImport.kt`, PDF-Text in `data/pdf/`): liest beliebig viele
+Detailed-Report-Exporte als CSV (englisch/deutsch, `,` oder `;`) oder PDF zusammen ein. Jedes Clockify-Projekt
+wird eine Tracking-only-Challenge (ID-Präfix `clockify-c-`), jeder Task (ohne Task: jede Beschreibung) ein
+Task, jeder Eintrag ein `TimeEntry`. Die IDs werden aus Nutzer und Namen abgeleitet, daher kann man Monat für
+Monat importieren: schon importierte Einträge werden übersprungen, nichts Gespeichertes wird ersetzt.
+
+**Advent:** Challenges mit dem Thema `#advent` bekommen auf ihrer Karte einen Lichterketten-Rahmen
+(`ui/components/AdventFrame.kt`); dazu gibt es Schneefall (`Snowfall.kt`). Die Beispiel-Advent-Challenges laufen
+vom 1. bis 24. Dezember des nächsten Advents (`SampleData.adventTiming`).
+
 ## 3.3 `LocalState` – der gesamte App-Zustand
 
 ```mermaid
@@ -291,7 +316,7 @@ classDiagram
         calendarEvents: List~CalendarEvent~
         currentUserId: String?
         schemaVersion: Int
-        SCHEMA_VERSION = 6
+        SCHEMA_VERSION = 8
     }
 ```
 
@@ -342,6 +367,8 @@ stateDiagram-v2
 | < 3 | `adFreezesSince = today` (Freezes kommen ab jetzt aus Werbung) |
 | 4, 5 | nichts zu tun – nur neue Felder mit Default-Werten |
 | < 6 | `TimeEntry`/`RunningTimer` bekommen `userId`; die persönliche Everyday-Challenge wird entfernt, ihre Zeit bleibt als nicht zugeordnete Einträge erhalten |
+| < 7 | `withTrackingOnlyClockify` (`TrackingOnly.kt`): alte Clockify-Importe werden Tracking-only-Challenges (offen ab dem ersten Tag); Projekte ohne Zeit in den letzten 60 Tagen (`TRACKER_INACTIVE_DAYS`) starten im Tracker ausgeschaltet |
+| < 8 | `withDescriptionsAsTasks`: Einträge eines Projekts haben außer ihrem Task keine eigene Beschreibung mehr |
 
 JSON-Einstellungen (`AppJson` in `JsonSettingsStore.kt`): `encodeDefaults = true`, `ignoreUnknownKeys = true`.
 Dadurch kann **ein neues Feld mit Default-Wert ohne Migration** hinzugefügt werden.

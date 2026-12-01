@@ -136,7 +136,11 @@ classDiagram
 ### Was `AppContainer` beim Start tut
 
 1. `LocalStore` lädt `LocalState` (oder migriert alte Daten, siehe [Datenmodell](03-datenmodell.md#34-persistenz--migration)).
-2. `seedSamples()` – fügt fehlende Beispiel-Challenges ein (`SampleData`, `Samples*.kt`).
+2. `seedSamples()` – `SampleData.seed`: entfernt alte Beispiele, frischt geänderte auf und fügt fehlende ein
+   (`SampleData`, eine Datei pro Ersteller: `SamplesHookInTech.kt`, `SamplesHookBook.kt`, `SamplesChallengorTeam.kt`).
+   Ein Beispiel, dem niemand beigetreten ist, wird bei jeder Änderung ersetzt; eines, dem ein echter Nutzer
+   beigetreten ist, behält seine Tasks (sein Fortschritt hängt daran) und bekommt nur den aktuellen Ersteller.
+   Die Ersteller haben Profilbilder, die mit der App ausgeliefert werden (`composeResources/files/avatars/`).
 3. Hintergrund: Fotodateien, die nicht mehr existieren, werden vergessen (`forgetMissingFiles`).
 4. Hintergrund: Wird ein Foto gelöscht, werden exportierte Timelapse-Videos aufgeräumt.
 5. Nur bei `shared` zusätzlich `startBackgroundWork()`:
