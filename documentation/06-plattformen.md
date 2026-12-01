@@ -50,8 +50,9 @@ flowchart TB
 | `ui/utils/*.android.kt`, `ShareFileProvider.kt` | Teilen über FileProvider |
 | `AndroidManifest.xml` | Berechtigungen: Notifications, Boot, Nicht stören, Internet, Kamera, Foreground-Service |
 
-Konfiguration: `applicationId = tech.hookin.challengor`, AdMob-App-ID als `manifestPlaceholders`, RevenueCat-Key aus der
-Gradle-Property `revenuecat.android.key`, Signing aus `keystore.properties`.
+Konfiguration: `applicationId = tech.hookin.challengor`, AdMob-App-ID als `manifestPlaceholders`, Signing aus `keystore.properties`.
+Käufe: `androidMain/data/billing/GooglePlayBilling.kt` (Google Play Billing direkt; Abos werden bestätigt, Trinkgelder
+verbraucht). Das Kauf-Sheet öffnet über `BillingActivity.current`, das `MainActivity.onResume` setzt.
 
 ## iOS (`composeApp/src/iosMain` + `iosApp/`)
 
@@ -63,14 +64,15 @@ Gradle-Property `revenuecat.android.key`, Signing aus `keystore.properties`.
 | `iosMain/notifications/IosNotifications.kt` | `UNUserNotificationCenter` |
 | `iosMain/notifications/LiveActivities.kt` ↔ `iosApp/iosApp/LiveActivities.swift` | Countdown bis Tagesende als Live Activity (Widget: `iosApp/CountdownWidget/`) |
 | `iosMain/ui/components/AdsBridge.kt` ↔ `iosApp/iosApp/Ads.swift` | AdMob/UMP gibt es nur als Swift-Paket → Kotlin ruft über ein Interface Swift auf |
+| `iosMain/data/billing/StoreKitBridge.kt` ↔ `iosApp/iosApp/Store.swift` | Käufe über StoreKit 2 (nur aus Swift nutzbar); `SKIncludeConsumableInAppPurchaseHistory` in Info.plist, damit Trinkgelder in der Kaufhistorie stehen |
 | `iosMain/worklapse/WorkLapse.ios.kt` | AVCaptureSession |
 | `iosMain/data/VideoEncoder.ios.kt` | AVAssetWriter |
 | `iosMain/focus/FocusController.ios.kt` | Nur Hinweistext (Focus/Guided Access kann eine App nicht selbst einschalten) |
 
-**Muster „Kotlin ruft Swift“**: Interface in `iosMain` (`AdsBridge`, `LiveActivityBridge`) → Swift-Klasse implementiert es →
+**Muster „Kotlin ruft Swift“**: Interface in `iosMain` (`AdsBridge`, `LiveActivityBridge`, `StoreKitBridge`) → Swift-Klasse implementiert es →
 beim Start mit `setUp…(...)` registriert. Willst du eine neue native iOS-API nutzen, die es nur als Swift-Paket gibt, folgst du genau diesem Muster.
 
-Version und Build-Nummer: `iosApp/Configuration/Config.xcconfig`. RevenueCat-Key: `iosApp/Configuration/Secrets.xcconfig` (git-ignoriert).
+Version und Build-Nummer: `iosApp/Configuration/Config.xcconfig`.
 
 ## Desktop (`jvmMain`)
 
@@ -98,5 +100,5 @@ Die Datenmodelle sind schon darauf vorbereitet (Geräte-IDs, `updatedAt`, Soft D
 | Benachrichtigungen | ✔ | ✔ (+ Live Activity) | – | – |
 | Fokus: stumm / anpinnen | ✔ | Hinweis | – | – |
 | Werbung | AdMob | AdMob | Platzhalter | aus |
-| Käufe (RevenueCat) | ✔ | ✔ | – | – |
+| Käufe (Play Billing / StoreKit 2) | ✔ | ✔ | – | – |
 | Backup Export/Import | ✔ | ✔ | ✔ | ✔ |

@@ -8,8 +8,4 @@ PRODUCT_BUNDLE_IDENTIFIER=$(APP_BUNDLE_ID)
 CURRENT_PROJECT_VERSION=1
 MARKETING_VERSION=1.0
 
-// RevenueCat public SDK key of the App Store app (appl_...). Empty: the support page says
-// "Purchases are not available yet". Put the real key in Secrets.xcconfig (git-ignored) next to this file:
-//   REVENUECAT_IOS_KEY = appl_xxxxxxxx
-REVENUECAT_IOS_KEY =
 #include? "Secrets.xcconfig"

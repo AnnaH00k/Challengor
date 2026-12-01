@@ -125,11 +125,11 @@ Die App ist auf Englisch.
 |---|---|---|---|---|
 | Device / advertising ID | Google AdMob | Advertising (free version) | No | Yes, only after consent (ATT on iOS, UMP consent in the EU) |
 | Approximate location (from IP), app interactions, diagnostics | Google AdMob | Advertising, fraud prevention | No | As above |
-| Purchase history, random app user ID | RevenueCat | App functionality (ad-free status) | No | No |
 
+Purchases are checked directly with Google Play / StoreKit on the device; nothing about them is sent to us or third parties.
 Nothing else leaves the device: challenges, photos, videos, time entries and imported files stay local.
 Data is encrypted in transit (HTTPS). Users can delete all data in Settings ("delete all my data").
-Re-check the AdMob and RevenueCat SDK disclosures in their docs before submitting; they change.
+Re-check the AdMob SDK disclosures in their docs before submitting; they change.
 
 **Content rating / age:** no violence, no user-to-user chat, no gambling. Contains ads. Expect PEGI 3 / USK 0 / 4+.
 **Target audience (Play):** 13+ (not directed at children, because of ads).

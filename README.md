@@ -55,8 +55,6 @@ Local secrets, all git-ignored:
 
 - `keystore.properties` (project root): the Play upload key, with `storeFile`, `storePassword`, `keyAlias`, `keyPassword`.
   Back up the `.jks` file and its passwords. Without it you can't ship updates.
-- `revenuecat.android.key=goog_…` in `~/.gradle/gradle.properties`.
-- `REVENUECAT_IOS_KEY = appl_…` in `iosApp/Configuration/Secrets.xcconfig`.
 
 Android: `./gradlew :composeApp:bundleRelease` (R8-shrunk, signed when `keystore.properties` exists), then
 upload `composeApp/build/outputs/bundle/release/composeApp-release.aab` to Play Console.

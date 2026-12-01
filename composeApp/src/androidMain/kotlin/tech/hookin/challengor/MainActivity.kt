@@ -16,8 +16,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.init
+import java.lang.ref.WeakReference
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.AppPreferences
+import tech.hookin.challengor.data.billing.BillingActivity
 import tech.hookin.challengor.data.initAppContext
 import tech.hookin.challengor.data.provideSettings
 import tech.hookin.challengor.demo.DemoLauncher
@@ -61,6 +63,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        BillingActivity.current = WeakReference(this) // Google Play's purchase sheet opens over it
         // Time passes while the app is away; a countdown may have started or a day ended.
         lifecycleScope.launch { AppContainer.awaitShared().notifications.refresh() }
     }

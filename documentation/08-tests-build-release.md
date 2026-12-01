@@ -55,8 +55,8 @@ flowchart LR
     T --> W["Web:<br/>./gradlew :composeApp:jsBrowserDistribution<br/>→ Inhalt nach docs/app/ kopieren"]
 ```
 
-Lokale Geheimnisse (alle git-ignoriert): `keystore.properties` (Play-Upload-Key, **sichern!**),
-`revenuecat.android.key` in `~/.gradle/gradle.properties`, `REVENUECAT_IOS_KEY` in `iosApp/Configuration/Secrets.xcconfig`.
+Lokale Geheimnisse (git-ignoriert): `keystore.properties` (Play-Upload-Key, **sichern!**). Käufe brauchen keine
+Schlüssel: Sie laufen direkt über Google Play Billing und StoreKit.
 Details: Projekt-`README.md`, Abschnitt „Releasing to the stores“.
 
 ## 8.4 Diese Doku aktuell halten

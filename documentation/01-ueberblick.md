@@ -4,7 +4,7 @@
 
 Eine Compose-Multiplatform-App, um **Challenges zu finden, zu erstellen und durchzuziehen**: Tasks pro Tag abhaken,
 Mengen oder Zeit loggen, Tagebuch und Fortschrittsfotos, Timelapses, Streaks und Badges, Kalender, Fokusmodus,
-Erinnerungen. Finanziert über Werbung (AdMob), ein Werbefrei-Abo und Unterstützer-Käufe (RevenueCat).
+Erinnerungen. Finanziert über Werbung (AdMob), ein Werbefrei-Abo und Unterstützer-Käufe (Google Play Billing / StoreKit 2, ohne Drittanbieter).
 
 ### Funktionen und wo sie im Code liegen
 
@@ -71,12 +71,12 @@ flowchart TB
 | Icons | Phosphor Icons | 1.0.0 |
 | Passwort-Hash | kotlincrypto SHA-2 | 0.7.1 |
 | Werbung | Google Mobile Ads + UMP (Consent) | 24.9.0 / 3.2.0 |
-| Käufe | RevenueCat KMP (nur Android + iOS) | 2.10.2 |
+| Käufe | Google Play Billing (Android), StoreKit 2 aus Swift (iOS) | 8.0.0 / – |
 | Kamera (Android) | CameraX | 1.4.2 |
 | Server | Ktor + Netty | 3.3.0 |
 
 > ⚠️ Versionshinweise stehen als Kommentare in `libs.versions.toml` (z. B. warum kotlinx-datetime auf der
-> „compat“-Version bleibt und warum RevenueCat nicht auf 3.x geht). Vor Updates lesen.
+> „compat“-Version bleibt). Vor Updates lesen.
 
 ## Zielplattformen
 

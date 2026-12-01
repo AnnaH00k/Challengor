@@ -136,7 +136,7 @@ classDiagram
 ### Was `AppContainer` beim Start tut
 
 `AppContainer.shared` wird **im Hintergrund** gebaut: Android (`ChallengorApp.onCreate`) und iOS (`setUpIosApp`)
-rufen `AppContainer.startLoading()` auf. Das richtet nur das Store-SDK (RevenueCat) auf dem Main-Thread ein und baut
+rufen `AppContainer.startLoading()` auf. Das legt nur den Store-Client auf dem Main-Thread an und baut
 den Container auf `Dispatchers.Default`. `App()` zeigt bis dahin einen leeren Bildschirm und holt den Container mit
 `AppContainer.awaitShared()`. Grund: Ein Jahr Daten (≈ 1 MB JSON) zu lesen, zu dekodieren und zu migrieren dauert
 Sekunden; auf dem Main-Thread meldete Android das als „App reagiert nicht“ (ANR). Wer `AppContainer.shared` direkt
@@ -186,7 +186,7 @@ flowchart LR
 flowchart TB
     common["commonMain<br/>(fast alles)"]
     nonWeb["nonWebMain<br/>echtes Dateisystem → PhotoStorage"]
-    mobile["mobileMain<br/>App-Stores → RevenueCat, Demo-Seeder"]
+    mobile["mobileMain<br/>App-Stores, Demo-Seeder"]
     web["webMain<br/>(js + wasmJs)"]
     android["androidMain"]
     ios["iosMain<br/>(iosArm64, iosSimulatorArm64, iosX64)"]
@@ -219,7 +219,7 @@ Wenn du plattformspezifisches Verhalten ändern willst, ist das deine Landkarte.
 | `data/PhotoStorage.kt` `providePhotoStorage()` | Fotodateien | `nonWebMain` (FileKit) | `nonWebMain` | `nonWebMain` | ❌ `NoPhotoStorage` |
 | `data/VideoEncoder.kt` `provideVideoEncoder()` | MP4 erzeugen | MediaCodec | AVFoundation | ❌ | ❌ |
 | `data/WorkLapseStorage.kt` | Frames/Videos der Work-Timelapse | `mobileMain` | `mobileMain` | ❌ | ❌ |
-| `data/billing/BillingClient.kt` `provideBillingClient()` | Käufe | `mobileMain/RevenueCatBilling` | `mobileMain/RevenueCatBilling` | `NoBilling` | `NoBilling` |
+| `data/billing/BillingClient.kt` `provideBillingClient()` | Käufe | `androidMain/GooglePlayBilling` | `iosMain/StoreKitBridge` + `iosApp/Store.swift` | `NoBilling` | `NoBilling` |
 | `notifications/NotificationScheduler.kt` | Benachrichtigungen planen | `AndroidNotifications.kt` (AlarmManager) | `IosNotifications.kt` + Live Activities | nichts | nichts |
 | `rememberNotificationPermission()` | Berechtigung | ✔ | ✔ | – | – |
 | `focus/FocusController.kt` | Fokus: stumm schalten, anpinnen | Nicht-stören + `startLockTask` | nur Hinweistext (iOS erlaubt das Apps nicht) | – | – |

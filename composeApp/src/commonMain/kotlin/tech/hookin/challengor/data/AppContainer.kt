@@ -103,7 +103,7 @@ class AppContainer(
     }
 
     companion object {
-        /** The store SDK of [shared]. [startLoading] creates it on the main thread, where the SDK sets itself up. */
+        /** The store client of [shared]. [startLoading] creates it on the main thread. */
         private val sharedBilling: BillingClient by lazy { provideBillingClient() }
 
         /**

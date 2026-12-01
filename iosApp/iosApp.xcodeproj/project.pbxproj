@@ -9,7 +9,6 @@
 /* Begin PBXBuildFile section */
 		A1C0DE00000000000000AA02 /* CountdownWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1C0DE00000000000000AA01 /* CountdownWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		AD5A0000000000000000AA03 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; productRef = AD5A0000000000000000AA02 /* GoogleMobileAds */; };
-		B1EE00000000000000000001 /* PurchasesHybridCommon in Frameworks */ = {isa = PBXBuildFile; productRef = B1EE00000000000000000002 /* PurchasesHybridCommon */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -109,7 +108,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				AD5A0000000000000000AA03 /* GoogleMobileAds in Frameworks */,
-				B1EE00000000000000000001 /* PurchasesHybridCommon in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -168,7 +166,6 @@
 			name = iosApp;
 			packageProductDependencies = (
 				AD5A0000000000000000AA02 /* GoogleMobileAds */,
-				B1EE00000000000000000002 /* PurchasesHybridCommon */,
 			);
 			productName = iosApp;
 			productReference = 0EF4F167B6CBF3256B226094 /* Challengor.app */;
@@ -226,7 +223,6 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				AD5A0000000000000000AA01 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */,
-				B1EE00000000000000000003 /* XCRemoteSwiftPackageReference "purchases-hybrid-common" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 8B6789AC340F77379BDCE9DE /* Products */;
@@ -382,6 +378,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = iosApp/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -454,6 +451,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = iosApp/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -568,14 +566,6 @@
 				minimumVersion = 13.0.0;
 			};
 		};
-		B1EE00000000000000000003 /* XCRemoteSwiftPackageReference "purchases-hybrid-common" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/RevenueCat/purchases-hybrid-common";
-			requirement = {
-				kind = exactVersion;
-				version = 17.55.1;
-			};
-		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -583,11 +573,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = AD5A0000000000000000AA01 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */;
 			productName = GoogleMobileAds;
-		};
-		B1EE00000000000000000002 /* PurchasesHybridCommon */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = B1EE00000000000000000003 /* XCRemoteSwiftPackageReference "purchases-hybrid-common" */;
-			productName = PurchasesHybridCommon;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

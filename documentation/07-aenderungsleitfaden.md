@@ -110,7 +110,7 @@ Neues Repository? → In `AppContainer` als `val` anlegen und verdrahten.
 | Belohnte Werbung (Streak-Freeze, Werbefrei-Tag) | `ui/components/RewardedAd.kt` (`rememberAdGate`) |
 | Produkte, Preise | `data/billing/BillingClient.kt` (`SupportProduct`) |
 | Werbefrei-Status | `EntitlementRepository` → `syncAdFree` → `AdsConfig.setAdFree` |
-| Store-Anbindung | `mobileMain/.../RevenueCatBilling.kt` |
+| Store-Anbindung | `androidMain/.../GooglePlayBilling.kt`, `iosMain/.../StoreKitBridge.kt` + `iosApp/iosApp/Store.swift` |
 
 ## 7.9 Stolperfallen (Checkliste)
 
@@ -120,7 +120,7 @@ Neues Repository? → In `AppContainer` als `val` anlegen und verdrahten.
 - [ ] **Persönliche Challenge** (`personal = true`) ausschließen, wo Challenges gelistet, gezählt, exportiert werden.
 - [ ] **Teure Berechnung im UI-State?** Läuft schon auf `Dispatchers.Default`, wird aber bei *jeder* Datenänderung neu berechnet.
 - [ ] **`kotlinx-datetime` nicht einfach updaten** (Grund steht in `libs.versions.toml`).
-- [ ] **Geheimnisse** (`keystore.properties`, RevenueCat-Keys, `Secrets.xcconfig`) nie committen.
+- [ ] **Geheimnisse** (`keystore.properties`, `Secrets.xcconfig`) nie committen.
 - [ ] **`docs/`** ist öffentlich (GitHub Pages).
 - [ ] **Version erhöhen** vor jedem Store-Upload (siehe [Build & Release](08-tests-build-release.md)).
 - [ ] **`.claude/worktrees/`** enthält alte Arbeitskopien früherer Sessions – nicht dort ändern; der echte Code liegt unter `composeApp/`, `shared/`, `server/`, `iosApp/`.

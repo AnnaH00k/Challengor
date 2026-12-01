@@ -1,11 +1,10 @@
 package tech.hookin.challengor.data.billing
 
-/** The RevenueCat entitlement that the ad-free subscription grants. */
+/** What an active ad-free subscription grants; the store clients report it while [SupportProduct.AD_FREE_MONTHLY] is active. */
 const val AD_FREE_ENTITLEMENT = "ad_free"
 
 /**
- * Everything that can be bought in the app. [id] is the product id in App Store Connect, Google Play
- * and RevenueCat. Tips unlock nothing: they only say thank you (the "Supporter" mark).
+ * Everything that can be bought in the app. [id] is the product id in App Store Connect and Google Play. Tips unlock nothing: they only say thank you (the "Supporter" mark).
  * [fallbackPrice] is only for texts while the store's localized price isn't known; buttons always show
  * the store's price.
  */
@@ -56,7 +55,7 @@ sealed interface PurchaseResult {
     /** Waiting for approval, e.g. Ask to Buy or a slow payment method. Arrives later through the listener. */
     data object Pending : PurchaseResult
 
-    /** No store on this platform, or no API key in this build. */
+    /** No store on this platform. */
     data object NotConfigured : PurchaseResult
 
     data class Failed(val message: String) : PurchaseResult
@@ -65,13 +64,13 @@ sealed interface PurchaseResult {
 class BillingException(message: String) : Exception(message)
 
 /**
- * Talks to the app store, through RevenueCat on Android and iOS. An interface so tests can use a fake
+ * Talks to the app store: Google Play Billing on Android, StoreKit 2 on iOS (from Swift, see `StoreKitBridge.kt`). An interface so tests can use a fake
  * and platforms without a store use [NoBilling]. Methods that read from the store throw [BillingException].
  */
 interface BillingClient {
     val store: BillingStore
 
-    /** `false` when purchases can't work in this build: no store, or no API key configured. */
+    /** `false` when purchases can't work in this build: no store on this platform. */
     val isConfigured: Boolean
 
     /** Only the web build may link to an external donation page; store builds must use in-app purchases. */
@@ -91,7 +90,7 @@ interface BillingClient {
     suspend fun restore(): CustomerStatus
 }
 
-/** Purchases aren't available: desktop, web, or a store build without an API key. */
+/** Purchases aren't available: desktop, web, or an iOS start without the Swift store bridge. */
 class NoBilling(
     override val store: BillingStore = BillingStore.NONE,
     override val allowsExternalDonations: Boolean = false,
@@ -106,5 +105,5 @@ class NoBilling(
     private fun notConfigured() = BillingException("Purchases are not available yet.")
 }
 
-/** The billing of this platform. Call once, from [tech.hookin.challengor.data.AppContainer.shared]: it configures the SDK. */
+/** The billing of this platform. Call once, from [tech.hookin.challengor.data.AppContainer.shared]. */
 expect fun provideBillingClient(): BillingClient

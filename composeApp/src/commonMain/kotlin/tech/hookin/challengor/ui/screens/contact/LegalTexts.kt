@@ -17,7 +17,7 @@ object LegalTexts {
 
     const val WEBSITE_URL = "https://annah00k.github.io/Challengor/"
     const val SUPPORT_URL = "https://annah00k.github.io/Challengor/support.html"
-    const val LAST_UPDATED = "29.11.2026"
+    const val LAST_UPDATED = "01.12.2026"
 
     val operatorAddress: List<String> get() = listOf(OPERATOR_NAME, OPERATOR_STREET, OPERATOR_CITY)
 
@@ -146,11 +146,9 @@ object LegalTexts {
                     "Apple App Store. Die Zahlung und Ihre Zahlungsdaten verarbeiten ausschließlich Google bzw. " +
                     "Apple nach deren eigenen Datenschutzbestimmungen; ich erhalte keine Zahlungsdaten, keinen " +
                     "Namen und keine E-Mail-Adresse.",
-                "Zur Verwaltung der Käufe nutzt die App den Dienst RevenueCat (RevenueCat, Inc., USA). RevenueCat " +
-                    "erhält eine zufällig erzeugte, anonyme Nutzerkennung, Kaufbelege und Kaufinformationen der Stores " +
-                    "sowie technische Gerätedaten (z. B. IP-Adresse, Betriebssystem, App-Version), damit Käufe " +
-                    "bestätigt und wiederhergestellt werden können. Dabei können Daten in die USA übermittelt " +
-                    "werden. Weitere Informationen: https://www.revenuecat.com/privacy",
+                "Ob das werbefreie Abo aktiv ist, prüft die App direkt bei Google Play bzw. dem App Store auf " +
+                    "Ihrem Gerät. Dafür wird kein weiterer Dienst eingesetzt, und Kaufinformationen werden nicht " +
+                    "an mich oder Dritte übermittelt.",
                 "Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO (Abwicklung des Kaufs).",
             ),
         ),
@@ -194,7 +192,7 @@ object LegalTexts {
                     "werden die lokalen Daten entfernt. Dateien, die Sie exportiert, geteilt oder in Ihrer Galerie " +
                     "gespeichert haben, sowie Gerätesicherungen bleiben davon unberührt und müssen dort gelöscht " +
                     "werden.",
-                "Für Daten, die Google, Apple, RevenueCat oder GitHub verarbeiten, gelten deren Speicherfristen.",
+                "Für Daten, die Google, Apple oder GitHub verarbeiten, gelten deren Speicherfristen.",
             ),
         ),
         LegalSection(

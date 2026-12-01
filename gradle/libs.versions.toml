@@ -34,9 +34,8 @@ navigationCompose = "2.9.0"
 filekit = "0.12.0"
 playServicesAds = "24.9.0"
 userMessagingPlatform = "3.2.0"
-# Last RevenueCat KMP line built with Kotlin 2.1 (3.x+ needs Kotlin 2.3). The part after "+" is the
-# PurchasesHybridCommon version the iOS app must link (Swift package, exact version).
-revenuecat = "2.10.2+17.55.1"
+# Google Play Billing (Android purchases). iOS uses StoreKit 2 from Swift, see iosApp/iosApp/Store.swift.
+playBilling = "8.0.0"
 
 
 [libraries]
@@ -70,8 +69,8 @@ multiplatform-settings-test = { module = "com.russhwolf:multiplatform-settings-t
 phosphor-icon = { module = "com.adamglin:phosphor-icon", version.ref = "phosphorIcon" }
 kotlincrypto-sha2 = { module = "org.kotlincrypto.hash:sha2", version.ref = "kotlincryptoHash" }
 navigation-compose = { module = "org.jetbrains.androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
-revenuecat-purchases = { module = "com.revenuecat.purchases:purchases-kmp-core", version.ref = "revenuecat" }
 filekit-dialogs-compose = { module = "io.github.vinceglb:filekit-dialogs-compose", version.ref = "filekit" }
+play-billing = { module = "com.android.billingclient:billing", version.ref = "playBilling" }
 play-services-ads = { module = "com.google.android.gms:play-services-ads", version.ref = "playServicesAds" }
 user-messaging-platform = { module = "com.google.android.ump:user-messaging-platform", version.ref = "userMessagingPlatform" }
 

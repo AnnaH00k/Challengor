@@ -54,7 +54,7 @@ kotlin {
                 withJvm()
                 group("ios")
             }
-            // Android and iOS: the app stores, where purchases go through RevenueCat.
+            // Android and iOS: the app stores (Google Play Billing, StoreKit).
             group("mobile") {
                 withAndroidTarget()
                 group("ios")
@@ -67,6 +67,7 @@ kotlin {
             implementation(compose.preview)
             implementation(libs.androidx.activity.compose)
             implementation(libs.play.services.ads)
+            implementation(libs.play.billing)
             implementation(libs.user.messaging.platform)
             implementation(libs.androidx.core.ktx)
             implementation(libs.androidx.lifecycle.service)
@@ -100,9 +101,6 @@ kotlin {
             implementation(libs.multiplatform.settings.test)
             implementation(libs.kotlinx.coroutinesTest)
         }
-        getByName("mobileMain").dependencies {
-            implementation(libs.revenuecat.purchases)
-        }
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutinesSwing)
@@ -122,10 +120,6 @@ android {
         versionName = "1.0"
         // AdMob app ID, used in AndroidManifest.xml.
         manifestPlaceholders["admobAppId"] = "ca-app-pub-8710642569603774~6431136730"
-        // RevenueCat public SDK key (Google Play app). Empty means purchases show as "not available yet".
-        // Set it in ~/.gradle/gradle.properties or local gradle.properties: revenuecat.android.key=goog_...
-        val revenueCatKey = providers.gradleProperty("revenuecat.android.key").orElse("").get()
-        buildConfigField("String", "REVENUECAT_ANDROID_KEY", "\"$revenueCatKey\"")
     }
     buildFeatures {
         buildConfig = true
