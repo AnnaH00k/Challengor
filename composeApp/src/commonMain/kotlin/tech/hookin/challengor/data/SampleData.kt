@@ -6,6 +6,7 @@ import tech.hookin.challengor.domain.TaskDraft
 import tech.hookin.challengor.domain.windowFor
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.Participation
+import tech.hookin.challengor.model.ProfileImage
 import tech.hookin.challengor.model.Role
 import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.TaskTemplate
@@ -14,8 +15,9 @@ import tech.hookin.challengor.model.Visibility
 
 /**
  * Challenges that ship with the app, so there is something to browse without a server.
- * Ids are fixed: seeding adds whatever is missing and never touches existing rows,
- * so it can run on every start and after "delete all my data".
+ * Ids are fixed, so seeding can run on every start and after "delete all my data":
+ * it adds whatever is missing and brings samples nobody joined up to date.
+ * Samples a real user joined keep their tasks (their progress refers to them); only the creator follows.
  * Old samples that are no longer in the list are removed, unless a real user joined them.
  * The challenges themselves live in one file per creator (SamplesHookInTech.kt etc.).
  */
@@ -32,21 +34,26 @@ object SampleData {
     const val HOOKINTECH = "sample-user-hookintech"
     const val HOOKBOOK = "sample-user-hookbook"
     const val CHALLENGOR = "sample-user-challengor"
-    const val ADVENTURER = "sample-user-adventure"
+
+    /** Prefix of [ProfileImage.id] for pictures that ship with the app instead of living in the photo folder. */
+    const val BUNDLED_AVATAR_PREFIX = "bundled:"
 
     data class Sample(val id: String, val creatorId: String, val draft: ChallengeDraft)
 
     val creators: List<LocalAccount> = listOf(
-        creator(HOOKINTECH, "HookInTech"),
-        creator(HOOKBOOK, "HookBook"),
-        creator(CHALLENGOR, "ChallengorTeam"),
-        creator(ADVENTURER, "Adventurer"),
+        creator(HOOKINTECH, "HookInTech", "files/avatars/hookintech.jpg"),
+        creator(HOOKBOOK, "HookBook", "files/avatars/hookbook.jpg"),
+        creator(CHALLENGOR, "ChallengorTeam", "files/avatars/challengor.png"),
     )
+
+    /** The resource path of a bundled picture, or `null` if [picture] is a normal photo. */
+    fun bundledAvatarPath(picture: ProfileImage): String? =
+        picture.id.takeIf { it.startsWith(BUNDLED_AVATAR_PREFIX) }?.removePrefix(BUNDLED_AVATAR_PREFIX)
 
     /** All samples. Advent challenges run Dec 1–24 of the next advent seen from [today]. */
     fun challenges(today: LocalDate): List<Sample> {
         val advent = adventTiming(today)
-        return hookInTechSamples(advent) + hookBookSamples() + challengorSamples(advent) + adventurerSamples()
+        return hookInTechSamples(advent) + hookBookSamples(advent) + challengorSamples(advent)
     }
 
     /** Dec 1–24 of this year, or of next year once this year's advent is over. */
@@ -55,16 +62,24 @@ object SampleData {
         return Timing.Fixed(LocalDate(year, 12, 1), LocalDate(year, 12, 24))
     }
 
-    /** Removes outdated samples, then adds every sample account, challenge and task that isn't in [state] yet. */
+    /**
+     * Removes outdated samples, refreshes changed ones, then adds every sample account, challenge and task
+     * that isn't in [state] yet. Returns [state] itself when nothing changed.
+     */
     fun seed(state: LocalState, today: LocalDate, now: Long): LocalState {
         val samples = challenges(today)
-        val cleaned = removeOldSamples(state, samples.mapTo(HashSet()) { it.id })
+        val joinedByRealUser = state.participations
+            .filter { !it.userId.startsWith(SAMPLE_USER_PREFIX) }
+            .mapTo(HashSet()) { it.challengeId }
+        val cleaned = removeOldSamples(state, samples.mapTo(HashSet()) { it.id }, joinedByRealUser)
+            .let { refreshSamples(it, samples, joinedByRealUser) }
+            .let(::refreshCreators)
 
         val accountIds = cleaned.accounts.mapTo(HashSet()) { it.id }
         val challengeIds = cleaned.challenges.mapTo(HashSet()) { it.id }
         val missing = samples.filter { it.id !in challengeIds }
         val newAccounts = creators.filter { it.id !in accountIds }
-        if (missing.isEmpty() && newAccounts.isEmpty()) return cleaned
+        if (missing.isEmpty() && newAccounts.isEmpty()) return if (cleaned == state) state else cleaned
 
         val newChallenges = missing.map { it.toChallenge() }
         val newTasks = missing.flatMap { it.toTasks() }
@@ -90,14 +105,68 @@ object SampleData {
     }
 
     /**
+     * Brings shipped samples up to date. One nobody joined is removed when it differs from its definition,
+     * so [seed] adds it again as it is now. One a real user joined only gets its current creator.
+     */
+    private fun refreshSamples(state: LocalState, samples: List<Sample>, joinedByRealUser: Set<String>): LocalState {
+        val existing = state.challenges.associateBy { it.id }
+        val tasksByChallenge = state.tasks.groupBy { it.challengeId }
+        val outdated = HashSet<String>()
+        val newCreator = HashMap<String, String>()
+        for (sample in samples) {
+            val current = existing[sample.id] ?: continue
+            if (sample.id in joinedByRealUser) {
+                if (current.creatorId != sample.creatorId) newCreator[sample.id] = sample.creatorId
+            } else if (current != sample.toChallenge() ||
+                tasksByChallenge[sample.id].orEmpty().toSet() != sample.toTasks().toSet()
+            ) {
+                outdated += sample.id
+            }
+        }
+        if (outdated.isEmpty() && newCreator.isEmpty()) return state
+
+        val oldCreator = newCreator.keys.associateWith { existing.getValue(it).creatorId }
+        return state.copy(
+            challenges = state.challenges.mapNotNull { challenge ->
+                when (challenge.id) {
+                    in outdated -> null
+                    in newCreator -> challenge.copy(creatorId = newCreator.getValue(challenge.id))
+                    else -> challenge
+                }
+            },
+            tasks = state.tasks.filter { it.challengeId !in outdated },
+            participations = state.participations.mapNotNull { participation ->
+                val id = participation.challengeId
+                when {
+                    id in outdated -> null
+                    // The creator's own run moves to the new creator.
+                    id in newCreator && participation.userId == oldCreator[id] ->
+                        participation.copy(userId = newCreator.getValue(id))
+                    else -> participation
+                }
+            },
+        )
+    }
+
+    /** Gives the sample accounts their current name and picture. */
+    private fun refreshCreators(state: LocalState): LocalState {
+        val byId = creators.associateBy { it.id }
+        if (state.accounts.none { account -> byId[account.id]?.let { it.name != account.name || it.avatar != account.avatar } == true }) {
+            return state
+        }
+        return state.copy(
+            accounts = state.accounts.map { account ->
+                byId[account.id]?.let { account.copy(name = it.name, avatar = it.avatar) } ?: account
+            },
+        )
+    }
+
+    /**
      * Drops sample challenges that are no longer shipped and that no real user joined,
      * with their tasks and participations, plus sample accounts nobody needs anymore.
      * Returns [state] itself when there is nothing to remove.
      */
-    private fun removeOldSamples(state: LocalState, currentIds: Set<String>): LocalState {
-        val joinedByRealUser = state.participations
-            .filter { !it.userId.startsWith(SAMPLE_USER_PREFIX) }
-            .mapTo(HashSet()) { it.challengeId }
+    private fun removeOldSamples(state: LocalState, currentIds: Set<String>, joinedByRealUser: Set<String>): LocalState {
         val oldIds = state.challenges
             .filter { it.id.startsWith(SAMPLE_PREFIX) && it.id !in currentIds && it.id !in joinedByRealUser }
             .mapTo(HashSet()) { it.id }
@@ -118,7 +187,7 @@ object SampleData {
         )
     }
 
-    private fun Sample.toChallenge() = Challenge(
+    internal fun Sample.toChallenge() = Challenge(
         id = id,
         creatorId = creatorId,
         title = draft.title,
@@ -131,7 +200,7 @@ object SampleData {
         updatedAt = CREATED_AT,
     )
 
-    private fun Sample.toTasks(): List<TaskTemplate> = draft.cleanTasks.flatMap { (dayIndex, drafts) ->
+    internal fun Sample.toTasks(): List<TaskTemplate> = draft.cleanTasks.flatMap { (dayIndex, drafts) ->
         drafts.mapIndexed { position, task ->
             TaskTemplate(
                 id = "$id-task-${dayIndex ?: "d"}-$position",
@@ -147,7 +216,7 @@ object SampleData {
         }
     }
 
-    private fun creator(id: String, name: String) = LocalAccount(
+    private fun creator(id: String, name: String, avatarPath: String) = LocalAccount(
         id = id,
         name = name,
         email = "",
@@ -156,6 +225,7 @@ object SampleData {
         // No password: nobody can log in as a sample creator.
         passwordHash = "",
         salt = "",
+        avatar = ProfileImage(id = BUNDLED_AVATAR_PREFIX + avatarPath, localFile = null, updatedAt = CREATED_AT),
     )
 }
 

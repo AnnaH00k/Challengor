@@ -4,8 +4,60 @@ import tech.hookin.challengor.data.SampleData.CHALLENGOR
 import tech.hookin.challengor.data.SampleData.Sample
 import tech.hookin.challengor.model.Timing
 
-/** Light-hearted challenges by the ChallengorTeam. */
+/** Habit, fitness and advent challenges by the ChallengorTeam. */
 internal fun challengorSamples(advent: Timing): List<Sample> = listOf(
+    Sample(
+        "sample-project-50", CHALLENGOR,
+        daily(
+            "Project 50",
+            "50 days, 7 rules, one better you. Build a routine that sticks.",
+            "discipline, habits",
+            50,
+            task("Wake up before 8 am"),
+            timed("Morning routine without your phone", 60),
+            timed("Exercise", 60),
+            measured("Read", 10, "pages"),
+            timed("Work on a new skill or project", 60),
+            task("Eat healthy, no junk food"),
+            task("Write down your progress"),
+        ),
+    ),
+    Sample(
+        "sample-75-hard", CHALLENGOR,
+        daily(
+            "75 Hard",
+            "75 days of mental toughness. Miss one task and you start again from day 1 – no excuses.",
+            "discipline, fitness",
+            75,
+            timed("First workout", 45),
+            timed("Second workout, outdoors", 45),
+            task("Follow your diet, no cheat meals"),
+            task("No alcohol"),
+            measured("Drink water", 4, "litres"),
+            measured("Read non-fiction", 10, "pages"),
+            task("Take a progress photo"),
+        ),
+    ),
+    Sample(
+        "sample-advent-pushups-24", CHALLENGOR,
+        plan(
+            "24 days of push-ups",
+            "One push-up on December 1st, one more every day – and 24 on Christmas Eve. 300 in total.",
+            "fitness, advent",
+            advent,
+            (0 until 24).associateWith { day -> listOf(measured("Do push-ups", day + 1, "push-ups")) },
+        ),
+    ),
+    Sample(
+        "sample-advent-hike-24k", CHALLENGOR,
+        plan(
+            "24k in 24 days",
+            "Hike 1 km on day 1 and one kilometre more each day. On day 24 you hike 24 km – 300 km all together.",
+            "fitness, outdoors, advent",
+            advent,
+            (0 until 24).associateWith { day -> listOf(measured("Hike", day + 1, "km")) },
+        ),
+    ),
     Sample(
         "sample-outdoorsy", CHALLENGOR,
         daily(
@@ -49,43 +101,6 @@ internal fun challengorSamples(advent: Timing): List<Sample> = listOf(
                     "Invite someone who might be alone over the holidays",
                     "Make a small gift by hand",
                     "Hug the people you love",
-                ),
-            ),
-        ),
-    ),
-    Sample(
-        "sample-advent-diy", CHALLENGOR,
-        plan(
-            "Advent of DIY",
-            "One small do-it-yourself project per day. Nothing fancy, just the joy of making things with your hands.",
-            "diy, crafts, advent",
-            advent,
-            oneTaskPerDay(
-                listOf(
-                    "Fold a paper star for the window",
-                    "Make a bird feeder from a pine cone",
-                    "Fix something that has been broken for ages",
-                    "Make your own gift tags",
-                    "Pour a small candle",
-                    "Make a wreath from branches",
-                    "Sew on a button or repair a piece of clothing",
-                    "Make a snow globe from a jar",
-                    "Bake and decorate gingerbread",
-                    "Make cinnamon-orange ornaments",
-                    "Build a small shelf or box from scrap wood",
-                    "Make your own wrapping paper with stamps",
-                    "Knit or crochet something tiny",
-                    "Paint a mug or plate",
-                    "Make a garland from dried orange slices",
-                    "Tidy and organise one drawer",
-                    "Make a photo calendar for next year",
-                    "Bottle a homemade syrup or spice mix as a gift",
-                    "Make a paper snowflake chain",
-                    "Pot a cutting from a houseplant",
-                    "Make bath salts or a body scrub",
-                    "Build a tiny gingerbread house",
-                    "Wrap all your gifts beautifully",
-                    "Make a table decoration for Christmas Eve",
                 ),
             ),
         ),

@@ -44,12 +44,13 @@ object DemoData {
     private const val SEED = 2025
     private const val STRETCH_ID = "demo-morning-stretch"
 
-    /** The second round of "100 days of writing", going on now; its timed task films well. */
+    /** Mia's own writing habit; its second round is going on now and its timed task films well. */
+    private const val WRITING_ID = "demo-write-habit-100"
     const val WRITING_RUN_ID = "demo-run-writing-2"
-    const val WRITING_TASK_ID = "sample-write-habit-100-task-d-0"
+    const val WRITING_TASK_ID = "$WRITING_ID-task-d-0"
 
-    /** The challenge with the richest journey: many photos, notes and a collage video. */
-    const val JOURNEY_CHALLENGE_ID = "sample-micro-adventures-52"
+    /** Mia's own challenge with the richest journey: many photos, notes and a collage video. */
+    const val JOURNEY_CHALLENGE_ID = "demo-micro-adventures-52"
     const val JOURNEY_RUN_ID = "demo-run-micro"
 
     /** Yesterday's writing session, filmed as a work timelapse (frames drawn by the platform seeder). */
@@ -141,14 +142,25 @@ object DemoData {
             createdAt = at(spanishCreated, 20, 40),
             updatedAt = at(spanishCreated, 21, 10),
         )
+        val y = today.year
+        // Mia's older own challenges, built like the samples that come with the app.
+        val ownSamples = listOf(
+            SampleData.Sample(WRITING_ID, USER_ID, writingHabit) to at(LocalDate(y, 2, 27), 21, 30),
+            SampleData.Sample(JOURNEY_CHALLENGE_ID, USER_ID, microAdventures) to at(LocalDate(y, 4, 30), 19, 50),
+        )
+        val ownChallenges = ownSamples.map { (sample, created) ->
+            with(SampleData) { sample.toChallenge() }.copy(createdAt = created, updatedAt = created)
+        }
+        val ownTasks = ownSamples.flatMap { (sample, created) ->
+            with(SampleData) { sample.toTasks() }.map { it.copy(updatedAt = created) }
+        }
         state = state.copy(
             accounts = state.accounts + mia,
-            challenges = state.challenges + stretch + spanish,
-            tasks = state.tasks + stretchTask + spanishTasks(spanish.createdAt),
+            challenges = state.challenges + stretch + spanish + ownChallenges,
+            tasks = state.tasks + stretchTask + spanishTasks(spanish.createdAt) + ownTasks,
             currentUserId = USER_ID,
         )
 
-        val y = today.year
         val holiday = LocalDate(y, 7, 20)..LocalDate(y, 7, 29)
         // Days the app wasn't touched at all, so the streak breaks a few times over the year.
         val offDays = listOf(
@@ -166,7 +178,7 @@ object DemoData {
 
         val runs = listOf(
             Run(
-                "demo-run-read", "sample-read-366", yearAgo.plus(DatePeriod(days = 3)), 366,
+                "demo-run-read", "sample-read-365", yearAgo.plus(DatePeriod(days = 3)), 365,
                 chance = { d ->
                     when {
                         d >= LocalDate(y, 7, 30) -> 1.0 // the long autumn streak, still going
@@ -181,35 +193,20 @@ object DemoData {
                 notes = outdoorNotes, noteChance = 0.08, theme = PhotoTheme.OUTDOORS, photoChance = 0.07,
             ),
             Run(
-                "demo-run-new-things", "sample-new-things-30", LocalDate(y, 1, 5), 30,
-                chance = { 1.0 },
-                notes = newThingsNotes, noteChance = 0.45, theme = PhotoTheme.CITY, photoChance = 0.2,
-            ),
-            Run(
                 "demo-run-project-50", "sample-project-50", LocalDate(y, 2, 16), 50,
                 chance = { d -> if (d < LocalDate(y, 3, 4)) 0.93 else 0.7 },
                 notes = project50Notes, noteChance = 0.3, theme = null, photoChance = 0.0,
                 leftOn = LocalDate(y, 3, 11),
             ),
             Run(
-                "demo-run-writing", "sample-write-habit-100", LocalDate(y, 3, 2), 100,
+                "demo-run-writing", WRITING_ID, LocalDate(y, 3, 2), 100,
                 chance = { d -> usual(d) },
                 notes = writingNotes, noteChance = 0.15, theme = PhotoTheme.WRITING, photoChance = 0.06,
             ),
             Run(
-                "demo-run-explore", "sample-explore-21", LocalDate(y, 4, 11), 21,
-                chance = { 1.0 },
-                notes = exploreNotes, noteChance = 0.6, theme = PhotoTheme.CITY, photoChance = 0.55,
-            ),
-            Run(
-                "demo-run-micro", "sample-micro-adventures-52", LocalDate(y, 5, 4), 364,
+                "demo-run-micro", JOURNEY_CHALLENGE_ID, LocalDate(y, 5, 4), 364,
                 chance = { 0.9 },
                 notes = microNotes, noteChance = 0.5, theme = PhotoTheme.ADVENTURE, photoChance = 0.6,
-            ),
-            Run(
-                "demo-run-wild-weekend", "sample-wild-weekend", LocalDate(y, 7, 17), 3,
-                chance = { 1.0 },
-                notes = weekendNotes, noteChance = 1.0, theme = PhotoTheme.ADVENTURE, photoChance = 1.0,
             ),
             Run(
                 "demo-run-book", "sample-book-100", LocalDate(y, 8, 10), 100,
@@ -228,7 +225,7 @@ object DemoData {
             ),
             // Back to writing for a second round; yesterday's session was filmed, today's is still to do.
             Run(
-                WRITING_RUN_ID, "sample-write-habit-100", today.minus(DatePeriod(days = 33)), 100,
+                WRITING_RUN_ID, WRITING_ID, today.minus(DatePeriod(days = 33)), 100,
                 chance = { d ->
                     when (d) {
                         today -> 0.0
@@ -277,7 +274,7 @@ object DemoData {
                     .filter { it.dayIndex != null || it.recurrence.fallsOn(date) }
                 val chance = if (isOff(date)) 0.0 else run.chance(date)
                 // Reading happens in the evening, everything else whenever the day allows.
-                val hour = if (run.challengeId == "sample-read-366") random.nextInt(20, 23) else random.nextInt(7, 21)
+                val hour = if (run.challengeId == "sample-read-365") random.nextInt(20, 23) else random.nextInt(7, 21)
                 // Nothing today is logged later than now; each run a little earlier than the one before.
                 val doneAt = at(date, hour, random.nextInt(0, 60))
                     .let { if (date == today) minOf(it, now - (15 + 35 * runs.indexOf(run)) * MILLIS_PER_MINUTE) else it }
@@ -597,18 +594,6 @@ object DemoData {
         "Snow! Built a tiny snowman on the balcony.",
         "Sat outside for coffee, 4 degrees, worth it.",
     )
-    private val newThingsNotes = listOf(
-        "Tried bouldering for the first time. Arms are jelly.",
-        "Cooked Ethiopian food. Injera is hard!",
-        "Took a different tram line to the end and back.",
-        "Went to a pottery class. My bowl is wonky.",
-        "Ate a durian. Never again.",
-        "Talked to a stranger at the bus stop. Nice old man.",
-        "First time at a jazz bar.",
-        "Learned to juggle three balls. Sort of.",
-        "Visited the museum I've passed for 5 years.",
-        "Wrote a letter by hand to my grandma.",
-    )
     private val project50Notes = listOf(
         "Up at 6:45, felt like a hero.",
         "Ten pages and a green smoothie. Day done.",
@@ -624,16 +609,6 @@ object DemoData {
         "Started a short story about a lighthouse keeper.",
         "Wrote in the café, people watching helps.",
     )
-    private val exploreNotes = listOf(
-        "Found a tiny courtyard behind the bakery.",
-        "Old town tour with the city map like a tourist.",
-        "Tried the Vietnamese place on the corner. New favourite.",
-        "The view from the church tower!",
-        "Walked a street I never noticed before.",
-        "Market day, bought way too many strawberries.",
-        "Local history museum was surprisingly good.",
-        "Sunset at the old harbour.",
-    )
     private val microNotes = listOf(
         "Slept in a hammock in the forest. Owls!",
         "Sunrise hike up the hill with a thermos.",
@@ -644,11 +619,6 @@ object DemoData {
         "Cycled to the next village for cake.",
         "Foraged blackberries along the old railway.",
     )
-    private val weekendNotes = listOf(
-        "Off we go! Backpack, no plan, train to the coast.",
-        "Slept in a tiny guesthouse, best fish ever.",
-        "Home tired and happy. Need more weekends like this.",
-    )
     private val bookNotes = listOf(
         "Chapter 3 done. My heroine finally left the village.",
         "1,600 words, on fire today.",
@@ -658,6 +628,78 @@ object DemoData {
         "Rewrote nothing, just kept going. Rule is rule.",
         "Wrote on the train both ways.",
     )
+    private val microAdventureTitles = listOf(
+        "Sleep outside under the stars",
+        "Hike to watch the sunrise",
+        "Swim in a lake, river or the sea",
+        "Take a random train and get off at a place you don't know",
+        "Cook a meal over a campfire",
+        "Climb the highest hill nearby",
+        "Walk through the night under a full moon",
+        "Cycle to a town you have never visited",
+        "Explore a forest without a map, then find your way back",
+        "Go wild camping or sleep in a hammock",
+        "Paddle a canoe, kayak or stand-up board",
+        "Watch the sunset from a rooftop or hill",
+        "Walk from your home to the next town",
+        "Have breakfast at a viewpoint",
+        "Find a waterfall",
+        "Go stargazing far away from city lights",
+        "Try bouldering or climbing",
+        "Explore a cave or an old tunnel",
+        "Go foraging for berries, mushrooms or herbs with a guide",
+        "Take a night walk in the woods",
+        "Follow a river from its source or to its mouth",
+        "Ride a horse",
+        "Visit an island",
+        "Go on a tour of a castle or ruin",
+        "Hike a trail in the rain and enjoy it",
+        "Sleep in a mountain hut",
+        "Go to the beach in the off-season",
+        "Make a fire without matches",
+        "Watch wild animals at dawn",
+        "Explore a nearby city by night",
+        "Go on a long walk with no destination",
+        "Try a water sport you have never done",
+        "Climb a tree like you did as a kid",
+        "Visit a nature reserve",
+        "Hike to a summit cross or a lookout tower",
+        "Take a ferry somewhere",
+        "Have a picnic in an unusual place",
+        "Spend a day completely offline outdoors",
+        "Walk barefoot through grass, sand and mud",
+        "Watch a storm from a safe place",
+        "Go on a snow hike or build an igloo",
+        "Try ice skating on a lake or outdoor rink",
+        "Find a hot spring or go to a sauna by a lake",
+        "Take a winter swim",
+        "Hike a section of a long-distance trail",
+        "Cycle a route along a river",
+        "Spend a night in a bivvy bag or tarp",
+        "Find the source of a stream",
+        "Explore an abandoned railway line",
+        "Go on a photo safari in nature",
+        "Return to your favourite adventure of the year",
+        "Write down your year of adventures and plan the next one",
+    )
+
+    private val writingHabit = daily(
+        "100 days of writing",
+        "Build a writing habit: 20 minutes a day for 100 days. Journal, story, poem – it all counts.",
+        "writing, habits",
+        100,
+        timed("Write", 20),
+    )
+
+    private val microAdventures = plan(
+        "52 micro-adventures",
+        "One small adventure every week for a year. Close to home, cheap and unforgettable.",
+        "adventure, outdoors",
+        364,
+        microAdventureTitles.withIndex().associate { (week, title) -> week * 7 + 6 to listOf(task(title)) } +
+            (0 until 364).filter { it % 7 == 0 }.associateWith { listOf(task("Plan this week's adventure")) },
+    )
+
     private val spanishTopics = listOf(
         "Greetings and introductions", "Numbers 1 to 100", "Ordering in a café", "Days and months",
         "Asking for directions", "Family words", "At the market", "Talking about the weather",

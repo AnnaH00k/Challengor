@@ -39,7 +39,8 @@ data class LocalAccount(
         createdAt = createdAt,
         role = role,
         email = email.takeIf { includeEmail },
-        avatar = avatar?.takeIf { it.localFile != null },
+        // Bundled pictures (sample creators) have no file in the photo folder but still show.
+        avatar = avatar?.takeIf { it.localFile != null || SampleData.bundledAvatarPath(it) != null },
     )
 }
 

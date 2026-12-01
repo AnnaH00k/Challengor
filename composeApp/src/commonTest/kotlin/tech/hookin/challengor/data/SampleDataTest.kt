@@ -53,13 +53,89 @@ class SampleDataTest {
     }
 
     @Test
-    fun seedingNeverOverwritesExistingRows() {
+    fun unjoinedSamplesAreBroughtUpToDate() {
         val first = container()
-        val sample = first.store.current.challenges.first()
-        first.store.update { s -> s.copy(challenges = s.challenges.map { if (it.id == sample.id) it.copy(title = "Changed") else it }) }
+        first.store.update { s ->
+            s.copy(
+                challenges = s.challenges.map { if (it.id == "sample-75-hard") it.copy(title = "Old", creatorId = SampleData.HOOKINTECH) else it },
+                tasks = s.tasks.map { if (it.challengeId == "sample-75-hard") it.copy(title = "Old task") else it },
+            )
+        }
 
         val state = container().store.current
-        assertEquals("Changed", state.challenges.single { it.id == sample.id }.title)
+        val challenge = state.challenges.single { it.id == "sample-75-hard" }
+        assertEquals("75 Hard", challenge.title)
+        assertEquals(SampleData.CHALLENGOR, challenge.creatorId)
+        assertTrue(state.tasks.filter { it.challengeId == "sample-75-hard" }.none { it.title == "Old task" })
+        assertTrue(state.participations.any { it.challengeId == "sample-75-hard" && it.userId == SampleData.CHALLENGOR })
+    }
+
+    @Test
+    fun joinedSamplesKeepTheirTasksButGetTheNewCreator() {
+        val first = container()
+        val me = assertNotNull(first.auth.createLocalProfile("Anna"))
+        assertNotNull(first.challenges.join("sample-75-hard", me.id))
+        first.store.update { s ->
+            s.copy(
+                challenges = s.challenges.map { if (it.id == "sample-75-hard") it.copy(creatorId = SampleData.HOOKINTECH) else it },
+                tasks = s.tasks.map { if (it.challengeId == "sample-75-hard") it.copy(title = "Old task") else it },
+                participations = s.participations.map {
+                    if (it.id == "sample-75-hard-creator") it.copy(userId = SampleData.HOOKINTECH) else it
+                },
+            )
+        }
+
+        val state = container().store.current
+        assertEquals(SampleData.CHALLENGOR, state.challenges.single { it.id == "sample-75-hard" }.creatorId)
+        assertTrue(state.tasks.filter { it.challengeId == "sample-75-hard" }.all { it.title == "Old task" })
+        assertEquals(SampleData.CHALLENGOR, state.participations.single { it.id == "sample-75-hard-creator" }.userId)
+        assertTrue(state.participations.any { it.challengeId == "sample-75-hard" && it.userId == me.id })
+    }
+
+    @Test
+    fun seedingTwiceChangesNothing() {
+        val once = SampleData.seed(LocalState(), clock.today(), clock.nowMillis())
+        assertTrue(SampleData.seed(once, clock.today(), clock.nowMillis()) === once)
+    }
+
+    @Test
+    fun onlyTheThreeOfficialCreatorsWithPictures() {
+        assertEquals(
+            setOf("ChallengorTeam", "HookInTech", "HookBook"),
+            SampleData.creators.mapTo(HashSet()) { it.name },
+        )
+        SampleData.creators.forEach { creator ->
+            val picture = assertNotNull(creator.avatar, "${creator.name} has no picture")
+            assertNotNull(SampleData.bundledAvatarPath(picture))
+            assertNotNull(creator.toProfile().avatar, "${creator.name}'s picture is dropped from the profile")
+        }
+    }
+
+    @Test
+    fun creatorNamesAndPicturesAreUpdated() {
+        val old = LocalState(accounts = listOf(account(SampleData.HOOKBOOK)))
+        val state = SampleData.seed(old, clock.today(), clock.nowMillis())
+        val hookBook = state.accounts.single { it.id == SampleData.HOOKBOOK }
+        assertEquals("HookBook", hookBook.name)
+        assertNotNull(hookBook.avatar)
+    }
+
+    @Test
+    fun countingChallengesAddOneEachDay() {
+        val tasks = SampleData.seed(LocalState(), clock.today(), clock.nowMillis()).tasks
+        listOf("sample-advent-pushups-24", "sample-advent-hike-24k").forEach { id ->
+            val days = tasks.filter { it.challengeId == id }.sortedBy { it.dayIndex }
+            assertEquals(24, days.size)
+            days.forEach { assertEquals(it.dayIndex!! + 1, it.target, "$id day ${it.dayIndex}") }
+        }
+    }
+
+    @Test
+    fun aBookAWeekNamesTheBook() {
+        val tasks = SampleData.seed(LocalState(), clock.today(), clock.nowMillis()).tasks
+            .filter { it.challengeId == "sample-book-a-week" }
+        assertEquals(listOf("Read book 1"), tasks.filter { it.dayIndex == 0 }.map { it.title })
+        assertEquals(listOf("Read book 2", "Finish book 2 of 52"), tasks.filter { it.dayIndex == 13 }.sortedBy { it.position }.map { it.title })
     }
 
     @Test
@@ -75,7 +151,7 @@ class SampleDataTest {
     fun deleteAllDataKeepsOnlySamples() {
         val app = container()
         val me = assertNotNull(app.auth.createLocalProfile("Anna"))
-        app.challenges.join("sample-read-366", me.id)
+        app.challenges.join("sample-read-365", me.id)
 
         app.deleteAllData()
 

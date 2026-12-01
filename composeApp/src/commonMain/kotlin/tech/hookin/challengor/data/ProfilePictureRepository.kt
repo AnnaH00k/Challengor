@@ -3,8 +3,10 @@ package tech.hookin.challengor.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.ExperimentalResourceApi
 import tech.hookin.challengor.model.ProfileImage
 import tech.hookin.challengor.model.newId
+import tech.hookin.challengor.resources.Res
 
 /** Setting and removing the signed-in user's profile picture. Stored like progress photos. */
 class ProfilePictureRepository(
@@ -41,7 +43,12 @@ class ProfilePictureRepository(
         previous.localFile?.let { photoStorage.delete(it) }
     }
 
-    suspend fun imageOf(picture: ProfileImage): ByteArray? = picture.localFile?.let { photoStorage.read(it) }
+    /** The picture's bytes: from the app's resources for the sample creators, otherwise from the photo folder. */
+    @OptIn(ExperimentalResourceApi::class)
+    suspend fun imageOf(picture: ProfileImage): ByteArray? {
+        SampleData.bundledAvatarPath(picture)?.let { path -> return Res.readBytes(path) }
+        return picture.localFile?.let { photoStorage.read(it) }
+    }
 
     /** Clears pictures whose file isn't on this device (e.g. after restoring a backup). */
     suspend fun forgetMissingFiles() {
