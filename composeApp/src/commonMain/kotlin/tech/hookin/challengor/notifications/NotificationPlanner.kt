@@ -1,5 +1,6 @@
 package tech.hookin.challengor.notifications
 
+import tech.hookin.challengor.data.hasChecklist
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -323,7 +324,7 @@ object NotificationPlanner {
 
     private fun LocalState.myParticipations(): List<Participation> {
         val me = currentUserId ?: return emptyList()
-        return participations.filter { it.userId == me && !it.left && challenge(it.challengeId) != null }
+        return participations.filter { it.userId == me && !it.left && challenge(it.challengeId) != null && hasChecklist(it) }
     }
 
     private fun DayTask.line(challenge: Challenge, showChallenge: Boolean): String {

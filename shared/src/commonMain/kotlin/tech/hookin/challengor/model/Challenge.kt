@@ -67,4 +67,10 @@ data class Challenge(
      * Never listed, searched, shared or exported.
      */
     val personal: Boolean = false,
+    /**
+     * A long-term project for time tracking, e.g. one imported from Clockify: no daily checklist, so it
+     * isn't on Today or in Moments and doesn't count for the streak; its tasks are picked in the tracker.
+     * Chosen by the creator.
+     */
+    val trackingOnly: Boolean = false,
 )

@@ -33,7 +33,7 @@ enum class ScreenshotRoute(val key: String) {
     /** The calendar's week view: events, task badges and tracked time. */
     CALENDAR("calendar"),
 
-    /** Today in tracker mode, with a running timer and the week's total. */
+    /** The Calendar tab in tracker mode, with a running timer and the week's total. */
     TRACKER("tracker"),
 
     /** The Explore hub on its Challenges tab. */

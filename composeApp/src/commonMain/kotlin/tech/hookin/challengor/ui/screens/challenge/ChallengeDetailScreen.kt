@@ -1,5 +1,8 @@
 package tech.hookin.challengor.ui.screens.challenge
 
+import androidx.compose.material3.Switch
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -199,7 +202,7 @@ fun ChallengeDetailScreen(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         challenge.topics.forEach { TopicTag(it) }
                     }
-                    InfoLine("Schedule", challenge.scheduleMode.label)
+                    InfoLine("Schedule", if (challenge.trackingOnly) "Time tracking project" else challenge.scheduleMode.label)
                     InfoLine("When", challenge.timing.describe())
                     InfoLine("Visibility", challenge.visibility.label)
                     state.creator?.let { creator ->
@@ -217,7 +220,35 @@ fun ChallengeDetailScreen(
             item { AdSlot(AdPlacement.CHALLENGE_DETAIL, AdFormat.BANNER) }
 
             val checklist = state.checklist
-            if (checklist != null) {
+            val tracking = state.tracking
+            if (tracking != null) {
+                item(key = "tracking") {
+                    TrackingProjectCard(tracking, onInTracker = viewModel::setInTracker)
+                }
+                item {
+                    ChallengeColorSetting(
+                        picked = state.pickedColor,
+                        current = state.colorIndex,
+                        onPick = viewModel::setColor,
+                    )
+                }
+                item {
+                    OutlinedButton(onClick = onOpenTimeStats, modifier = Modifier.fillMaxWidth()) {
+                        Icon(PhosphorIcons.Regular.ChartBar, contentDescription = null)
+                        Text("Time statistics", modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+                item { SectionTitle("Tasks") }
+                if (tracking.tasks.isEmpty()) item { EmptyState("No tasks yet. Edit the project to add some.") }
+                items(tracking.tasks, key = { "task-${it.id}" }) { task ->
+                    TrackingTaskRow(task, enabled = tracking.inTracker, onChange = { viewModel.setTaskInTracker(task.id, it) })
+                }
+                item {
+                    OutlinedButton(onClick = { confirmLeave = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Leave project")
+                    }
+                }
+            } else if (checklist != null) {
                 val catchUpOn = checklist.participation.catchUp != CatchUpMode.OFF
                 item {
                     ProgressCard(checklist, hasMeasurable = state.tasksByDay.values.any { tasks -> tasks.any { it.isMeasurable } }) { mode ->
@@ -544,6 +575,50 @@ private fun DayChecklistCard(
                 )
             }
         }
+    }
+}
+
+/** A tracking-only project: its total time and whether its tasks are offered in the tracker. */
+@Composable
+private fun TrackingProjectCard(project: TrackingProject, onInTracker: (Boolean) -> Unit) {
+    OnCard {
+        Card(
+            modifier = Modifier.fillMaxWidth().neumorphic(CardDefaults.shape),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            elevation = CardDefaults.cardElevation(0.dp),
+        ) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${formatDuration(project.totalMillis)} tracked", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "A project for time tracking: it isn't on Today and has no daily checklist. Pick its tasks in the tracker.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Show in tracker", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            if (project.inTracker) "Its tasks can be picked in the tracker." else "Switched off: its tasks aren't offered. Its time still counts.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = project.inTracker, onCheckedChange = onInTracker)
+                }
+            }
+        }
+    }
+}
+
+/** One task of a tracking-only project with its tracked time and its tracker switch. */
+@Composable
+private fun TrackingTaskRow(task: TrackingProjectTask, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f)) {
+            Text(task.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(formatDuration(task.trackedMillis), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = !task.hidden, enabled = enabled, onCheckedChange = onChange)
     }
 }
 

@@ -83,9 +83,11 @@ enum class RangePreset(val label: String) {
     LAST_MONTH("Last month"),
     LAST_30_DAYS("Last 30 days"),
     THIS_YEAR("This year"),
+    ALL_TIME("All time"),
     ;
 
-    fun range(today: LocalDate): DateWindow = when (this) {
+    /** [firstDay] is the earliest tracked day, for [ALL_TIME]; without one it is just today. */
+    fun range(today: LocalDate, firstDay: LocalDate? = null): DateWindow = when (this) {
         TODAY -> DateWindow(today, today)
         YESTERDAY -> today.minus(1, DateTimeUnit.DAY).let { DateWindow(it, it) }
         THIS_WEEK -> StatsPeriod.WEEK.rangeContaining(today)
@@ -94,6 +96,7 @@ enum class RangePreset(val label: String) {
         LAST_MONTH -> StatsPeriod.MONTH.rangeContaining(today.minus(1, DateTimeUnit.MONTH))
         LAST_30_DAYS -> DateWindow(today.minus(29, DateTimeUnit.DAY), today)
         THIS_YEAR -> StatsPeriod.YEAR.rangeContaining(today)
+        ALL_TIME -> DateWindow(minOf(firstDay ?: today, today), today)
     }
 }
 
@@ -170,15 +173,20 @@ object TimeStatsCalculator {
             StatsBucket.DAY -> range.dates().map { DateWindow(it, it) }
             StatsBucket.MONTH -> monthsIn(range)
         }
-        val bars = bucketRanges.map { b ->
-            StatsBar(
-                range = b,
-                segments = keyed
-                    .filter { (entry, _) -> entry.date in b }
-                    .groupBy({ it.second.id }, { it.first.durationMillis })
-                    .mapValues { (_, list) -> list.sum() },
-            )
+        // Each entry goes to its bar once (the bars are in order and don't overlap), instead of every
+        // bar looking through all entries: years of history make for many bars and many entries.
+        val segments = List(bucketRanges.size) { LinkedHashMap<String, Long>() }
+        for ((entry, key) in keyed) {
+            val index = bucketRanges.binarySearch { b ->
+                when {
+                    entry.date < b.start -> 1
+                    entry.date > b.end -> -1
+                    else -> 0
+                }
+            }
+            if (index >= 0) segments[index][key.id] = (segments[index][key.id] ?: 0L) + entry.durationMillis
         }
+        val bars = bucketRanges.mapIndexed { i, b -> StatsBar(range = b, segments = segments[i]) }
 
         val titles = keyed.associate { (_, key) -> key.id to key.title }
         // Pinned colours first, then the fixed order, then whatever is left, each on a free index.

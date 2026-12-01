@@ -40,6 +40,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import tech.hookin.challengor.model.MAX_ENTRY_DESCRIPTION_LENGTH
 import tech.hookin.challengor.model.MILLIS_PER_MINUTE
+import tech.hookin.challengor.ui.screens.stats.NO_CHALLENGE_TITLE
 import tech.hookin.challengor.ui.theme.SheetSystemBarsEffect
 import tech.hookin.challengor.ui.utils.long
 import tech.hookin.challengor.ui.utils.weekdayShort
@@ -98,9 +99,19 @@ internal fun EntrySheet(
     onDismiss: () -> Unit,
     /** Shows a Delete button, e.g. when editing from the calendar. */
     onDelete: (() -> Unit)? = null,
+    /** Tracking-only projects the entry can be put in on a day: its description becomes their task. */
+    projectsOn: (LocalDate) -> List<TrackerProject> = { emptyList() },
+    /** The project's task for a description, made if needed; `null` if that's not possible. */
+    projectTask: (TrackerProject, String) -> TrackerTask? = { _, _ -> null },
 ) {
-    var task by remember { mutableStateOf(initial.task) }
-    var description by remember { mutableStateOf(initial.description) }
+    // Where the entry goes: a challenge, picked first, then a task of it. In a tracking-only challenge
+    // (a "project") the task *is* the description (typed, found or made on saving); in a checklist
+    // challenge it's one of its tasks; with no challenge the description is just the entry's text.
+    val initialProject = initial.task?.project
+    var picked by remember { mutableStateOf(initial.task?.let { TrackerProject(it.participationId, it.challengeId, it.challengeTitle, it.colorIndex) }) }
+    var task by remember { mutableStateOf(initial.task?.takeIf { !it.trackingOnly }) }
+    var description by remember { mutableStateOf(initial.task?.takeIf { it.trackingOnly }?.title ?: initial.description) }
+    var choosingChallenge by remember { mutableStateOf(false) }
     var date by remember { mutableStateOf(initial.date) }
     var startDay by remember { mutableStateOf(initial.startDay) }
     var startedAt by remember { mutableStateOf(initial.startedAt) }
@@ -111,11 +122,26 @@ internal fun EntrySheet(
     var saveFailed by remember { mutableStateOf(false) }
 
     val options = remember(date) { tasksOn(date) }.let { list -> task?.let { if (it in list) list else list + it } ?: list }
+    // The entry's own project stays usable, even if it is switched off in the tracker.
+    val projects = remember(date) {
+        projectsOn(date).let { list ->
+            initialProject?.takeIf { p -> list.none { it.challengeId == p.challengeId } }?.let { list + it } ?: list
+        }
+    }
+    // The challenges that take time on the chosen day: tracking-only ones and those of the day's tasks.
+    val challenges = (projects + options.filter { !it.trackingOnly }.map { TrackerProject(it.participationId, it.challengeId, it.challengeTitle, it.colorIndex) })
+        .distinctBy { it.challengeId }
+    // A picked challenge that doesn't take time on the chosen day no longer counts.
+    val challenge = picked?.let { p -> challenges.find { it.challengeId == p.challengeId } }
+    val chosenProject = challenge?.takeIf { c -> projects.any { it.challengeId == c.challengeId } }
     val startValid = parseClockTime(startText) != null
     val problem = when {
         !startValid -> "Enter the start as 9:05"
         durationMillis == null -> "Enter the end as 17:30 or the length as 1:30"
-        task == null && description.isBlank() -> "Describe what you did or pick a task"
+        picked != null && challenge == null -> "${picked?.title} can't take time on this day"
+        chosenProject != null && description.isBlank() -> "Describe what you did: it becomes a task of ${chosenProject.title}"
+        challenge != null && chosenProject == null && task == null -> "Pick a task of ${challenge.title}"
+        challenge == null && description.isBlank() -> "Describe what you did or pick a challenge"
         else -> problemWith(startedAt, durationMillis!!)
     }
 
@@ -162,8 +188,9 @@ internal fun EntrySheet(
                 }
             }
 
+            val checklistTask = task
             OutlinedTextField(
-                value = description,
+                value = checklistTask?.title ?: description,
                 onValueChange = {
                     description = it.take(MAX_ENTRY_DESCRIPTION_LENGTH)
                     saveFailed = false
@@ -171,25 +198,62 @@ internal fun EntrySheet(
                 label = { Text("Description") },
                 placeholder = { Text("What did you work on?") },
                 singleLine = true,
+                // A checklist challenge's task can't be renamed from here: its name is part of the checklist.
+                enabled = checklistTask == null,
+                supportingText = when {
+                    checklistTask != null -> ({ Text("A task of ${checklistTask.challengeTitle}. Pick another task to change it.") })
+                    chosenProject != null -> ({ Text("Becomes a task of ${chosenProject.title}, or goes to its task of that name.") })
+                    else -> null
+                },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(task?.title ?: "No task", fontWeight = FontWeight.SemiBold)
-                TaskPicker(
-                    tasks = options,
-                    selected = task,
-                    onPick = {
-                        task = it
+                Text("Challenge", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ProjectPicker(challenge ?: picked, onClick = { choosingChallenge = true }, emptyLabel = NO_CHALLENGE_TITLE)
+            }
+            if (choosingChallenge) {
+                ProjectPickerSheet(
+                    projects = challenges,
+                    onPick = { c ->
+                        // A task of another challenge no longer fits; its name stays as the text, to edit from there.
+                        if (task != null && task?.challengeId != c?.challengeId) {
+                            task?.let { description = it.title }
+                            task = null
+                        }
+                        picked = c
                         saveFailed = false
+                        choosingChallenge = false
                     },
-                    placeholder = "Assign to a task",
-                    onClear = {
-                        task = null
-                        saveFailed = false
-                    },
+                    onDismiss = { choosingChallenge = false },
                 )
+            }
+
+            if (challenge != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Task", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TaskPicker(
+                        tasks = options.filter { it.challengeId == challenge.challengeId },
+                        // In a tracking-only challenge the chip shows the typed description as its task.
+                        selected = checklistTask ?: chosenProject?.takeIf { description.isNotBlank() }?.let {
+                            TrackerTask(it.participationId, it.challengeId, it.title, "", description.trim(), timed = false, colorIndex = it.colorIndex, trackingOnly = true)
+                        },
+                        onPick = { t ->
+                            if (t.trackingOnly) description = t.title else task = t
+                            saveFailed = false
+                        },
+                        placeholder = if (chosenProject != null) "Type or pick a task" else "Pick a task",
+                        addLabel = chosenProject?.let { p -> { typed: String -> "Add “$typed” to ${p.title}" } },
+                        // The name becomes the description; saving makes it the challenge's task.
+                        onAdd = chosenProject?.let {
+                            { typed: String ->
+                                description = typed.take(MAX_ENTRY_DESCRIPTION_LENGTH)
+                                saveFailed = false
+                            }
+                        },
+                    )
+                }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -234,7 +298,11 @@ internal fun EntrySheet(
                 )
             }
 
-            val message = if (saveFailed) "This day can't be changed for that task" else problem
+            val message = when {
+                !saveFailed -> problem
+                chosenProject != null -> "This day can't be changed in ${chosenProject.title}"
+                else -> "This day can't be changed for that task"
+            }
             if (message != null) {
                 Text(message, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
             }
@@ -250,7 +318,13 @@ internal fun EntrySheet(
                 Button(
                     onClick = {
                         val length = durationMillis ?: return@Button
-                        if (onSave(task, description.trim(), date, startedAt, length)) onDismiss() else saveFailed = true
+                        // In a tracking-only challenge the description is the task's name, so the entry keeps none of its own.
+                        val saved = when {
+                            chosenProject != null -> projectTask(chosenProject, description)?.let { onSave(it, "", date, startedAt, length) } == true
+                            checklistTask != null -> onSave(checklistTask, "", date, startedAt, length)
+                            else -> onSave(null, description.trim(), date, startedAt, length)
+                        }
+                        if (saved) onDismiss() else saveFailed = true
                     },
                     enabled = problem == null,
                 ) { Text("Save") }

@@ -173,6 +173,10 @@ internal fun daily(title: String, description: String, topics: String, days: Int
         tasks = mapOf(null to tasks.toList()),
     )
 
+/** The same [tasks] every day within a fixed calendar window, e.g. advent. */
+internal fun daily(title: String, description: String, topics: String, timing: Timing, vararg tasks: TaskDraft) =
+    daily(title, description, topics, 1, *tasks).copy(timing = timing)
+
 /** Different tasks per day; day 0 is the first day. Runs [days] days from joining. */
 internal fun plan(title: String, description: String, topics: String, days: Int, tasks: Map<Int, List<TaskDraft>>) =
     plan(title, description, topics, Timing.Relative(days), tasks)

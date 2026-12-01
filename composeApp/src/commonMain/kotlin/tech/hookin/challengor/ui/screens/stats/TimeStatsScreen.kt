@@ -329,8 +329,28 @@ private fun BarChart(stats: TimeStats, onSelect: (StatsBar) -> Unit, modifier: M
     val grid = MaterialTheme.colorScheme.outlineVariant
     val track = grid.copy(alpha = 0.3f)
 
+    // Per month (a year, or a custom range up to a year), each bar's total is written above it.
+    val showTotals = stats.bucket == StatsBucket.MONTH && bars.size <= 12
+
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(formatDuration(scale), style = MaterialTheme.typography.labelSmall)
+        if (showTotals) {
+            Text("Hours per month", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(modifier = Modifier.fillMaxWidth()) {
+                bars.forEach { bar ->
+                    Text(
+                        compactHours(bar.total),
+                        modifier = Modifier.weight(1f).wrapContentWidth(unbounded = true),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            }
+        } else {
+            Text(formatDuration(scale), style = MaterialTheme.typography.labelSmall)
+        }
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -383,6 +403,18 @@ private fun BarChart(stats: TimeStats, onSelect: (StatsBar) -> Unit, modifier: M
                 )
             }
         }
+    }
+}
+
+/** A bar's total in hours, short enough to fit above a month bar: "156", "7.5", "0.3"; empty without time. */
+private fun compactHours(millis: Long): String {
+    if (millis <= 0) return ""
+    val tenths = (millis * 10 + MILLIS_PER_HOUR / 2) / MILLIS_PER_HOUR
+    return when {
+        tenths >= 100 -> ((millis + MILLIS_PER_HOUR / 2) / MILLIS_PER_HOUR).toString()
+        tenths == 0L -> "<0.1"
+        tenths % 10 == 0L -> (tenths / 10).toString()
+        else -> "${tenths / 10}.${tenths % 10}"
     }
 }
 

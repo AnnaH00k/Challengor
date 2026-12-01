@@ -1,5 +1,8 @@
 package tech.hookin.challengor.ui.screens.calendar
 
+import tech.hookin.challengor.ui.screens.today.tracker.TrackerProject
+import tech.hookin.challengor.ui.screens.today.tracker.projectTask
+import tech.hookin.challengor.ui.screens.today.tracker.trackerProjectsOn
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -86,6 +89,13 @@ class CalendarViewModel(
     /** The tasks a tracked entry of [date] can be assigned to, as in the tracker. */
     fun tasksOn(date: LocalDate): List<TrackerTask> =
         container.store.current.trackerTasksOn(userId, date, container.clock.today())
+
+    /** The projects an entry of [date] can be put in by its description. */
+    fun projectsOn(date: LocalDate): List<TrackerProject> =
+        container.store.current.trackerProjectsOn(userId, date, container.clock.today())
+
+    /** The project's task for [description], made if needed. */
+    fun projectTask(project: TrackerProject, description: String): TrackerTask? = container.projectTask(project, description)
 
     /** Why these times can't be saved, or `null`. */
     fun problemWith(startedAt: Long, durationMillis: Long): String? =

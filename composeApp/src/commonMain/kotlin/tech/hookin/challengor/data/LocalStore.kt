@@ -74,6 +74,8 @@ class LocalStore(
          * - 5: no-op; calendar events are a new list that starts empty.
          * - 6: time entries and timers get their user; the personal "Everyday" challenge is removed and
          *   its time kept as entries without a challenge (see [withoutPersonalChallenges]), at [now].
+         * - 7: challenges imported from Clockify become tracking-only (see [withTrackingOnlyClockify]).
+         * - 8: in projects an entry's description is its task (see [withDescriptionsAsTasks]), at [now].
          */
         fun migrate(state: LocalState, today: LocalDate, now: Long = 0L): LocalState {
             if (state.schemaVersion >= LocalState.SCHEMA_VERSION) return state
@@ -81,6 +83,8 @@ class LocalStore(
             if (upgraded.schemaVersion < 3) upgraded = upgraded.copy(adFreezesSince = upgraded.adFreezesSince ?: today)
             // 4 and 5: nothing to convert, the stored data only gains fields with defaults.
             if (upgraded.schemaVersion < 6) upgraded = upgraded.withTimeOwners().withoutPersonalChallenges(now)
+            if (upgraded.schemaVersion < 7) upgraded = upgraded.withTrackingOnlyClockify(today)
+            if (upgraded.schemaVersion < 8) upgraded = upgraded.withDescriptionsAsTasks(now)
             return upgraded.copy(schemaVersion = LocalState.SCHEMA_VERSION)
         }
 

@@ -74,6 +74,8 @@ data class ChallengeDraft(
     val notesEnabled: Boolean = true,
     /** Participants can add progress photos per day. */
     val photosEnabled: Boolean = true,
+    /** A project for time tracking: no daily checklist, open-ended, plain tasks. See `Challenge.trackingOnly`. */
+    val trackingOnly: Boolean = false,
 ) {
     val topics: List<String> get() = parseTopics(topicsInput)
 
@@ -139,6 +141,7 @@ data class ChallengeDraft(
             visibility = challenge.visibility,
             notesEnabled = challenge.notesEnabled,
             photosEnabled = challenge.photosEnabled,
+            trackingOnly = challenge.trackingOnly,
             tasks = tasks
                 .filter { !it.deleted && it.challengeId == challenge.id }
                 .sortedBy { it.position }
@@ -168,13 +171,17 @@ data class ChallengeDraft(
         )
     }
 
-    /** Returns the first problem as a user-facing message, or `null` if the draft can be saved. */
-    fun validate(): String? {
+    /**
+     * Returns the first problem as a user-facing message, or `null` if the draft can be saved.
+     * [keptTiming] is the edited challenge's current window: keeping it is always fine, even if it is
+     * longer than a new challenge may be (e.g. years of history imported from Clockify).
+     */
+    fun validate(keptTiming: Timing? = null): String? {
         val measured = cleanTasks.values.flatten().filter { it.measured }
         return when {
             title.isBlank() -> "Please enter a title"
             topics.isEmpty() -> "Add at least one topic"
-            else -> timing.validate()
+            else -> timing.takeIf { it != keptTiming }?.validate()
                 ?: when {
                     cleanTasks.isEmpty() -> "Add at least one task"
                     measured.any { (it.targetValue ?: 0) <= 0 } -> "The daily target must be a positive number"

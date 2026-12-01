@@ -2,15 +2,12 @@
 
 package tech.hookin.challengor.data
 
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
-import kotlinx.datetime.minus
 import kotlinx.datetime.toInstant
 import org.kotlincrypto.hash.sha2.SHA256
 import tech.hookin.challengor.domain.ONGOING_END
 import tech.hookin.challengor.model.Challenge
-import tech.hookin.challengor.model.MAX_ENTRY_DESCRIPTION_LENGTH
 import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.TaskTemplate
@@ -48,7 +45,7 @@ sealed interface ClockifyImport {
 }
 
 /**
- * Imports Clockify's detailed CSV exports as the user's own challenges: each Clockify project becomes
+ * Imports Clockify's detailed reports (PDF or CSV) as the user's own challenges: each Clockify project becomes
  * a challenge, each task (or, without one, each description) a task of it, and each entry a time entry
  * of that task. Nothing already stored is replaced.
  *
@@ -56,20 +53,21 @@ sealed interface ClockifyImport {
  * can be imported all at once or one month after the other: the same project always lands in the same
  * challenge, the same task in the same task, and an entry imported before is skipped.
  *
- * The imported tasks are a record, not a to-do: they are never due, so years of history don't
- * turn into missed days for the streak or clutter Today. A project worked on in the last
- * [ACTIVE_DAYS] days stays open-ended (new tasks can be added to keep tracking); older ones end on their last day.
+ * The challenges are tracking-only (see [Challenge.trackingOnly]): open-ended projects whose tasks are
+ * picked in the tracker, never on Today or in the streak. A project with no time in the last
+ * [TRACKER_INACTIVE_DAYS] days starts switched off in the tracker; later imports keep the user's switch.
  */
 class ClockifyImporter(
     private val store: LocalStore,
     private val clock: AppClock,
     private val timeZone: () -> TimeZone = { TimeZone.currentSystemDefault() },
 ) {
-    fun preview(files: List<String>, userId: String): ClockifyPreview {
+    /** [files] are Clockify detailed reports, each a PDF or a CSV export. */
+    fun preview(files: List<ByteArray>, userId: String): ClockifyPreview {
         val parse = if (files.size > MAX_FILES) {
             ClockifyParse(emptyList(), 0, listOf("Pick at most $MAX_FILES files at once."))
         } else {
-            parseClockifyCsv(files)
+            parseClockifyFiles(files)
         }
         val plan = plan(parse.entries, userId, store.current)
         return ClockifyPreview(
@@ -120,7 +118,8 @@ class ClockifyImporter(
             val taskKey = nameKey(taskTitle(entry))
             val id = stableId(
                 "e", userId, entry.date.toString(), entry.start.toString(), entry.durationMillis.toString(),
-                projectKey, taskKey, nameKey(entryDescription(entry)),
+                // Was the entry's own description; always empty now, kept so ids of earlier imports stay the same.
+                projectKey, taskKey, "",
             )
             Keyed(entry, projectKey, taskKey, id)
         }
@@ -154,9 +153,13 @@ class ClockifyImporter(
             val dates = storedDates + newOfProject.map { it.entry.date }
             val first = listOfNotNull(dates.min(), oldParticipation?.startDate).min()
             val last = dates.max()
-            val active = last.daysUntil(today) <= ACTIVE_DAYS || old?.timing is Timing.Ongoing
-            val end = if (active) ONGOING_END else maxOf(last, oldParticipation?.endDate?.takeIf { it != ONGOING_END } ?: last)
-            val timing = if (active) Timing.Ongoing(first) else Timing.Fixed(first, end)
+            // Open-ended from the first entry; a timing the user picked since is left alone.
+            val timing = when (val kept = old?.timing?.takeIf { !old.deleted }) {
+                null, is Timing.Ongoing -> Timing.Ongoing(first)
+                else -> kept
+            }
+            val start = if (timing is Timing.Ongoing) first else oldParticipation?.startDate ?: first
+            val end = if (timing is Timing.Ongoing) ONGOING_END else oldParticipation?.endDate ?: last
 
             challenges[challengeId] = (old ?: Challenge(
                 id = challengeId,
@@ -171,6 +174,7 @@ class ClockifyImporter(
                 updatedAt = now,
                 notesEnabled = false,
                 photosEnabled = false,
+                trackingOnly = true,
             )).copy(timing = timing, deleted = false, updatedAt = now)
             if (old == null || old.deleted) created++ else updated++
 
@@ -178,11 +182,12 @@ class ClockifyImporter(
                 id = participationId,
                 challengeId = challengeId,
                 userId = userId,
-                startDate = first,
+                startDate = start,
                 endDate = end,
                 joinedAt = now,
                 updatedAt = now,
-            )).copy(startDate = first, endDate = end, left = false, updatedAt = now)
+                trackerHidden = last.daysUntil(today) > TRACKER_INACTIVE_DAYS,
+            )).copy(startDate = start, endDate = end, left = false, updatedAt = now)
 
             val newIds = newOfProject.mapTo(HashSet()) { it.id }
             var position = tasks.values.count { it.challengeId == challengeId }
@@ -191,7 +196,6 @@ class ClockifyImporter(
                 val existing = tasks[taskId]
                 if (existing != null && !existing.deleted) continue
                 if (ofTask.none { it.id in newIds }) continue
-                val from = ofTask.minOf { it.entry.date }
                 tasks[taskId] = TaskTemplate(
                     id = taskId,
                     challengeId = challengeId,
@@ -199,9 +203,6 @@ class ClockifyImporter(
                     title = mostCommon(ofTask.map { taskTitle(it.entry) }).take(ImportLimits.MAX_TITLE_LENGTH),
                     position = existing?.position ?: position++,
                     updatedAt = now,
-                    activeFrom = from,
-                    // Ends the day before it starts: a record of tracked time that is never due.
-                    activeUntil = from.minus(1, DateTimeUnit.DAY),
                 )
             }
 
@@ -216,7 +217,6 @@ class ClockifyImporter(
                     durationMillis = entry.durationMillis,
                     updatedAt = now,
                     userId = userId,
-                    description = entryDescription(entry),
                 )
             }
         }
@@ -234,8 +234,6 @@ class ClockifyImporter(
     }
 
     companion object {
-        /** A project with entries this recently stays open-ended. */
-        const val ACTIVE_DAYS = 60
         const val MAX_ENTRIES = 100_000
         const val MAX_FILES = 200
     }
@@ -243,15 +241,13 @@ class ClockifyImporter(
 
 private fun projectTitle(entry: ClockifyEntry): String = tidy(entry.project).ifEmpty { "No project" }
 
-/** Clockify's task if the workspace uses them, else the description. */
+/**
+ * The task an entry goes to: its description, as in the tracker, where a description is a task.
+ * Without one, Clockify's task (if the workspace uses them), else "General".
+ */
 private fun taskTitle(entry: ClockifyEntry): String =
-    tidy(entry.task).ifEmpty { tidy(entry.description) }.ifEmpty { "General" }
+    tidy(entry.description).ifEmpty { tidy(entry.task) }.ifEmpty { "General" }
 
-/** The description is kept on the entry only when it isn't already the task's title. */
-private fun entryDescription(entry: ClockifyEntry): String =
-    if (tidy(entry.task).isEmpty()) "" else tidy(entry.description).take(MAX_ENTRY_DESCRIPTION_LENGTH)
-
-private val SPACES = Regex("""\s+""")
 
 private fun tidy(name: String): String = cleanText(name, 1000).replace(SPACES, " ").trim()
 

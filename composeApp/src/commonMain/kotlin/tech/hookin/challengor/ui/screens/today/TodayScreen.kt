@@ -67,6 +67,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import tech.hookin.challengor.ui.components.MaxContentWidth
+import tech.hookin.challengor.ui.components.adventFrameIf
 import tech.hookin.challengor.ui.screens.today.tracker.TrackerScreen
 import tech.hookin.challengor.ui.screens.today.tracker.TrackerViewModel
 import kotlin.math.abs
@@ -102,12 +103,8 @@ fun TodayScreen(
     onCreate: () -> Unit,
     onExplore: () -> Unit,
     onShareDay: (participationId: String, date: LocalDate) -> Unit = { _, _ -> },
-    onOpenTimeStats: () -> Unit = {},
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    // Checklist (the day's tasks) or tracker (Clockify-style time tracking); kept across recreation.
-    // Debug screenshots of the tracker start there.
-    var mode by rememberSaveable { mutableStateOf(if (DemoLaunch.route == ScreenshotRoute.TRACKER) TodayMode.TRACKER else TodayMode.CHECKLIST) }
     // One watched video hides the banners on Today until midnight.
     val container = LocalAppContainer.current
     val adFreeOn by container.preferences.todayAdFreeOn.collectAsStateWithLifecycle()
@@ -149,61 +146,15 @@ fun TodayScreen(
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            TodayModeRow(
-                selected = mode,
-                onSelect = { mode = it },
-                modifier = Modifier
-                    .widthIn(max = MaxContentWidth)
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, top = 12.dp, end = 16.dp),
-            )
-        }
-        Box(modifier = Modifier.weight(1f)) {
-            when (mode) {
-                TodayMode.CHECKLIST -> ChecklistMode(
-                    uiState, viewModel, daySwipe, dragOffset, onOpenChallenge, onCreate, onExplore, onShareDay, adFree, onHideAds,
-                ) { streakOpen = true }
-                TodayMode.TRACKER -> TrackerScreen(
-                    viewModel = viewModel(key = "tracker-${viewModel.userId}") { TrackerViewModel(container, viewModel.userId) },
-                    onOpenTimeStats = onOpenTimeStats,
-                )
-            }
-        }
+    Box(modifier = Modifier.fillMaxSize()) {
+        ChecklistMode(
+            uiState, viewModel, daySwipe, dragOffset, onOpenChallenge, onCreate, onExplore, onShareDay, adFree, onHideAds,
+        ) { streakOpen = true }
     }
 
     DiaryShortcut(uiState, viewModel)
     if (streakOpen) {
         StreakSheet(uiState.streak, onEarnFreeze = { freezeGate(viewModel::earnFreeze) }, onDismiss = { streakOpen = false })
-    }
-}
-
-/** The two modes of the Today tab, picked with the segmented row at its top. */
-enum class TodayMode(val label: String) {
-    CHECKLIST("Checklist"),
-    TRACKER("Tracker"),
-}
-
-/** Segments in brand colours, like the Explore hub's: the selected one is filled. */
-@Composable
-private fun TodayModeRow(selected: TodayMode, onSelect: (TodayMode) -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    SingleChoiceSegmentedButtonRow(modifier = modifier) {
-        TodayMode.entries.forEachIndexed { index, mode ->
-            SegmentedButton(
-                selected = mode == selected,
-                onClick = { onSelect(mode) },
-                shape = SegmentedButtonDefaults.itemShape(index, TodayMode.entries.size),
-                icon = {},
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = colors.primary,
-                    activeContentColor = colors.onPrimary,
-                    inactiveContainerColor = colors.background,
-                    inactiveContentColor = colors.onBackground,
-                ),
-            ) { Text(mode.label) }
-        }
     }
 }
 
@@ -459,7 +410,8 @@ private fun ChecklistCard(
     OnCard {
         Card(
             onClick = onOpen,
-            modifier = modifier.fillMaxWidth().neumorphic(CardDefaults.shape, elevation = if (finished) 2.dp else 6.dp),
+            modifier = modifier.fillMaxWidth().neumorphic(CardDefaults.shape, elevation = if (finished) 2.dp else 6.dp)
+                .adventFrameIf(item.challenge),
             colors = CardDefaults.cardColors(
                 containerColor = if (finished) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
                 contentColor = if (finished) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,

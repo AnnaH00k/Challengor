@@ -132,20 +132,35 @@ fun CreateChallengeScreen(
                     ChoiceCard(
                         title = ScheduleMode.DAILY_REPEAT.label,
                         description = "One list of tasks that repeats every day, e.g. \"10 push-ups\".",
-                        selected = draft.scheduleMode == ScheduleMode.DAILY_REPEAT,
-                        onSelect = { viewModel.setScheduleMode(ScheduleMode.DAILY_REPEAT) },
+                        selected = !draft.trackingOnly && draft.scheduleMode == ScheduleMode.DAILY_REPEAT,
+                        onSelect = {
+                            viewModel.setTrackingOnly(false)
+                            viewModel.setScheduleMode(ScheduleMode.DAILY_REPEAT)
+                        },
                     )
                     ChoiceCard(
                         title = ScheduleMode.DAY_PLAN.label,
                         description = "A structured plan: different to-dos for each day.",
-                        selected = draft.scheduleMode == ScheduleMode.DAY_PLAN,
-                        onSelect = { viewModel.setScheduleMode(ScheduleMode.DAY_PLAN) },
+                        selected = !draft.trackingOnly && draft.scheduleMode == ScheduleMode.DAY_PLAN,
+                        onSelect = {
+                            viewModel.setTrackingOnly(false)
+                            viewModel.setScheduleMode(ScheduleMode.DAY_PLAN)
+                        },
+                    )
+                    ChoiceCard(
+                        title = "Time tracking only",
+                        description = "A long-term project, e.g. work or a course: no daily checklist and not on Today. " +
+                            "Pick its tasks in the tracker.",
+                        selected = draft.trackingOnly,
+                        onSelect = { viewModel.setTrackingOnly(true) },
                     )
                 }
             }
 
             item { SectionTitle("3 · Time window") }
-            item {
+            if (draft.trackingOnly) {
+                item { DateButton("Start", state.fixedStart, onPick = viewModel::setFixedStart) }
+            } else item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ChoiceCard(
                         title = "Starts when someone joins",
@@ -192,8 +207,8 @@ fun CreateChallengeScreen(
                 TaskEditor(state = state, viewModel = viewModel)
             }
 
-            item { SectionTitle("5 · Diary") }
-            item {
+            if (!draft.trackingOnly) item { SectionTitle("5 · Diary") }
+            if (!draft.trackingOnly) item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SwitchCard(
                         title = "Daily note",
@@ -324,7 +339,11 @@ private fun TaskEditor(
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = if (dayPlan) "To-dos of day ${state.selectedDay + 1}" else "Tasks for every day",
+            text = when {
+                state.draft.trackingOnly -> "Tasks of the project"
+                dayPlan -> "To-dos of day ${state.selectedDay + 1}"
+                else -> "Tasks for every day"
+            },
             style = MaterialTheme.typography.labelLarge,
         )
         state.currentTasks.forEachIndexed { index, task ->
@@ -333,7 +352,8 @@ private fun TaskEditor(
                 index = index,
                 task = task,
                 viewModel = viewModel,
-                repeating = !dayPlan,
+                repeating = !dayPlan && !state.draft.trackingOnly,
+                plain = state.draft.trackingOnly,
                 // A day's to-do can become a repeating task of the plan.
                 move = if (dayPlan) TaskMove("Repeat it") { viewModel.moveTask(index, toRepeating = true) } else null,
             )
@@ -389,6 +409,8 @@ private fun TaskDraftEditor(
     viewModel: CreateChallengeViewModel,
     repeating: Boolean,
     move: TaskMove? = null,
+    /** Just a title: tasks of a tracking-only project have no target. */
+    plain: Boolean = false,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -403,7 +425,7 @@ private fun TaskDraftEditor(
                 Icon(PhosphorIcons.Regular.X, contentDescription = "Remove task ${index + 1}")
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!plain) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val amount = task.measured && !task.isTimed
             FilterChip(
                 selected = amount,

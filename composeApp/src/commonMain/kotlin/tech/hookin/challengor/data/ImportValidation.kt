@@ -176,6 +176,8 @@ internal fun sanitizeBackupState(
     val participations = state.participations
         .keep { isSafeId(it.id) && it.challengeId in challengeIds && it.userId in accountIds && it.startDate <= it.endDate }
         .distinctBy { it.id }
+        // Only switches of the challenge's own tasks; there can't be more than it has tasks.
+        .map { p -> if (p.hiddenTaskIds.isEmpty()) p else p.copy(hiddenTaskIds = p.hiddenTaskIds.filterTo(HashSet()) { it in taskIds }) }
     val participationIds = participations.mapTo(HashSet()) { it.id }
     val userOfParticipation = participations.associate { it.id to it.userId }
 

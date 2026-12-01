@@ -172,8 +172,21 @@ object ProgressCalculator {
 
         val outcomes = outcomes(taskDays, byUnit, checkbox, entries, today)
 
+        // Grouped once: looking through every occurrence for every day is quadratic for long windows.
+        val taskDaysByDate = taskDays.groupBy { it.date }
+        // Per unit, the days on which the amounts logged so far fall short of the targets so far.
+        val behindByUnit = byUnit.mapValues { (_, unitDays) ->
+            var amount = 0L
+            var target = 0L
+            unitDays.groupBy { it.date }.entries.sortedBy { it.key }.mapNotNullTo(HashSet()) { (date, onDate) ->
+                amount += onDate.sumOf { amountOf(it).toLong() }
+                target += onDate.sumOf { it.task.target!!.toLong() }
+                date.takeIf { amount < target }
+            }
+        }
+
         val days = window.dates().map { date ->
-            val todays = taskDays.filter { it.date == date }
+            val todays = taskDaysByDate[date].orEmpty()
             DayProgress(
                 date = date,
                 dayIndex = planStart.daysUntil(date),
@@ -189,11 +202,7 @@ object ProgressCalculator {
                     .groupBy { normalizeUnit(it.task.unit) }
                     .mapValues { (_, list) -> list.sumOf { it.task.target!! } },
                 isBehind = todays.any { !it.task.isMeasurable && !isDone(it) } ||
-                    byUnit.any { (_, unitDays) ->
-                        unitDays.any { it.date == date } && unitDays.filter { it.date <= date }.let { upTo ->
-                            upTo.sumOf { amountOf(it).toLong() } < upTo.sumOf { it.task.target!!.toLong() }
-                        }
-                    },
+                    behindByUnit.values.any { date in it },
                 outcome = outcomes.byDate[date] ?: DayOutcome.REST,
             )
         }
@@ -250,12 +259,16 @@ object ProgressCalculator {
             replayAmounts(targets, { amounts[it]?.sum()?.toLong() ?: 0L }, tomorrow) { it }
         }
 
+        val boxesByDate = checkbox.groupBy { it.date }
+        val loggedByUnit = byUnit.mapValues { (_, days) ->
+            days.groupBy { it.date }.mapValues { (_, onDate) -> onDate.sumOf { amountOf(entries, it) } }
+        }
         val byDate = taskDays.map { it.date }.distinct().associateWith { date ->
-            val boxes = checkbox.filter { it.date == date }
+            val boxes = boxesByDate[date].orEmpty()
             // A box ticked later still counts: it was just a forgotten tick. Boxes can't be spread.
             val ticked = boxes.count { !it.missed && entries[it.task.id to it.date]?.done == true }
             val shortUnits = ledgers.filter { (_, ledger) -> date in ledger.shortfalls }
-            fun loggedOn(unit: String) = byUnit.getValue(unit).filter { it.date == date }.sumOf { amountOf(entries, it) }
+            fun loggedOn(unit: String) = loggedByUnit.getValue(unit)[date] ?: 0
             // A short amount is "spread" if some of it was done that day or it was made up on other days.
             val spreadUnits = shortUnits.count { (unit, ledger) -> loggedOn(unit) > 0 || date in ledger.madeUp }
             val didSomething = ticked > 0 || spreadUnits > 0 ||

@@ -1,5 +1,7 @@
 package tech.hookin.challengor.ui.screens.today.tracker
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -142,6 +144,8 @@ fun TrackerScreen(viewModel: TrackerViewModel, onOpenTimeStats: () -> Unit) {
                 viewModel.addManualEntry(task, description, date, startedAt, duration)
             },
             onDismiss = { sheet = null },
+            projectsOn = viewModel::projectsOn,
+            projectTask = viewModel::projectTask,
         )
         is SheetTarget.Edit -> EntrySheet(
             title = "Edit entry",
@@ -153,6 +157,8 @@ fun TrackerScreen(viewModel: TrackerViewModel, onOpenTimeStats: () -> Unit) {
                 viewModel.updateEntry(target.row.entry.id, task, description, date, startedAt, duration)
             },
             onDismiss = { sheet = null },
+            projectsOn = viewModel::projectsOn,
+            projectTask = viewModel::projectTask,
         )
     }
 }
@@ -176,7 +182,12 @@ private fun colorOf(task: TrackerTask): Color = challengeColor(task.colorIndex)
 
 /** The coloured "project" chip: the challenge a task belongs to, or "No challenge" for [task] `null`. */
 @Composable
-internal fun ChallengeChip(task: TrackerTask?, modifier: Modifier = Modifier) {
+internal fun ChallengeChip(
+    task: TrackerTask?,
+    modifier: Modifier = Modifier,
+    /** What the chip says; the challenge by default, in its colour either way. */
+    text: String = task?.challengeTitle ?: NO_CHALLENGE_TITLE,
+) {
     val color = if (task != null) colorOf(task) else NoChallengeColor
     Surface(
         modifier = modifier,
@@ -191,7 +202,7 @@ internal fun ChallengeChip(task: TrackerTask?, modifier: Modifier = Modifier) {
         ) {
             Box(Modifier.size(8.dp).background(color, CircleShape))
             Text(
-                task?.challengeTitle ?: NO_CHALLENGE_TITLE,
+                text,
                 style = MaterialTheme.typography.labelSmall,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -203,20 +214,38 @@ internal fun ChallengeChip(task: TrackerTask?, modifier: Modifier = Modifier) {
 @Composable
 private fun TimerBar(state: TrackerUiState, now: Long, viewModel: TrackerViewModel) {
     val running = state.running
+    var editing by remember { mutableStateOf(false) }
+    if (editing && running != null) {
+        RunningEditSheet(
+            running = running,
+            tasks = state.tasks,
+            projects = state.projects,
+            onSave = viewModel::retarget,
+            onDismiss = { editing = false },
+        )
+    }
     TrackerCard {
         // Read inside the card: the page scheme's primary is the card's background colour.
         val colors = MaterialTheme.colorScheme
         if (running != null) {
             Text("Tracking", style = MaterialTheme.typography.labelMedium)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        running.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                // Tap to change the description, project or task while it runs.
+                Column(
+                    modifier = Modifier.weight(1f).clickable { editing = true },
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            running.title,
+                            modifier = Modifier.weight(1f, fill = false),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Icon(PhosphorIcons.Regular.PencilSimple, contentDescription = "Edit description", modifier = Modifier.size(16.dp))
+                    }
                     ChallengeChip(running.task)
                 }
                 Text(
@@ -258,14 +287,32 @@ private fun IdleTimer(state: TrackerUiState, viewModel: TrackerViewModel) {
     val focusManager = LocalFocusManager.current
     var text by rememberSaveable { mutableStateOf("") }
     var picked by remember { mutableStateOf<TrackerTask?>(null) }
-    // Only a picked suggestion (or task) starts a challenge task; typed text alone is tracked without
-    // a challenge. A picked task that is gone (e.g. after midnight) or was typed over no longer counts.
+    var managing by remember { mutableStateOf(false) }
+    var choosingProject by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    // The project typed text goes to, Clockify-style; kept for the next entry, so a day of one project needs one tap.
+    var projectId by rememberSaveable { mutableStateOf<String?>(null) }
+    val project = state.projects.find { it.challengeId == projectId }
+    // A picked suggestion (or task) starts that task. Typed text goes to the chosen project as its task
+    // (new or existing), or without a challenge. A picked task that is gone (e.g. after midnight) or
+    // was typed over no longer counts.
     val selected = picked?.takeIf { it in state.tasks && it.title == text.trim() }
-    val suggestions = if (selected == null) state.suggestionsFor(text) else emptyList()
+    val suggestions = if (selected == null) state.suggestionsFor(text, challengeId = project?.challengeId) else emptyList()
     val colors = MaterialTheme.colorScheme
 
+    fun pick(task: TrackerTask) {
+        picked = task
+        text = task.title
+        // Picking a project's task also picks the project; a checklist task has none.
+        projectId = task.challengeId.takeIf { id -> state.projects.any { it.challengeId == id } }
+    }
+
     fun start() {
-        val started = selected?.let(viewModel::start) ?: viewModel.startUnassigned(text)
+        val started = when {
+            selected != null -> viewModel.start(selected)
+            project != null && text.isNotBlank() -> viewModel.startInProject(project, text)
+            else -> viewModel.startUnassigned(text)
+        }
         if (started) {
             text = ""
             picked = null
@@ -276,20 +323,18 @@ private fun IdleTimer(state: TrackerUiState, viewModel: TrackerViewModel) {
     OutlinedTextField(
         value = text,
         onValueChange = { text = it.take(MAX_TITLE_LENGTH) },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
         singleLine = true,
         placeholder = { Text("What are you working on?") },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Go),
         keyboardActions = KeyboardActions(onGo = { if (text.isNotBlank()) start() }),
     )
+    ProjectPicker(project, onClick = { choosingProject = true })
     suggestions.forEach { task ->
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable {
-                    picked = task
-                    text = task.title
-                }
+                .clickable { pick(task) }
                 .padding(vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -299,8 +344,16 @@ private fun IdleTimer(state: TrackerUiState, viewModel: TrackerViewModel) {
         }
     }
     if (selected == null && text.isNotBlank()) {
+        val typed = text.trim()
+        val known = project != null && state.tasks.any { it.challengeId == project.challengeId && it.title.equals(typed, ignoreCase = true) }
         Text(
-            "Starts “${text.trim()}” without a challenge. You can assign it to a task later.",
+            when {
+                project == null && state.projects.isNotEmpty() ->
+                    "Starts “$typed” without a challenge. Pick a challenge to track it there, or assign it later."
+                project == null -> "Starts “$typed” without a challenge. You can assign it to a task later."
+                known -> "Starts “$typed” in ${project.title}."
+                else -> "Starts “$typed” in ${project.title} as a new task."
+            },
             style = MaterialTheme.typography.labelSmall,
             color = colors.onSurfaceVariant,
         )
@@ -309,11 +362,27 @@ private fun IdleTimer(state: TrackerUiState, viewModel: TrackerViewModel) {
         TaskPicker(
             tasks = state.tasks,
             selected = selected,
-            onPick = {
-                picked = it
-                text = it.title
-            },
+            onPick = ::pick,
             modifier = Modifier.weight(1f),
+            recent = state.recent,
+            onManage = { managing = true },
+            projects = state.projects,
+            addLabel = { typed -> project?.let { "Add “$typed” to ${it.title}" } ?: "Add “$typed” without a challenge" },
+            // The name goes in as the description; Start makes it the project's task.
+            onAdd = { typed ->
+                text = typed.take(MAX_TITLE_LENGTH)
+                picked = null
+            },
+            onPickProject = { id ->
+                projectId = id
+                // The project alone: a picked task's title makes room for the description to type.
+                if (picked != null) {
+                    picked = null
+                    text = ""
+                }
+                // Straight on to typing the description; harmless if the field can't take focus yet.
+                runCatching { focusRequester.requestFocus() }
+            },
         )
         Text(formatHms(0), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Button(onClick = ::start, enabled = selected != null || text.isNotBlank()) {
@@ -321,9 +390,65 @@ private fun IdleTimer(state: TrackerUiState, viewModel: TrackerViewModel) {
             Text("Start", modifier = Modifier.padding(start = 6.dp))
         }
     }
+    if (choosingProject) {
+        ProjectPickerSheet(
+            projects = state.projects,
+            onPick = {
+                projectId = it?.challengeId
+                // A picked task of another challenge no longer fits the project.
+                if (picked != null && picked?.challengeId != it?.challengeId) picked = null
+                choosingProject = false
+            },
+            onDismiss = { choosingProject = false },
+            onAdd = { name ->
+                viewModel.addProject(name)?.let { added ->
+                    projectId = added
+                    if (picked != null && picked?.challengeId != added) picked = null
+                }
+                choosingProject = false
+            },
+        )
+    }
+    if (managing) {
+        val switches by viewModel.switches.collectAsStateWithLifecycle()
+        ManageTasksSheet(
+            groups = switches,
+            onChallenge = viewModel::setChallengeHidden,
+            onTask = viewModel::setTaskHidden,
+            onDismiss = { managing = false },
+        )
+    }
 }
 
-/** A button showing the chosen task's challenge, opening a menu of all tasks to pick from. */
+/** "Pick a challenge ▾", or the chosen one: opens the challenge list, like [TaskPicker] does for tasks. */
+@Composable
+internal fun ProjectPicker(
+    project: TrackerProject?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** What it says while none is chosen. */
+    emptyLabel: String = "Pick a challenge",
+) {
+    Row(
+        modifier = modifier.clickable(onClick = onClick).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (project != null) {
+            ProjectChip(project, onClick = onClick, modifier = Modifier.weight(1f, fill = false))
+        } else {
+            Text(
+                emptyLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+            )
+        }
+        Icon(PhosphorIcons.Regular.CaretDown, contentDescription = "Choose a challenge", modifier = Modifier.size(14.dp))
+    }
+}
+
+/** A button showing the chosen task's challenge, opening a searchable sheet of all tasks to pick from. */
 @Composable
 internal fun TaskPicker(
     tasks: List<TrackerTask>,
@@ -331,58 +456,57 @@ internal fun TaskPicker(
     onPick: (TrackerTask) -> Unit,
     modifier: Modifier = Modifier,
     placeholder: String = "Pick a task",
-    /** Offers "No task" at the top of the menu, for time without a challenge. */
+    /** Offers "No task" at the top of the list, for time without a challenge. */
     onClear: (() -> Unit)? = null,
+    /** Recently tracked tasks, shown on top. */
+    recent: List<TrackerTask> = emptyList(),
+    /** Opens the tracker's switches from the sheet. */
+    onManage: (() -> Unit)? = null,
+    /** Projects whose headline in the sheet picks the project itself, see [TaskPickerSheet]. */
+    projects: List<TrackerProject> = emptyList(),
+    onPickProject: ((challengeId: String) -> Unit)? = null,
+    /** Offers the searched name when no task has it, see [TaskPickerSheet]. */
+    addLabel: ((String) -> String)? = null,
+    onAdd: ((String) -> Unit)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
-    Box(modifier = modifier) {
-        Row(
-            modifier = Modifier.clickable(enabled = tasks.isNotEmpty() || onClear != null) { open = true }.padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            if (selected != null) {
-                ChallengeChip(selected, Modifier.weight(1f, fill = false))
-            } else {
-                Text(
-                    if (tasks.isEmpty()) "No tasks today" else placeholder,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (tasks.isNotEmpty() || onClear != null) {
-                Icon(PhosphorIcons.Regular.CaretDown, contentDescription = "Choose a task", modifier = Modifier.size(14.dp))
-            }
+    Row(
+        modifier = modifier.clickable(enabled = tasks.isNotEmpty() || projects.isNotEmpty() || onClear != null || onManage != null) { open = true }.padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        if (selected != null) {
+            // The task itself (its description); the project already has its own chip.
+            ChallengeChip(selected, Modifier.weight(1f, fill = false), text = selected.title.ifBlank { "New task" })
+        } else {
+            Text(
+                if (tasks.isEmpty()) "No tasks today" else placeholder,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            if (onClear != null) {
-                DropdownMenuItem(
-                    text = { Text("No task") },
-                    leadingIcon = { Box(Modifier.size(10.dp).background(MaterialTheme.colorScheme.outline, CircleShape)) },
-                    onClick = {
-                        onClear()
-                        open = false
-                    },
-                )
-            }
-            tasks.forEach { task ->
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            Text(task.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(task.challengeTitle, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                        }
-                    },
-                    leadingIcon = { Box(Modifier.size(10.dp).background(colorOf(task), CircleShape)) },
-                    onClick = {
-                        onPick(task)
-                        open = false
-                    },
-                )
-            }
+        if (tasks.isNotEmpty() || projects.isNotEmpty() || onClear != null || onManage != null) {
+            Icon(PhosphorIcons.Regular.CaretDown, contentDescription = "Choose a task", modifier = Modifier.size(14.dp))
         }
+    }
+    if (open) {
+        TaskPickerSheet(
+            tasks = tasks,
+            recent = recent,
+            onPick = {
+                onPick(it)
+                open = false
+            },
+            onDismiss = { open = false },
+            onClear = onClear?.let { clear -> { clear(); open = false } },
+            onManage = onManage?.let { manage -> { open = false; manage() } },
+            projects = projects,
+            onPickProject = onPickProject?.let { pickProject -> { id: String -> open = false; pickProject(id) } },
+            addLabel = addLabel,
+            onAdd = onAdd?.let { add -> { typed: String -> open = false; add(typed) } },
+        )
     }
 }
 

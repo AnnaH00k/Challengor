@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import io.github.vinceglb.filekit.dialogs.FileKitMode
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import io.github.vinceglb.filekit.readBytes
 import io.github.vinceglb.filekit.readString
 import io.github.vinceglb.filekit.size
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,9 @@ expect fun rememberFileSender(): (fileName: String, content: String) -> Unit
 /** A file the user picked in [rememberFileOpener]. */
 sealed interface OpenedFile {
     data class Text(val text: String) : OpenedFile
+
+    /** Read as bytes, for files that may be binary (e.g. PDFs); only from [rememberFilesOpener]. */
+    class Bytes(val bytes: ByteArray) : OpenedFile
 
     /** Bigger than any Challengor file can be; it wasn't read at all. */
     data object TooLarge : OpenedFile
@@ -64,8 +68,8 @@ fun rememberFileOpener(
 }
 
 /**
- * Like [rememberFileOpener], but the user can pick several files at once; [onFiles] gets them in the
- * order picked. Nothing happens if the user cancels.
+ * Like [rememberFileOpener], but the user can pick several files at once and they are read as
+ * [OpenedFile.Bytes]; [onFiles] gets them in the order picked. Nothing happens if the user cancels.
  */
 @Composable
 fun rememberFilesOpener(
@@ -82,7 +86,7 @@ fun rememberFilesOpener(
                     if (size != null && size > maxBytes) {
                         OpenedFile.TooLarge
                     } else {
-                        runCatching { file.readString() }.getOrNull()?.let { OpenedFile.Text(it) } ?: OpenedFile.Unreadable
+                        runCatching { file.readBytes() }.getOrNull()?.let { OpenedFile.Bytes(it) } ?: OpenedFile.Unreadable
                     }
                 }
             }

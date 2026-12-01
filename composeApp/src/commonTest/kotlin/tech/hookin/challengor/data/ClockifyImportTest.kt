@@ -44,7 +44,7 @@ class ClockifyImportTest {
     private val state get() = container.store.current
 
     private fun import(vararg files: String): ClockifyImport =
-        importer.import(importer.preview(files.toList(), anna.id), anna.id)
+        importer.import(importer.preview(files.map { it.encodeToByteArray() }, anna.id), anna.id)
 
     private fun clockifyChallenges() = state.challenges.filter { it.id.startsWith("clockify-") && !it.deleted }
 
@@ -117,7 +117,7 @@ class ClockifyImportTest {
         val other = testContainer(clock = clock)
         val user = assertNotNull(other.auth.register("Anna", "anna@example.com", "secret1"))
         val together = ClockifyImporter(other.store, clock) { TimeZone.UTC }
-        together.import(together.preview(listOf(october, november), user.id), user.id)
+        together.import(together.preview(listOf(october, november).map { it.encodeToByteArray() }, user.id), user.id)
 
         // Ids depend on the user, so compare what the user sees.
         assertEquals(oneByOne, other.store.current.normalized(user.id))
@@ -139,7 +139,7 @@ class ClockifyImportTest {
         assertTrue(again.reasons.isNotEmpty())
         assertEquals(before.timeEntries, state.timeEntries)
 
-        val preview = importer.preview(listOf(october, november), anna.id)
+        val preview = importer.preview(listOf(october, november).map { it.encodeToByteArray() }, anna.id)
         assertEquals(2, preview.newEntries)
         assertEquals(3, preview.duplicates)
         assertIs<ClockifyImport.Imported>(importer.import(preview, anna.id))
@@ -148,23 +148,23 @@ class ClockifyImportTest {
     }
 
     @Test
-    fun oldProjectsEndOnTheirLastDayAndCanGrowLater() {
-        import(old)
-        val work = clockifyChallenges().single()
-        assertEquals(Timing.Fixed(LocalDate(2022, 3, 15), LocalDate(2022, 3, 15)), work.timing)
+    fun projectsAreOpenEndedAndOldOnesStartSwitchedOff() {
+        import(old, november)
+        val work = clockifyChallenges().single { it.title == "work" }
+        assertTrue(work.trackingOnly)
+        assertEquals(Timing.Ongoing(LocalDate(2022, 3, 15)), work.timing)
+        val workRun = state.participations.single { it.challengeId == work.id }
+        assertEquals(ONGOING_END, workRun.endDate)
+        // No time in the last 60 days: off in the tracker; November's projects stay on.
+        assertTrue(workRun.trackerHidden)
+        assertTrue(state.participations.filter { it.challengeId != work.id && it.userId == anna.id }.none { it.trackerHidden })
 
-        import(HEADER + row("Work", "Website", "20/01/2024", "10:00:00", "01:00:00"))
-        val grown = clockifyChallenges().single()
-        assertEquals(Timing.Fixed(LocalDate(2022, 3, 15), LocalDate(2024, 1, 20)), grown.timing)
-        // An older month imported afterwards never shrinks the window.
-        import(HEADER + row("work", "Website", "01/02/2023", "10:00:00", "01:00:00"))
-        assertEquals(grown.timing, clockifyChallenges().single().timing)
-        assertEquals(1, state.tasksOf(grown.id).size)
-
-        import(HEADER + row("work", "Website", "29/11/2026", "10:00:00", "01:00:00"))
-        val active = clockifyChallenges().single()
-        assertEquals(Timing.Ongoing(LocalDate(2022, 3, 15)), active.timing)
-        assertEquals(ONGOING_END, state.participations.single { it.challengeId == active.id }.endDate)
+        // An older month widens the project; the user's switch survives later imports.
+        container.challenges.setTrackerHidden(anna.id, work.id, hidden = false)
+        import(HEADER + row("Work", "Website", "01/02/2021", "10:00:00", "01:00:00"))
+        assertEquals(Timing.Ongoing(LocalDate(2021, 2, 1)), clockifyChallenges().single { it.id == work.id }.timing)
+        assertEquals(false, state.participations.single { it.challengeId == work.id }.trackerHidden)
+        assertEquals(1, state.tasksOf(work.id).size)
     }
 
     @Test
@@ -194,7 +194,10 @@ class ClockifyImportTest {
 
     @Test
     fun longImportedChallengesStayEditable() {
-        import(old, HEADER + row("work", "Website", "20/01/2025", "10:00:00", "01:00:00"))
+        import(old)
+        // E.g. the user gave the project fixed dates that span years.
+        val long = Timing.Fixed(LocalDate(2022, 3, 15), LocalDate(2025, 1, 20))
+        container.store.update { st -> st.copy(challenges = st.challenges.map { if (it.trackingOnly) it.copy(timing = long) else it }) }
         val work = clockifyChallenges().single()
         val draft = ChallengeDraft.from(work, state.tasksOf(work.id))
         // Nearly three years: too long for a new challenge, fine to keep.
@@ -226,10 +229,15 @@ class ClockifyImportTest {
     }
 
     @Test
-    fun clockifyTaskColumnWinsAndKeepsTheDescription() {
-        import(HEADER + row("Agency", "Call with client", "10/11/2026", "10:00:00", "00:45:00", task = "Meetings"))
+    fun theDescriptionIsTheTaskEvenWithClockifysTaskColumn() {
+        import(
+            HEADER +
+                row("Agency", "Call with client", "10/11/2026", "10:00:00", "00:45:00", task = "Meetings") +
+                row("Agency", "", "11/11/2026", "10:00:00", "00:30:00", task = "Meetings"),
+        )
         val challenge = clockifyChallenges().single()
-        assertEquals("Meetings", state.tasksOf(challenge.id).single().title)
-        assertEquals("Call with client", state.timeEntriesOfUser(anna.id).single().description)
+        // A description is a task, as in the tracker; Clockify's task only names entries without one.
+        assertEquals(setOf("Call with client", "Meetings"), state.tasksOf(challenge.id).map { it.title }.toSet())
+        assertTrue(state.timeEntriesOfUser(anna.id).all { it.description.isEmpty() })
     }
 }

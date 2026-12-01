@@ -16,7 +16,7 @@ val OpenedFile.problem: String?
     get() = when (this) {
         TooLarge -> "This file is far too large to be a Challengor file."
         Unreadable -> "This file couldn't be read."
-        is OpenedFile.Text -> null
+        is OpenedFile.Text, is OpenedFile.Bytes -> null
     }
 
 private const val NEWER_VERSION = "This file was made by a newer version of Challengor. Update the app to import it."

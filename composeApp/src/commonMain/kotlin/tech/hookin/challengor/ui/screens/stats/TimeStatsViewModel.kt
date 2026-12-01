@@ -31,6 +31,7 @@ import tech.hookin.challengor.domain.TimeStatsCalculator
 import tech.hookin.challengor.domain.finer
 import tech.hookin.challengor.domain.shift
 import tech.hookin.challengor.model.TimeEntry
+import tech.hookin.challengor.ui.WhileShown
 import tech.hookin.challengor.ui.uiStateOf
 
 /** Id of the made-up entry that stands for the running timer. */
@@ -89,6 +90,8 @@ class TimeStatsViewModel(
     val uiState = uiStateOf(
         combine(container.store.state, selection, now) { state, sel, time -> build(state, sel, time) },
         build(container.store.current, selection.value, now.value),
+        // Off screen (e.g. in the back stack) the per-second tick of a running timer recomputes nothing.
+        WhileShown,
     )
 
     init {

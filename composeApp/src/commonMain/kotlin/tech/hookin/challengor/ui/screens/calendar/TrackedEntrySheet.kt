@@ -71,9 +71,6 @@ internal fun TrackedEntrySheet(
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
             )
-            if (block.task != null && block.entry.description.isNotBlank()) {
-                Text(block.entry.description, style = MaterialTheme.typography.bodyMedium)
-            }
             when {
                 block.running -> Text("The timer is still running.", style = MaterialTheme.typography.labelMedium)
                 block.entry.manual -> Text("Added by hand · this day can't be changed anymore.", style = MaterialTheme.typography.labelMedium)

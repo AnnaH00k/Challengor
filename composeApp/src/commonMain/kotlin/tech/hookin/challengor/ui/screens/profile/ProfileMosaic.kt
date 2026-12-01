@@ -1,5 +1,6 @@
 package tech.hookin.challengor.ui.screens.profile
 
+import tech.hookin.challengor.data.hasChecklist
 import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.data.LocalState
 import tech.hookin.challengor.data.challenge
@@ -50,7 +51,7 @@ sealed interface MosaicTile {
  */
 fun LocalState.mosaicOf(userId: String, today: LocalDate): List<MosaicTile> =
     latestParticipationsOf(userId)
-        .filterNot { it.left }
+        .filter { !it.left && hasChecklist(it) }
         .sortedByDescending { p -> photosOf(p.id).lastOrNull()?.createdAt ?: p.joinedAt }
         .flatMap { participation ->
             val challenge = challenge(participation.challengeId) ?: return@flatMap emptyList()

@@ -6,6 +6,7 @@ import tech.hookin.challengor.data.LocalState
 import tech.hookin.challengor.data.challengeColorsOf
 import tech.hookin.challengor.data.canEditTimeEntry
 import tech.hookin.challengor.data.challenge
+import tech.hookin.challengor.data.latestParticipationsOf
 import tech.hookin.challengor.data.runningTimerOf
 import tech.hookin.challengor.data.tasksOf
 import tech.hookin.challengor.data.timeEntriesOfUser
@@ -45,7 +46,50 @@ data class TrackerTask(
     /** Only timed tasks turn the tracked time into their logged amount. */
     val timed: Boolean,
     val colorIndex: Int,
-)
+    /** A task of a tracking-only project: its name is the entry's description and can be typed. */
+    val trackingOnly: Boolean = false,
+) {
+    /** The project this task belongs to, if it is a project's task. */
+    val project: TrackerProject? get() = if (trackingOnly) TrackerProject(participationId, challengeId, challengeTitle, colorIndex) else null
+}
+
+/** The task or its challenge contains [query], ignoring case. */
+fun TrackerTask.matches(query: String): Boolean =
+    title.contains(query, ignoreCase = true) || challengeTitle.contains(query, ignoreCase = true)
+
+/**
+ * A tracking-only project (e.g. "Minijob") that a typed description can be tracked in: the description
+ * becomes one of its tasks, like Clockify's description within a project.
+ */
+data class TrackerProject(val participationId: String, val challengeId: String, val title: String, val colorIndex: Int)
+
+/**
+ * [userId]'s tracking-only projects that time of [date] can go to (switched on in the tracker), the
+ * most recently used first. [entries] are the user's time entries, for that order.
+ */
+fun LocalState.trackerProjectsOn(
+    userId: String,
+    date: LocalDate,
+    today: LocalDate,
+    entries: List<TimeEntry> = timeEntriesOfUser(userId),
+): List<TrackerProject> {
+    val lookup = TrackerLookup(this, userId)
+    val lastUsed = HashMap<String, Long>()
+    for (entry in entries) {
+        val challengeId = lookup.participations[entry.participationId]?.challengeId ?: continue
+        if (entry.startedAt > (lastUsed[challengeId] ?: Long.MIN_VALUE)) lastUsed[challengeId] = entry.startedAt
+    }
+    return latestParticipationsOf(userId)
+        .filter { !it.left && !it.trackerHidden && canEditDay(it, date, today) }
+        .mapNotNull { p ->
+            challenge(p.challengeId)?.takeIf { it.trackingOnly }
+                ?.let { TrackerProject(p.id, it.id, it.title, lookup.colorIndexOf(it.id)) }
+        }
+        .sortedWith(compareByDescending<TrackerProject> { lastUsed[it.challengeId] ?: Long.MIN_VALUE }.thenBy { it.title.lowercase() })
+}
+
+/** How many recently tracked tasks the picker shows on top. */
+const val RECENT_TASKS = 5
 
 /** The running timer, with the task it runs for, or none ([task] `null`) and just a [description]. */
 data class TrackerRunning(val task: TrackerTask?, val description: String, val date: LocalDate, val startedAt: Long) {
@@ -74,6 +118,10 @@ data class TrackerUiState(
     val running: TrackerRunning? = null,
     /** Today's tasks over all active challenges: what the picker offers. */
     val tasks: List<TrackerTask> = emptyList(),
+    /** Up to [RECENT_TASKS] of [tasks], most recently tracked first. */
+    val recent: List<TrackerTask> = emptyList(),
+    /** Tracking-only projects a typed description can be tracked in, most recently used first. */
+    val projects: List<TrackerProject> = emptyList(),
     /** Saved time of the current week (Monday to Sunday), without the running timer. */
     val weekSavedMillis: Long = 0,
     /** Days with entries, newest first, limited to the days shown. */
@@ -87,11 +135,17 @@ data class TrackerUiState(
         return weekSavedMillis + (running?.elapsedMillis(now) ?: 0)
     }
 
-    /** Tasks whose title contains [query], for the suggestions under the text field. */
-    fun suggestionsFor(query: String, limit: Int = 6): List<TrackerTask> {
+    /**
+     * Tasks whose title or challenge contains [query], for the suggestions under the text field; only
+     * those of [challengeId] (a chosen project) if given, matched by title then.
+     */
+    fun suggestionsFor(query: String, limit: Int = 6, challengeId: String? = null): List<TrackerTask> {
         val text = query.trim()
         if (text.isEmpty()) return emptyList()
-        return tasks.filter { it.title.contains(text, ignoreCase = true) }.take(limit)
+        return tasks.asSequence()
+            .filter { if (challengeId == null) it.matches(text) else it.challengeId == challengeId && it.title.contains(text, ignoreCase = true) }
+            .take(limit)
+            .toList()
     }
 }
 
@@ -108,13 +162,16 @@ fun LocalState.trackerUiState(
         TrackerRunning(task, timer.description, timer.date, timer.startedAt)
     }
     val entries = timeEntriesOfUser(userId).filter { !it.isAssigned || it.participationId in lookup.participations }
-    val rows = entries.map { entry ->
+    // Only the shown days get rows: a long history (e.g. imported from Clockify) mustn't be built every time.
+    val allDays = entries.mapTo(HashSet()) { it.date }.sortedDescending()
+    val shownDays = allDays.take(dayLimit).toHashSet()
+    val rows = entries.filter { it.date in shownDays }.map { entry ->
         val task = if (entry.isAssigned) lookup.taskOf(entry.participationId!!, entry.taskTemplateId!!) else null
         val canContinue = if (task == null) {
             entry.description.isNotBlank()
         } else {
             val participation = lookup.participations.getValue(task.participationId)
-            val template = tasks.find { it.id == task.taskId }
+            val template = lookup.task(task.taskId)
             canEditDay(participation, today, today) && template != null && !template.deleted && template.isActiveFrom(today)
         }
         TrackerEntry(
@@ -124,34 +181,87 @@ fun LocalState.trackerUiState(
             canContinue = canContinue,
         )
     }
-    val days = groupTimeLogByDay(rows) { it.entry }
+    val tasks = trackerTasksOn(userId, today, today)
+    val pickable = tasks.associateBy { it.participationId to it.taskId }
+    val recent = entries.asSequence()
+        .filter { it.isAssigned }
+        .sortedByDescending { it.startedAt }
+        .mapNotNull { pickable[it.participationId to it.taskTemplateId] }
+        .distinct()
+        .take(RECENT_TASKS)
+        .toList()
+    val projects = trackerProjectsOn(userId, today, today, entries)
     return TrackerUiState(
         today = today,
         running = running,
-        tasks = trackerTasksOn(userId, today, today),
+        tasks = tasks,
+        recent = recent,
+        projects = projects,
         weekSavedMillis = weekTotalMillis(entries, today),
-        days = days.take(dayLimit),
-        hasMore = days.size > dayLimit,
+        days = groupTimeLogByDay(rows) { it.entry },
+        hasMore = allDays.size > dayLimit,
     )
 }
 
 /**
  * The tasks [userId] can track time for on [date]: that day's tasks of every challenge they take part
- * in, each challenge in the order of the time statistics' colours.
+ * in, and every task of their tracking-only projects, each challenge in the order of the time
+ * statistics' colours. Challenges and tasks the user switched off in the tracker are left out.
  */
 fun LocalState.trackerTasksOn(userId: String, date: LocalDate, today: LocalDate): List<TrackerTask> {
     val lookup = TrackerLookup(this, userId)
     return participations
-        .filter { it.userId == userId && canEditDay(it, date, today) }
+        .filter { it.userId == userId && !it.trackerHidden && canEditDay(it, date, today) }
         .mapNotNull { participation -> challenge(participation.challengeId)?.takeIf { !it.personal }?.let { participation to it } }
         .sortedBy { lookup.orderOf(it.second.id) }
         .flatMap { (participation, challenge) ->
             if (date !in participation.window) return@flatMap emptyList()
-            val dayIndex = challenge.timing.planStart(participation).daysUntil(date)
-            val own = completions.filter { it.participationId == participation.id }
-            tasksForDay(challenge.scheduleMode, tasksOf(challenge.id), dayIndex, date, own)
-                .map { lookup.trackerTask(participation, it) }
+            val tasks = if (challenge.trackingOnly) {
+                // A project's tasks are never "due": all of them can be tracked any day.
+                tasksOf(challenge.id).sortedBy { it.position }
+            } else {
+                val dayIndex = challenge.timing.planStart(participation).daysUntil(date)
+                val own = index.completionsByParticipation[participation.id].orEmpty()
+                tasksForDay(challenge.scheduleMode, tasksOf(challenge.id), dayIndex, date, own)
+            }
+            tasks.filter { it.id !in participation.hiddenTaskIds }.map { lookup.trackerTask(participation, it) }
         }
+}
+
+/** One challenge in the tracker's "Manage tasks" list, with its switch and its tasks' switches. */
+data class TrackerSwitchGroup(
+    val challengeId: String,
+    val title: String,
+    val colorIndex: Int,
+    val trackingOnly: Boolean,
+    /** The whole challenge is switched off in the tracker. */
+    val hidden: Boolean,
+    val tasks: List<TrackerSwitchTask>,
+)
+
+data class TrackerSwitchTask(val taskId: String, val title: String, val hidden: Boolean)
+
+/**
+ * Every challenge [userId] takes part in (not left), with the switches of the tracker: switched-on
+ * challenges first, each group sorted by title.
+ */
+fun LocalState.trackerSwitchesOf(userId: String): List<TrackerSwitchGroup> {
+    val colors = challengeColorsOf(userId)
+    return latestParticipationsOf(userId)
+        .filter { !it.left }
+        .mapNotNull { participation ->
+            val challenge = challenge(participation.challengeId)?.takeIf { !it.personal } ?: return@mapNotNull null
+            TrackerSwitchGroup(
+                challengeId = challenge.id,
+                title = challenge.title,
+                colorIndex = colors[challenge.id] ?: 0,
+                trackingOnly = challenge.trackingOnly,
+                hidden = participation.trackerHidden,
+                tasks = tasksOf(challenge.id).sortedBy { it.position }
+                    .map { TrackerSwitchTask(it.id, it.title, it.id in participation.hiddenTaskIds) },
+            )
+        }
+        .sortedWith(compareBy({ it.hidden }, { it.title.lowercase() }))
 }
 
 /** Resolves participations, challenges and tasks of one user for the tracker. */
@@ -181,11 +291,16 @@ internal class TrackerLookup(private val state: LocalState, userId: String) {
             title = task?.title ?: REMOVED_TASK_TITLE,
             timed = task?.timed == true,
             colorIndex = colorIndexOf(participation.challengeId),
+            trackingOnly = challenge?.trackingOnly == true,
         )
     }
 
+    private val tasksById: Map<String, TaskTemplate> by lazy { state.tasks.associateBy { it.id } }
+
+    fun task(taskId: String): TaskTemplate? = tasksById[taskId]
+
     fun taskOf(participationId: String, taskId: String): TrackerTask? {
         val participation = participations[participationId] ?: return null
-        return trackerTask(participation, state.tasks.find { it.id == taskId }, taskId)
+        return trackerTask(participation, tasksById[taskId], taskId)
     }
 }

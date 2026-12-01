@@ -15,10 +15,12 @@ import tech.hookin.challengor.model.CatchUpMode
 import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.ReminderSettings
 import tech.hookin.challengor.model.RunningTimer
+import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.TaskCompletion
 import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.model.TimeEntry
 import tech.hookin.challengor.model.Timing
+import tech.hookin.challengor.model.Visibility
 import tech.hookin.challengor.model.newId
 
 /** Creating, joining and ticking off challenges. All writes go to the [LocalStore]. */
@@ -43,6 +45,7 @@ class ChallengeRepository(
             updatedAt = now,
             notesEnabled = draft.notesEnabled,
             photosEnabled = draft.photosEnabled,
+            trackingOnly = draft.trackingOnly,
         )
         val anchor = draft.timing.recurrenceAnchor()
         val tasks = draft.cleanTasks.flatMap { (dayIndex, drafts) ->
@@ -86,6 +89,7 @@ class ChallengeRepository(
             timing = draft.timing,
             notesEnabled = draft.notesEnabled,
             photosEnabled = draft.photosEnabled,
+            trackingOnly = draft.trackingOnly,
             updatedAt = now,
         )
 
@@ -158,7 +162,10 @@ class ChallengeRepository(
         val state = store.current
         state.activeParticipation(challengeId, userId)?.let { return it }
         val challenge = state.challenge(challengeId) ?: return null
-        val window = challenge.timing.windowFor(clock.today()) ?: return null
+        // A project for time tracking runs from its own start, so time of earlier days can be added too.
+        val timing = challenge.timing
+        val joinDay = if (challenge.trackingOnly && timing is Timing.Ongoing) minOf(timing.startDate, clock.today()) else clock.today()
+        val window = timing.windowFor(joinDay) ?: return null
         val now = clock.nowMillis()
         val participation = Participation(
             id = newId(),
@@ -201,6 +208,38 @@ class ChallengeRepository(
             state.copy(
                 participations = state.participations.map {
                     if (it.userId == userId && it.challengeId == challengeId) it.copy(colorIndex = colorIndex, updatedAt = clock.nowMillis()) else it
+                },
+            )
+        }
+    }
+
+    /**
+     * Switches a challenge off (or on again) in [userId]'s tracker: its tasks aren't offered for timing.
+     * Its tracked time still counts everywhere. Applies to all their runs of the challenge, like [setColor].
+     */
+    fun setTrackerHidden(userId: String, challengeId: String, hidden: Boolean) {
+        store.update { state ->
+            state.copy(
+                participations = state.participations.map {
+                    if (it.userId == userId && it.challengeId == challengeId && it.trackerHidden != hidden) {
+                        it.copy(trackerHidden = hidden, updatedAt = clock.nowMillis())
+                    } else {
+                        it
+                    }
+                },
+            )
+        }
+    }
+
+    /** Switches one task of a challenge off (or on again) in [userId]'s tracker, like [setTrackerHidden]. */
+    fun setTaskHiddenInTracker(userId: String, challengeId: String, taskId: String, hidden: Boolean) {
+        store.update { state ->
+            if (state.tasks.none { it.id == taskId && it.challengeId == challengeId }) return@update state
+            state.copy(
+                participations = state.participations.map {
+                    if (it.userId != userId || it.challengeId != challengeId) return@map it
+                    val ids = if (hidden) it.hiddenTaskIds + taskId else it.hiddenTaskIds - taskId
+                    if (ids == it.hiddenTaskIds) it else it.copy(hiddenTaskIds = ids, updatedAt = clock.nowMillis())
                 },
             )
         }
@@ -261,6 +300,26 @@ class ChallengeRepository(
     }
 
     /**
+     * The task of a tracking-only project named [title], for tracking time on it: an existing task
+     * whose name matches (ignoring case and extra spaces), switched on in the participant's tracker
+     * again if needed, or a new task. Returns its id, or `null` if the participant can't track in the
+     * project today, it isn't tracking-only (a new task would change a checklist) or [title] is blank.
+     */
+    fun taskForDescription(participationId: String, title: String): String? {
+        if (projectTaskName(title).isEmpty()) return null
+        val participation = store.current.participations.find { it.id == participationId } ?: return null
+        val challenge = store.current.challenge(participation.challengeId)?.takeIf { it.trackingOnly } ?: return null
+        if (!canEditDay(participation, clock.today(), clock.today())) return null
+        var taskId: String? = null
+        store.update { state ->
+            val (updated, id) = state.withProjectTask(challenge.id, participation.userId, title, clock.nowMillis()) ?: return@update state
+            taskId = id
+            updated
+        }
+        return taskId
+    }
+
+    /**
      * Starts the timer of a task for [date]. Any task of the participation's challenge can be timed
      * (e.g. from the tracker); only [TaskTemplate.timed] ones turn the time into their logged amount.
      * A user has at most one running timer, so one running for another task is stopped (and saved)
@@ -301,6 +360,71 @@ class ChallengeRepository(
             val stopped = if (running != null) state.stopped(running, now) else state
             val timer = RunningTimer(date = today, startedAt = now, userId = userId, description = clean)
             stopped.copy(runningTimers = stopped.runningTimers + timer)
+        }
+        return true
+    }
+
+    /**
+     * A time-tracking project named [title] for [userId], e.g. typed into the tracker's project search:
+     * their own project of that name (ignoring case and extra spaces), switched on in the tracker again
+     * if needed, or a new tracking-only challenge from today that they take part in. Its tasks come
+     * from the descriptions tracked in it. `null` if [title] is blank or the user is unknown.
+     */
+    fun createProject(userId: String, title: String): Challenge? {
+        val name = projectTaskName(title)
+        if (name.isEmpty() || store.current.account(userId) == null) return null
+        val state = store.current
+        val existing = state.participations
+            .filter { it.userId == userId && !it.left }
+            .mapNotNull { p -> state.challenge(p.challengeId)?.takeIf { it.trackingOnly && projectTaskName(it.title).equals(name, ignoreCase = true) } }
+            .firstOrNull()
+        if (existing != null) {
+            setTrackerHidden(userId, existing.id, hidden = false)
+            return existing
+        }
+        val now = clock.nowMillis()
+        val challenge = Challenge(
+            id = newId(),
+            creatorId = userId,
+            title = name,
+            description = "",
+            topics = listOf("time tracking"),
+            visibility = Visibility.LINK_ONLY,
+            scheduleMode = ScheduleMode.DAILY_REPEAT,
+            timing = Timing.Ongoing(clock.today()),
+            createdAt = now,
+            updatedAt = now,
+            notesEnabled = false,
+            photosEnabled = false,
+            trackingOnly = true,
+        )
+        store.update { it.copy(challenges = it.challenges + challenge) }
+        join(challenge.id, userId)
+        return challenge
+    }
+
+    /**
+     * Changes what [userId]'s running timer runs for, keeping when it started: a task (both ids, with
+     * the same checks as [startTimer]) or, with both `null`, time without a challenge described by
+     * [description]. Returns `false` (and changes nothing) if no timer runs or the target doesn't fit.
+     */
+    fun retargetTimer(userId: String, participationId: String?, taskId: String?, description: String = ""): Boolean {
+        val state = store.current
+        val running = state.runningTimerOf(userId) ?: return false
+        if ((participationId == null) != (taskId == null)) return false
+        val updated = if (participationId != null && taskId != null) {
+            val participation = state.participations.find { it.id == participationId && it.userId == userId } ?: return false
+            if (!canEditDay(participation, running.date, clock.today())) return false
+            if (state.taskOfParticipation(participation, taskId) == null) return false
+            running.copy(participationId = participationId, taskTemplateId = taskId, description = "")
+        } else {
+            val clean = description.trim().take(MAX_ENTRY_DESCRIPTION_LENGTH)
+            if (clean.isEmpty()) return false
+            running.copy(participationId = null, taskTemplateId = null, description = clean)
+        }
+        if (updated == running) return true
+        store.update { current ->
+            current.copy(runningTimers = current.runningTimers.map { if (it.userId == userId) updated else it })
         }
         return true
     }
@@ -390,7 +514,15 @@ class ChallengeRepository(
             durationMillis = durationMillis,
             updatedAt = now,
             userId = userId,
-            description = description?.trim()?.take(MAX_ENTRY_DESCRIPTION_LENGTH) ?: old.description,
+            // With a task, the task's name is the description; only time without one keeps its own.
+            // Taken off a task without a new text, it keeps the task's name, so it doesn't go nameless.
+            description = when {
+                target != null -> ""
+                description != null -> description.trim().take(MAX_ENTRY_DESCRIPTION_LENGTH)
+                else -> old.description.ifBlank {
+                    state.tasks.find { it.id == old.taskTemplateId }?.title.orEmpty().take(MAX_ENTRY_DESCRIPTION_LENGTH)
+                }
+            },
             // Typed-in minutes get their place in the calendar once a real start or end is given;
             // only reassigning them keeps them without a time of day.
             untimed = !old.hasTimeOfDay && startedAt == old.startedAt && durationMillis == old.durationMillis,
@@ -439,7 +571,8 @@ class ChallengeRepository(
             manual = true,
             updatedAt = now,
             userId = userId,
-            description = description.trim().take(MAX_ENTRY_DESCRIPTION_LENGTH),
+            // With a task, the task's name is the description; only time without one keeps its own.
+            description = if (taskTemplateId != null) "" else description.trim().take(MAX_ENTRY_DESCRIPTION_LENGTH),
         )
         store.update { it.copy(timeEntries = it.timeEntries + entry).withTimedAmount(participationId, taskTemplateId, date, now) }
         return entry
@@ -471,7 +604,7 @@ class ChallengeRepository(
             durationMillis = (now - running.startedAt).coerceAtLeast(0),
             updatedAt = now,
             userId = running.userId,
-            description = running.description,
+            description = if (running.isAssigned) "" else running.description,
         )
         return copy(timeEntries = timeEntries + entry, runningTimers = runningTimers - running)
             .withTimedAmount(running.participationId, running.taskTemplateId, running.date, now)

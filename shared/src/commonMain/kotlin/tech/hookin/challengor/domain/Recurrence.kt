@@ -168,11 +168,15 @@ fun occurrencesOf(
     val (flexible, fixed) = own.partition { it.dayIndex == null && it.recurrence.isFlexible }
 
     val result = mutableListOf<Occurrence>()
-    for (date in dates.dates()) {
-        val dayIndex = planStart.daysUntil(date)
-        tasksForDay(challenge.scheduleMode, fixed, dayIndex)
-            .filter { it.isActiveOn(date) && (it.dayIndex != null || it.recurrence.fallsOn(date)) }
-            .forEach { result += Occurrence(it, date, dayIndex) }
+    // A repeating challenge has the same candidates every day: work them out once, not per day.
+    val everyDay = if (challenge.scheduleMode == ScheduleMode.DAILY_REPEAT) tasksForDay(challenge.scheduleMode, fixed, 0) else null
+    if (everyDay == null || everyDay.isNotEmpty()) {
+        for (date in dates.dates()) {
+            val dayIndex = planStart.daysUntil(date)
+            (everyDay ?: tasksForDay(challenge.scheduleMode, fixed, dayIndex))
+                .filter { it.isActiveOn(date) && (it.dayIndex != null || it.recurrence.fallsOn(date)) }
+                .forEach { result += Occurrence(it, date, dayIndex) }
+        }
     }
 
     for (task in flexible) {

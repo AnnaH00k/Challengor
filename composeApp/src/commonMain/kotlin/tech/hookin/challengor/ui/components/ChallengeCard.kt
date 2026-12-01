@@ -38,7 +38,7 @@ fun ChallengeCard(
     OnCard {
         Card(
             onClick = onClick,
-            modifier = modifier.fillMaxWidth().neumorphic(CardDefaults.shape),
+            modifier = modifier.fillMaxWidth().snowObstacle().neumorphic(CardDefaults.shape).adventFrameIf(challenge),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(0.dp),
         ) {
@@ -84,3 +84,4 @@ fun ChallengeCard(
         }
     }
 }
+

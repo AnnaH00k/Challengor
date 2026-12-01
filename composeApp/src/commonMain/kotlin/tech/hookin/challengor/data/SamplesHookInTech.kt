@@ -7,6 +7,16 @@ import tech.hookin.challengor.model.Timing
 /** Coding, learning and discipline challenges by HookInTech. */
 internal fun hookInTechSamples(advent: Timing): List<Sample> = listOf(
     Sample(
+        "sample-advent-code-24", HOOKINTECH,
+        daily(
+            "24 Days of Code",
+            "24 minutes of code every day until Christmas. Small commits, one each day, all through advent.",
+            "coding, advent",
+            advent,
+            timed("Code", 24),
+        ),
+    ),
+    Sample(
         "sample-100-days-code", HOOKINTECH,
         daily(
             "100 Days of Code",

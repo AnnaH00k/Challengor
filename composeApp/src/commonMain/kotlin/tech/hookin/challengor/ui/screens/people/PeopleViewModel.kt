@@ -1,5 +1,6 @@
 package tech.hookin.challengor.ui.screens.people
 
+import tech.hookin.challengor.data.hasChecklist
 import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -45,8 +46,8 @@ class PeopleViewModel(
         people = state.searchUsers(query).map { account ->
             PersonItem(
                 profile = account.toProfile(),
-                createdCount = state.createdBy(account.id, viewerId = userId).size,
-                joinedCount = state.latestParticipationsOf(account.id).count { !it.left },
+                createdCount = state.createdBy(account.id, viewerId = userId).count { !it.trackingOnly },
+                joinedCount = state.latestParticipationsOf(account.id).count { !it.left && state.hasChecklist(it) },
                 isMe = account.id == userId,
             )
         },

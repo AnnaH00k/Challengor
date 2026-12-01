@@ -2,12 +2,14 @@
 
 package tech.hookin.challengor.ui.screens.calendar
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,22 +42,87 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toLocalDateTime
 import tech.hookin.challengor.model.TaskLink
 import tech.hookin.challengor.ui.LocalAppContainer
+import tech.hookin.challengor.ui.components.MaxContentWidth
 import tech.hookin.challengor.ui.screens.today.LocalFocusLauncher
+import tech.hookin.challengor.ui.navigation.DemoLaunch
+import tech.hookin.challengor.ui.navigation.ScreenshotRoute
 import tech.hookin.challengor.ui.screens.today.tracker.EntrySheet
+import tech.hookin.challengor.ui.screens.today.tracker.TrackerScreen
+import tech.hookin.challengor.ui.screens.today.tracker.TrackerViewModel
 import tech.hookin.challengor.ui.screens.today.tracker.editEntryDraft
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
 private const val CLOCK_TICK_MILLIS = 30_000L
 
+/** The two modes of the Calendar tab, picked with the segmented row at its top. */
+enum class CalendarTabMode(val label: String) {
+    CALENDAR("Calendar"),
+    TRACKER("Tracker"),
+}
+
 /**
- * The Calendar tab: the user's events in a day, week or month view, with each day's challenge tasks as
+ * The Calendar tab: the calendar itself or the tracker (Clockify-style time tracking), switched with
+ * a segmented row at the top. [onOpenTimeStats] opens the tracker's reports.
+ */
+@Composable
+fun CalendarScreen(userId: String, onOpenTimeStats: () -> Unit, modifier: Modifier = Modifier) {
+    val container = LocalAppContainer.current
+    // Kept across recreation; debug screenshots of the tracker start there.
+    var mode by rememberSaveable { mutableStateOf(if (DemoLaunch.route == ScreenshotRoute.TRACKER) CalendarTabMode.TRACKER else CalendarTabMode.CALENDAR) }
+    Column(modifier = modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            TabModeRow(
+                selected = mode,
+                onSelect = { mode = it },
+                modifier = Modifier
+                    .widthIn(max = MaxContentWidth)
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, top = 12.dp, end = 16.dp),
+            )
+        }
+        Box(modifier = Modifier.weight(1f)) {
+            when (mode) {
+                CalendarTabMode.CALENDAR -> CalendarView(userId)
+                CalendarTabMode.TRACKER -> TrackerScreen(
+                    viewModel = viewModel(key = "tracker-$userId") { TrackerViewModel(container, userId) },
+                    onOpenTimeStats = onOpenTimeStats,
+                )
+            }
+        }
+    }
+}
+
+/** Segments in brand colours, like the Explore hub's: the selected one is filled. */
+@Composable
+private fun TabModeRow(selected: CalendarTabMode, onSelect: (CalendarTabMode) -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    SingleChoiceSegmentedButtonRow(modifier = modifier) {
+        CalendarTabMode.entries.forEachIndexed { index, entry ->
+            SegmentedButton(
+                selected = entry == selected,
+                onClick = { onSelect(entry) },
+                shape = SegmentedButtonDefaults.itemShape(index, CalendarTabMode.entries.size),
+                icon = {},
+                colors = SegmentedButtonDefaults.colors(
+                    activeContainerColor = colors.primary,
+                    activeContentColor = colors.onPrimary,
+                    inactiveContainerColor = colors.background,
+                    inactiveContentColor = colors.onBackground,
+                ),
+            ) { Text(entry.label) }
+        }
+    }
+}
+
+/**
+ * The calendar view: the user's events in a day, week or month view, with each day's challenge tasks as
  * one count badge. Tapping an empty hour plans an event there; the badge opens the day's tasks, to tick
  * them off and plan them into the day.
  * Focus mode opens through [LocalFocusLauncher], like on Today.
  */
 @Composable
-fun CalendarScreen(userId: String, modifier: Modifier = Modifier) {
+private fun CalendarView(userId: String, modifier: Modifier = Modifier) {
     val container = LocalAppContainer.current
     val viewModel = viewModel(key = "calendar-$userId") { CalendarViewModel(container, userId) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -167,6 +235,8 @@ fun CalendarScreen(userId: String, modifier: Modifier = Modifier) {
                 },
                 onDismiss = { tracked = null },
                 onDelete = { viewModel.deleteEntry(block.entry.id) },
+                projectsOn = viewModel::projectsOn,
+                projectTask = viewModel::projectTask,
             )
         } else {
             TrackedEntrySheet(

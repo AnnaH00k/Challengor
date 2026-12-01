@@ -108,7 +108,8 @@ class UnassignedTimeTest {
             ),
         )
         assertEquals(participation.id, assigned.participationId)
-        assertEquals("Writing", assigned.description, "the description stays")
+        // With a task, the task's name is the description: the entry keeps no text of its own.
+        assertEquals("", assigned.description)
         val done = assertNotNull(state.completions.find { it.id == id })
         assertEquals(12, done.amount)
         assertTrue(done.done)
@@ -116,6 +117,8 @@ class UnassignedTimeTest {
         assertNotNull(repo.updateTimeEntry(anna.id, entry.id, entry.startedAt, entry.durationMillis, unassign = true))
         assertEquals(0, state.completions.find { it.id == id }?.amount)
         assertNull(state.timeEntries.single().participationId)
+        // Taken off the task, it keeps the task's name instead of going nameless.
+        assertEquals(journal.title, state.timeEntries.single().description)
     }
 
     @Test

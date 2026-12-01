@@ -75,13 +75,18 @@ data class LocalState(
     /** Bumped when stored data needs an upgrade step; see `LocalStore.migrate`. */
     val schemaVersion: Int = 1,
 ) {
+    /** Lookups over this state, built on first use; never stored. See [StateIndex]. */
+    internal val index: StateIndex by lazy { StateIndex(this) }
+
     companion object {
         /**
          * 3: freezes come from ads, see [adFreezesSince].
          * 4: task recurrence, open-ended timing and the personal challenge; the new fields all have defaults.
          * 5: calendar events ([calendarEvents], empty by default).
          * 6: time entries and timers have a user and may belong to no challenge; no personal challenge.
+         * 7: tracking-only challenges and the tracker switches of participations; old Clockify imports converted.
+         * 8: an entry of a project has no description apart from its task.
          */
-        const val SCHEMA_VERSION = 6
+        const val SCHEMA_VERSION = 8
     }
 }

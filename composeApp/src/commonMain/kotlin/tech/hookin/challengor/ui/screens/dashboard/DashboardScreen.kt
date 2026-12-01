@@ -1,5 +1,12 @@
 package tech.hookin.challengor.ui.screens.dashboard
 
+import tech.hookin.challengor.ui.components.Snowfall
+import tech.hookin.challengor.ui.components.SnowState
+import tech.hookin.challengor.ui.components.LocalSnow
+import androidx.compose.ui.draw.alpha
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -104,12 +111,12 @@ fun DashboardScreen(
     onShareDay: (participationId: String, date: LocalDate) -> Unit = { _, _ -> },
 ) {
     BadgeCelebrationHost(user.id)
-    // Debug screenshots of the moments start on the profile, those of the calendar and Explore there.
+    // Debug screenshots of the moments start on the profile, those of the calendar, tracker and Explore there.
     var section by rememberSaveable {
         mutableStateOf(
             when (DemoLaunch.route) {
                 ScreenshotRoute.MOMENTS -> DashboardSection.PROFILE
-                ScreenshotRoute.CALENDAR -> DashboardSection.CALENDAR
+                ScreenshotRoute.CALENDAR, ScreenshotRoute.TRACKER -> DashboardSection.CALENDAR
                 ScreenshotRoute.EXPLORE -> DashboardSection.EXPLORE
                 else -> DashboardSection.TODAY
             },
@@ -180,6 +187,9 @@ fun DashboardScreen(
         )
     }
 
+    val snow = remember { SnowState() }
+    val snowAlpha by animateFloatAsState(if (snow.active) 1f else 0f, tween(if (snow.active) 900 else 600), label = "snow")
+    CompositionLocalProvider(LocalSnow provides snow) { Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             val todayState by todayViewModel.uiState.collectAsStateWithLifecycle()
@@ -272,10 +282,9 @@ fun DashboardScreen(
                         onCreate = onCreate,
                         onExplore = { openExplore(ExploreSegment.CHALLENGES) },
                         onShareDay = onShareDay,
-                        onOpenTimeStats = onOpenTimeStats,
                     )
 
-                    DashboardSection.CALENDAR -> CalendarScreen(userId = user.id)
+                    DashboardSection.CALENDAR -> CalendarScreen(userId = user.id, onOpenTimeStats = onOpenTimeStats)
 
                     DashboardSection.EXPLORE -> ExploreHub(
                         userId = user.id,
@@ -296,6 +305,9 @@ fun DashboardScreen(
             }
         }
     }
+    // Over everything, from the very top of the screen; draw-only, so taps go through.
+    if (snowAlpha > 0f) Snowfall(snow, Modifier.fillMaxSize().alpha(snowAlpha))
+    } }
 }
 
 /** "New challenge": build one yourself or import one that someone sent as a file. */

@@ -47,8 +47,8 @@ internal fun ClockifyImportSetting() {
     val importGate = rememberAdGate(RewardedPlacement.FILE_IMPORT)
     val openFiles = rememberFilesOpener { files ->
         val userId = container.store.current.currentUserId ?: return@rememberFilesOpener
-        val texts = files.filterIsInstance<OpenedFile.Text>().map { it.text }
-        val unreadable = files.count { it !is OpenedFile.Text }
+        val texts = files.filterIsInstance<OpenedFile.Bytes>().map { it.bytes }
+        val unreadable = files.count { it !is OpenedFile.Bytes }
         message = files.firstNotNullOfOrNull { it.problem }?.let { "$unreadable file(s) skipped: $it" }
         if (texts.isEmpty()) return@rememberFilesOpener
         working = true
@@ -82,7 +82,7 @@ internal fun ClockifyImportSetting() {
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            "Coming from Clockify? In Clockify open Reports → Detailed, pick a month and export it as CSV. " +
+            "Coming from Clockify? In Clockify open Reports → Detailed, pick a month and export it as PDF or CSV. " +
                 "Select all the files at once or import them month by month: each project becomes a challenge, " +
                 "each description a task, and entries imported before are skipped.",
             style = MaterialTheme.typography.bodyMedium,

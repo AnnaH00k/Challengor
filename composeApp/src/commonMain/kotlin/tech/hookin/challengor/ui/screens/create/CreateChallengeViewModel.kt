@@ -92,6 +92,27 @@ class CreateChallengeViewModel(
         state.copy(draft = state.draft.copy(scheduleMode = mode, tasks = tasks), selectedDay = 0, error = null)
     }
 
+    /**
+     * A project for time tracking: one open-ended list of plain tasks (no targets or repeat rules),
+     * not on Today. Switching it on turns the form into that shape; switching off leaves it editable.
+     */
+    fun setTrackingOnly(on: Boolean) = _uiState.update { state ->
+        if (!on) return@update state.copy(draft = state.draft.copy(trackingOnly = false), error = null).withTiming()
+        val plain = state.draft.tasks[null].orEmpty().map { it.copy(measured = false, timed = false, repeat = RecurrenceDraft()) }
+        state.copy(
+            draft = state.draft.copy(
+                trackingOnly = true,
+                scheduleMode = ScheduleMode.DAILY_REPEAT,
+                tasks = mapOf(null to plain.ifEmpty { listOf(TaskDraft()) }),
+                notesEnabled = false,
+                photosEnabled = false,
+            ),
+            timingKind = TimingKind.ONGOING,
+            selectedDay = 0,
+            error = null,
+        ).withTiming()
+    }
+
     fun setTimingKind(kind: TimingKind) = _uiState.update { it.copy(timingKind = kind).withTiming() }
 
     fun setDuration(text: String) {
@@ -221,7 +242,7 @@ class CreateChallengeViewModel(
     }
 
     private fun CreateChallengeUiState.withTiming(): CreateChallengeUiState {
-        val timing = when (timingKind) {
+        val timing = if (draft.trackingOnly) Timing.Ongoing(fixedStart) else when (timingKind) {
             TimingKind.RELATIVE -> Timing.Relative(durationText.toIntOrNull() ?: 0)
             TimingKind.FIXED -> Timing.Fixed(fixedStart, fixedEnd)
             TimingKind.ONGOING -> Timing.Ongoing(fixedStart)

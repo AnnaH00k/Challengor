@@ -30,14 +30,13 @@ data class TopicCount(val topic: String, val count: Int)
 
 fun LocalState.account(userId: String): LocalAccount? = accounts.find { it.id == userId }
 
-fun LocalState.challenge(id: String): Challenge? = challenges.find { it.id == id && !it.deleted }
+fun LocalState.challenge(id: String): Challenge? = index.challengesById[id]
 
 /** The challenge a participation belongs to, if it still exists. */
 fun LocalState.challengeOfParticipation(participationId: String): Challenge? =
-    participations.find { it.id == participationId }?.let { challenge(it.challengeId) }
+    index.participationsById[participationId]?.let { challenge(it.challengeId) }
 
-fun LocalState.tasksOf(challengeId: String): List<TaskTemplate> =
-    tasks.filter { it.challengeId == challengeId && !it.deleted }
+fun LocalState.tasksOf(challengeId: String): List<TaskTemplate> = index.tasksByChallenge[challengeId].orEmpty()
 
 /** The user's current (not left) participation in a challenge. */
 fun LocalState.activeParticipation(challengeId: String, userId: String): Participation? =
@@ -64,7 +63,7 @@ fun LocalState.progressOf(participation: Participation, today: LocalDate): Chall
         challenge = challenge,
         templates = tasksOf(challenge.id),
         participation = participation,
-        completions = completions.filter { it.participationId == participation.id },
+        completions = index.completionsByParticipation[participation.id].orEmpty(),
         today = today,
     )
 }
@@ -76,7 +75,7 @@ fun LocalState.catchUpPlanOf(participation: Participation, today: LocalDate): Ca
         challenge = challenge,
         templates = tasksOf(challenge.id),
         participation = participation,
-        completions = completions.filter { it.participationId == participation.id },
+        completions = index.completionsByParticipation[participation.id].orEmpty(),
         today = today,
     )
 }
@@ -152,8 +151,7 @@ fun LocalState.runningTimerOf(userId: String): RunningTimer? =
     runningTimers.firstOrNull { it.userId == userId }
 
 /** Non-deleted time entries of [userId], assigned to a task or not, in stored order. */
-fun LocalState.timeEntriesOfUser(userId: String): List<TimeEntry> =
-    timeEntries.filter { !it.deleted && it.userId == userId }
+fun LocalState.timeEntriesOfUser(userId: String): List<TimeEntry> = index.entriesByUser[userId].orEmpty()
 
 /**
  * Whether [userId] may still change or delete [entry] on [today] at [now]. An entry of a task follows
@@ -163,7 +161,7 @@ fun LocalState.timeEntriesOfUser(userId: String): List<TimeEntry> =
 fun LocalState.canEditTimeEntry(entry: TimeEntry, userId: String, today: LocalDate, now: Long): Boolean {
     if (entry.deleted) return false
     if (!entry.isAssigned) return entry.userId == userId && entry.startedAt + entry.durationMillis <= now
-    val participation = participations.find { it.id == entry.participationId && it.userId == userId } ?: return false
+    val participation = index.participationsById[entry.participationId]?.takeIf { it.userId == userId } ?: return false
     return canEditDay(participation, entry.date, today)
 }
 

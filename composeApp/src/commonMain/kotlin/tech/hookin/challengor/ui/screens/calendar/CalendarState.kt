@@ -193,7 +193,7 @@ fun LocalState.calendarTasksOn(userId: String, date: LocalDate, today: LocalDate
     participations
         .filter { it.userId == userId && !it.left }
         .flatMap { participation ->
-            val challenge = challenge(participation.challengeId)?.takeUnless { it.personal } ?: return@flatMap emptyList()
+            val challenge = challenge(participation.challengeId)?.takeUnless { it.personal || it.trackingOnly } ?: return@flatMap emptyList()
             val editable = canEditDay(participation, date, today)
             dayTasksOf(participation, challenge, date, today).map { CalendarTask(participation, challenge, it, date, editable) }
         }
@@ -201,12 +201,13 @@ fun LocalState.calendarTasksOn(userId: String, date: LocalDate, today: LocalDate
 /** The tasks [userId] can plan into the calendar: those of the challenges they take part in, grouped by challenge. */
 fun LocalState.linkableTasksOf(userId: String, today: LocalDate): List<LinkableTask> {
     val mine = participations
-        .filter { it.userId == userId && !it.left && today <= it.endDate && challenge(it.challengeId)?.personal == false }
+        .filter { it.userId == userId && !it.left && !it.trackerHidden && today <= it.endDate && challenge(it.challengeId)?.personal == false }
         .groupBy { it.challengeId }
         .map { (_, entries) -> entries.maxBy { it.joinedAt } }
     return mine.flatMap { participation ->
         val challenge = challenge(participation.challengeId)!!
-        tasksOf(challenge.id).sortedWith(compareBy({ it.dayIndex ?: -1 }, { it.position })).map { task ->
+        tasksOf(challenge.id).filter { it.id !in participation.hiddenTaskIds }
+            .sortedWith(compareBy({ it.dayIndex ?: -1 }, { it.position })).map { task ->
             LinkableTask(
                 link = TaskLink(participation.id, task.id),
                 title = task.title,

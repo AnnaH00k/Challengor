@@ -20,6 +20,10 @@ data class Participation(
     val reminders: ReminderSettings = ReminderSettings(),
     /** The participant's own colour for this challenge, an index into the app's challenge palette; `null` = automatic. */
     val colorIndex: Int? = null,
+    /** The participant switched the challenge off in the tracker: its tasks aren't offered there. Its time still counts. */
+    val trackerHidden: Boolean = false,
+    /** Tasks the participant switched off in the tracker, by id. Their time still counts. */
+    val hiddenTaskIds: Set<String> = emptySet(),
 )
 
 /**

@@ -1,5 +1,6 @@
 package tech.hookin.challengor.ui.screens.today
 
+import tech.hookin.challengor.data.hasChecklist
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -127,7 +128,8 @@ fun LocalState.todayUiState(
     selectedDate: LocalDate,
 ): TodayUiState {
     // Personal challenges are gone since schema 6; the filter keeps an odd leftover out of Today.
-    val all = participations.filter { it.userId == userId && !it.left && challenge(it.challengeId) != null }
+    // Tracking-only challenges have no checklist; their tasks are picked in the tracker.
+    val all = participations.filter { it.userId == userId && !it.left && challenge(it.challengeId) != null && hasChecklist(it) }
     val (personal, mine) = all.partition { challenge(it.challengeId)?.personal == true }
     return TodayUiState(
         today = today,
@@ -252,7 +254,7 @@ fun timerActionsFor(container: AppContainer, userId: String, participationId: St
 fun LocalState.dayTasksOf(participation: Participation, challenge: Challenge, date: LocalDate, today: LocalDate): List<DayTask> {
     if (date !in participation.window) return emptyList()
     val dayIndex = challenge.timing.planStart(participation).daysUntil(date)
-    val own = completions.filter { it.participationId == participation.id }
+    val own = index.completionsByParticipation[participation.id].orEmpty()
     val tasks = tasksForDay(challenge.scheduleMode, tasksOf(challenge.id), dayIndex, date, own)
     if (tasks.isEmpty()) return emptyList()
     val doneDates = doneDatesByTask(own)
