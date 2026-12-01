@@ -154,12 +154,12 @@ private class PdfFont(private val twoByte: Boolean, private val toUnicode: Map<I
         /** bfchar and bfrange entries of a ToUnicode CMap, also the array form of bfrange. */
         fun parseCMap(text: String): Map<Int, String> {
             val map = HashMap<Int, String>()
-            Regex("""beginbfchar(.*?)endbfchar""", RegexOption.DOT_MATCHES_ALL).findAll(text).forEach { block ->
+            Regex("""beginbfchar([\s\S]*?)endbfchar""").findAll(text).forEach { block ->
                 HEX.findAll(block.groupValues[1]).map { it.groupValues[1] }.chunked(2).forEach { pair ->
                     if (pair.size == 2) map[pair[0].toInt(16)] = utf16(pair[1])
                 }
             }
-            Regex("""beginbfrange(.*?)endbfrange""", RegexOption.DOT_MATCHES_ALL).findAll(text).forEach { block ->
+            Regex("""beginbfrange([\s\S]*?)endbfrange""").findAll(text).forEach { block ->
                 Regex("""<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(<[0-9A-Fa-f]+>|\[[^\]]*])""").findAll(block.groupValues[1]).forEach { m ->
                     val from = m.groupValues[1].toInt(16)
                     val to = m.groupValues[2].toInt(16)
