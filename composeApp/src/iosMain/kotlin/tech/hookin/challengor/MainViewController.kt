@@ -15,6 +15,7 @@ import androidx.compose.ui.window.ComposeUIViewController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import platform.Foundation.NSUserDefaults
+import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.demo.DemoLauncher
 import tech.hookin.challengor.demo.DemoOptions
 import tech.hookin.challengor.ui.navigation.ScreenshotRoute
@@ -26,11 +27,13 @@ fun MainViewController() = ComposeUIViewController { DemoGate { App() } }
 /** Debug builds: applies the demo launch arguments (see [demoOptions]) before showing [content]. */
 @Composable
 private fun DemoGate(content: @Composable () -> Unit) {
-    val options = remember { demoOptions()?.also(DemoLauncher::applyNow) }
-    var ready by remember { mutableStateOf(options?.needsPreparing != true) }
+    val options = remember { demoOptions() }
+    var ready by remember { mutableStateOf(options == null) }
     if (options != null && !ready) {
         LaunchedEffect(Unit) {
-            withContext(Dispatchers.Default) { DemoLauncher.prepare(options) }
+            AppContainer.awaitShared()
+            DemoLauncher.applyNow(options)
+            if (options.needsPreparing) withContext(Dispatchers.Default) { DemoLauncher.prepare(options) }
             ready = true
         }
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(if (options.seed) "Creating demo data…" else "") }

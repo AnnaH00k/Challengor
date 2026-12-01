@@ -135,6 +135,14 @@ classDiagram
 
 ### Was `AppContainer` beim Start tut
 
+`AppContainer.shared` wird **im Hintergrund** gebaut: Android (`ChallengorApp.onCreate`) und iOS (`setUpIosApp`)
+rufen `AppContainer.startLoading()` auf. Das richtet nur das Store-SDK (RevenueCat) auf dem Main-Thread ein und baut
+den Container auf `Dispatchers.Default`. `App()` zeigt bis dahin einen leeren Bildschirm und holt den Container mit
+`AppContainer.awaitShared()`. Grund: Ein Jahr Daten (≈ 1 MB JSON) zu lesen, zu dekodieren und zu migrieren dauert
+Sekunden; auf dem Main-Thread meldete Android das als „App reagiert nicht“ (ANR). Wer `AppContainer.shared` direkt
+liest (Receiver, Services), wartet, bis der Container fertig ist. Auf dem Main-Thread deshalb `awaitShared()` in
+einer Coroutine verwenden.
+
 1. `LocalStore` lädt `LocalState` (oder migriert alte Daten, siehe [Datenmodell](03-datenmodell.md#34-persistenz--migration)).
 2. `seedSamples()` – `SampleData.seed`: entfernt alte Beispiele, frischt geänderte auf und fügt fehlende ein
    (`SampleData`, eine Datei pro Ersteller: `SamplesHookInTech.kt`, `SamplesHookBook.kt`, `SamplesChallengorTeam.kt`).

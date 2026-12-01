@@ -1,5 +1,7 @@
 package tech.hookin.challengor
 
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.UIKit.UIApplicationDidBecomeActiveNotification
@@ -9,6 +11,9 @@ import tech.hookin.challengor.notifications.IosNotificationScheduler
 import tech.hookin.challengor.notifications.LiveActivityBridge
 import tech.hookin.challengor.notifications.NotificationDelegate
 import tech.hookin.challengor.ui.navigation.AppLinks
+
+/** For work on the main thread that has to wait for the shared container. */
+private val appScope = MainScope()
 
 /** iOS only keeps a weak reference to its notification delegate. */
 private val notificationDelegate = NotificationDelegate()
@@ -22,14 +27,15 @@ private val notificationDelegate = NotificationDelegate()
 fun setUpIosApp(liveActivities: LiveActivityBridge?) {
     IosNotificationScheduler.liveActivities = liveActivities
     UNUserNotificationCenter.currentNotificationCenter().delegate = notificationDelegate
-    AppContainer.shared
+    // Builds the shared container in the background (reading a year of data takes seconds).
+    AppContainer.startLoading()
     // Time passes while the app is away; a countdown may be due or a day over. Sync even if the plan
     // didn't change: a Live Activity can only be started now, while the app is in the foreground.
     NSNotificationCenter.defaultCenter.addObserverForName(
         name = UIApplicationDidBecomeActiveNotification,
         `object` = null,
         queue = NSOperationQueue.mainQueue,
-    ) { _ -> AppContainer.shared.notifications.syncNow() }
+    ) { _ -> appScope.launch { AppContainer.awaitShared().notifications.syncNow() } }
 }
 
 /** Opens a `challengor://` link, e.g. from the Live Activity; see [AppLinks.open]. */

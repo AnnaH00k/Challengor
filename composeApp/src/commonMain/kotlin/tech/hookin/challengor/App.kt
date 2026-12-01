@@ -16,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -83,12 +84,22 @@ import tech.hookin.challengor.ui.utils.ClearFocusOnTapOutside
  * There is no login for now: on first start the user picks a name and gets a profile on this device.
  * [initialChallengeId] comes from a shared link (web) and opens that challenge once a profile exists.
  * [container] can be passed in when the platform shell needs it too (e.g. the desktop window icon).
+ * Without it, the shared container is loaded in the background; until then the screen stays empty
+ * (the platform's launch background shows), so a large amount of stored data never freezes the launch.
  */
 @Composable
 fun App(
     initialChallengeId: String? = null,
-    container: AppContainer = AppContainer.shared,
+    container: AppContainer? = null,
 ) {
+    val ready by produceState(container ?: AppContainer.loaded) {
+        if (value == null) value = AppContainer.awaitShared()
+    }
+    ready?.let { AppContent(initialChallengeId, it) } ?: Box(Modifier.fillMaxSize())
+}
+
+@Composable
+private fun AppContent(initialChallengeId: String?, container: AppContainer) {
     val theme by container.preferences.theme.collectAsStateWithLifecycle()
     PlatformThemeEffect(theme)
     AdsStartup() // consent form where needed, then the ads SDK

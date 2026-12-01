@@ -2,8 +2,10 @@ package tech.hookin.challengor.data
 
 import com.russhwolf.settings.Settings
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
@@ -20,6 +22,7 @@ import tech.hookin.challengor.ui.components.syncAdFree
 import tech.hookin.challengor.worklapse.WorkLapseCapture
 import tech.hookin.challengor.worklapse.WorkLapseRecorder
 import tech.hookin.challengor.worklapse.provideWorkLapseRecorder
+import kotlin.concurrent.Volatile
 
 /**
  * Builds the app's long-lived objects once. Hand-written instead of a DI library.
@@ -100,16 +103,48 @@ class AppContainer(
     }
 
     companion object {
+        /** The store SDK of [shared]. [startLoading] creates it on the main thread, where the SDK sets itself up. */
+        private val sharedBilling: BillingClient by lazy { provideBillingClient() }
+
         /**
          * The one container of the running app. The UI, notification buttons and alarms must all share it:
          * two containers would each hold their own copy of the data and overwrite each other's changes.
+         *
+         * Building it reads, decodes and upgrades all stored data, which takes seconds once there is a year of it.
+         * The app's launch therefore builds it in the background ([startLoading], [awaitShared]); reading this
+         * waits until it is built.
          */
         val shared: AppContainer by lazy {
             AppContainer(
                 notificationScheduler = provideNotificationScheduler(),
-                billing = provideBillingClient(),
-            ).also { it.startBackgroundWork() }
+                billing = sharedBilling,
+            ).also {
+                it.startBackgroundWork()
+                loaded = it
+            }
         }
+
+        /** [shared] once it is built, else `null`. Never waits. */
+        @Volatile
+        var loaded: AppContainer? = null
+            private set
+
+        private val loading: Deferred<AppContainer> by lazy {
+            CoroutineScope(Dispatchers.Default).async { shared }
+        }
+
+        /**
+         * Starts building [shared] in the background. Call from the main thread at launch, before anything
+         * waits for the container: on the main thread, a long load freezes the app (Android reports it as
+         * not responding).
+         */
+        fun startLoading() {
+            sharedBilling
+            loading
+        }
+
+        /** [shared], built in the background if it isn't yet. */
+        suspend fun awaitShared(): AppContainer = loaded ?: loading.await()
     }
 
     /** Adds missing sample challenges. Saves only if something was added. */

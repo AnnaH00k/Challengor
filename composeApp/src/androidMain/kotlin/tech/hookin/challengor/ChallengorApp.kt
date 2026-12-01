@@ -17,7 +17,8 @@ class ChallengorApp : Application() {
         AndroidNotifications.ensureChannels(this)
         // A focus cut short by the app being killed must not leave Do Not Disturb on.
         restoreFocusLeftovers(this)
-        // Creates the shared container, which keeps the scheduled notifications up to date from now on.
-        AppContainer.shared
+        // Builds the shared container in the background (reading a year of data takes seconds); from then on
+        // it keeps the scheduled notifications up to date. Receivers and services wait for it when they need it.
+        AppContainer.startLoading()
     }
 }

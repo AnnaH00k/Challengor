@@ -38,15 +38,14 @@ class MainActivity : ComponentActivity() {
         val demo = if (savedInstanceState == null) demoOptions() else null
         if (demo != null) {
             // Debug only: demo data, ad-free or not, a screen to open (store screenshots).
-            DemoLauncher.applyNow(demo)
-            if (demo.needsPreparing) {
-                setContent { Box(Modifier.fillMaxSize(), Alignment.Center) { Text(if (demo.seed) "Creating demo data…" else "") } }
-                lifecycleScope.launch {
-                    withContext(Dispatchers.Default) { DemoLauncher.prepare(demo) }
-                    setContent { App() }
-                }
-                return
+            setContent { Box(Modifier.fillMaxSize(), Alignment.Center) { Text(if (demo.seed) "Creating demo data…" else "") } }
+            lifecycleScope.launch {
+                AppContainer.awaitShared()
+                DemoLauncher.applyNow(demo)
+                if (demo.needsPreparing) withContext(Dispatchers.Default) { DemoLauncher.prepare(demo) }
+                setContent { App() }
             }
+            return
         }
 
         setContent {
@@ -63,7 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         // Time passes while the app is away; a countdown may have started or a day ended.
-        AppContainer.shared.notifications.refresh()
+        lifecycleScope.launch { AppContainer.awaitShared().notifications.refresh() }
     }
 
     private fun handleLinks(intent: Intent?) {
