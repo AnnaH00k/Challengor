@@ -170,7 +170,7 @@ sequenceDiagram
     participant St as WorkLapseStarter (UI)
     participant WR as WorkLapseRepository
     participant Rec as WorkLapseRecorder (android actual)
-    participant Svc as WorkLapseService (Foreground, CameraX)
+    participant Svc as WorkLapseCamera (CameraX, nur im Vordergrund)
     participant Cap as WorkLapseCapture (common)
     participant Sto as WorkLapseStorage
     participant Bub as RecordingBubble
@@ -179,7 +179,7 @@ sequenceDiagram
     St->>WR: create(pid, taskId, date, camera) → WorkTimelapse
     St->>Rec: start(id, camera)
     Rec->>Cap: start(id, camera)
-    Rec->>Svc: startForegroundService
+    Rec->>Svc: open(context)
     loop für jedes Kamerabild
         Svc->>Cap: frameDue()?
         alt fällig

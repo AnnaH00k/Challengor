@@ -14,7 +14,7 @@ enum class RecorderStatus { IDLE, RECORDING, PAUSED }
  * @property id The work timelapse being recorded, `null` when idle.
  * @property recordedMs Recorded time up to [resumedAt] (or up to the pause); see [elapsedMs].
  * @property resumedAt When recording last started or resumed, `null` while paused.
- * @property autoPaused Paused by the app itself because it left the screen (iOS); the user resumes.
+ * @property autoPaused Paused by the app itself because it left the screen; the user resumes.
  */
 data class WorkLapseRecorderState(
     val status: RecorderStatus = RecorderStatus.IDLE,
@@ -33,11 +33,11 @@ data class WorkLapseRecorderState(
 }
 
 /**
- * Films the user at work for a work timelapse: Android with a camera foreground service that keeps
- * going in the background, iOS while the app is open (it pauses itself when the app leaves the
- * screen). Elsewhere [isSupported] is `false` and the option is hidden.
+ * Films the user at work for a work timelapse, on Android and iOS while the app is open: it pauses
+ * itself when the app leaves the screen (no background camera). Elsewhere [isSupported] is `false`
+ * and the option is hidden.
  *
- * Recording only ends when the user taps Stop (bubble, notification or recorder screen).
+ * Recording only ends when the user taps Stop (bubble or recorder screen).
  */
 interface WorkLapseRecorder {
     val isSupported: Boolean

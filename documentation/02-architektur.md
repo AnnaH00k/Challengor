@@ -223,7 +223,7 @@ Wenn du plattformspezifisches Verhalten ändern willst, ist das deine Landkarte.
 | `notifications/NotificationScheduler.kt` | Benachrichtigungen planen | `AndroidNotifications.kt` (AlarmManager) | `IosNotifications.kt` + Live Activities | nichts | nichts |
 | `rememberNotificationPermission()` | Berechtigung | ✔ | ✔ | – | – |
 | `focus/FocusController.kt` | Fokus: stumm schalten, anpinnen | Nicht-stören + `startLockTask` | nur Hinweistext (iOS erlaubt das Apps nicht) | – | – |
-| `worklapse/WorkLapseRecorder.kt` | Kamera-Aufnahme | `WorkLapseService` (CameraX) | AVCaptureSession | – | – |
+| `worklapse/WorkLapseRecorder.kt` | Kamera-Aufnahme | `WorkLapseCamera` (CameraX, Vordergrund) | AVCaptureSession | – | – |
 | `worklapse/WorkLapsePlatform.kt` | Kamera-Recht, Galerie, Player | ✔ | ✔ | – | – |
 | `ui/components/Ads.kt` (`platformAdMode`, `PlatformBanner`, `PlatformRewardedAd`, …) | Werbung | AdMob | AdMob über Swift-Bridge (`AdsBridge.kt` ↔ `Ads.swift`) | Platzhalter | aus |
 | `ui/components/diary/PhotoPicker.kt` | Kamera/Foto wählen | ✔ | ✔ | – | – |

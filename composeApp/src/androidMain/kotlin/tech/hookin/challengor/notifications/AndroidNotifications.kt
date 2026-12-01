@@ -51,7 +51,7 @@ internal object AndroidNotifications {
                     description = "Shows the running focus timer"
                 },
                 NotificationChannel(CHANNEL_WORKLAPSE, "Work timelapse", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Shows that the camera is recording a work timelapse, with Pause and Stop"
+                    description = "Tells you when a work timelapse paused because you left the app"
                 },
             ),
         )

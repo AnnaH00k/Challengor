@@ -10,10 +10,8 @@
     <!-- AdMob ads (the SDK also declares these itself). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Work timelapse: films the user at work, also while other apps are open (camera foreground service). -->
+    <!-- Work timelapse: films the user at work while Challengor is on screen (no background camera). -->
     <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <!-- Saving work timelapse videos to Movies/Challengor; from Android 10 on no permission is needed. -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
@@ -89,15 +87,6 @@
         <!-- The Stop button of the focus notification. -->
         <receiver
             android:name=".focus.FocusStopReceiver"
-            android:exported="false" />
-
-        <!-- Work timelapse: the recording service and the buttons of its notification. -->
-        <service
-            android:name=".worklapse.WorkLapseService"
-            android:exported="false"
-            android:foregroundServiceType="camera" />
-        <receiver
-            android:name=".worklapse.WorkLapseActionReceiver"
             android:exported="false" />
 
         <!-- Shares the progress images ("Share" screen) with other apps. -->

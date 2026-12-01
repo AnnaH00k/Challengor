@@ -8,8 +8,8 @@ flowchart TB
     subgraph Android
         AApp["ChallengorApp : Application<br/>Kanäle, Fokus-Reste, AppContainer.shared"]
         MA["MainActivity<br/>setContent { App() }"]
-        Rcv["BroadcastReceiver<br/>Alarm · Action · Reschedule · FocusStop · WorkLapseAction"]
-        Svc["WorkLapseService<br/>Foreground + CameraX"]
+        Rcv["BroadcastReceiver<br/>Alarm · Action · Reschedule · FocusStop"]
+        Svc["WorkLapseCamera<br/>CameraX am Prozess-Lifecycle"]
         Alias["activity-alias<br/>LauncherDark / LauncherLight"]
     end
     subgraph iOS
@@ -44,7 +44,7 @@ flowchart TB
 | `LauncherIcon.kt` | Wechselt das Launcher-Icon passend zum Theme (zwei `activity-alias` im Manifest) |
 | `notifications/AndroidNotifications.kt` | `AndroidNotificationScheduler` (AlarmManager, 2 Tage voraus), die drei Receiver |
 | `focus/FocusController.android.kt` | „Nicht stören“ (braucht Zugriff auf die Benachrichtigungsrichtlinie) und App-Pinning (`startLockTask`) |
-| `worklapse/WorkLapse.android.kt`, `WorkLapseService.kt` | Kamera-Aufnahme als Foreground-Service (Typ `camera`), eigene Benachrichtigung mit Pause/Stop |
+| `worklapse/WorkLapse.android.kt`, `WorkLapseCamera.kt` | Kamera-Aufnahme nur im Vordergrund (CameraX an `ProcessLifecycleOwner`); beim Verlassen der App pausiert sie selbst und erinnert per Benachrichtigung, wie auf iOS. Kein Foreground-Service, damit keine Play-Erklärung für `FOREGROUND_SERVICE_CAMERA` |
 | `data/VideoEncoder.android.kt` | MP4 mit MediaCodec erzeugen |
 | `ui/components/Ads.android.kt` | AdMob-Banner, Rewarded Ads, UMP-Consent |
 | `ui/utils/*.android.kt`, `ShareFileProvider.kt` | Teilen über FileProvider |

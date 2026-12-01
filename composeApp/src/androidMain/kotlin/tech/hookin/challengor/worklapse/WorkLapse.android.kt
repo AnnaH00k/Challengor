@@ -37,7 +37,7 @@ import java.io.File
 
 actual fun provideWorkLapseRecorder(capture: WorkLapseCapture): WorkLapseRecorder = AndroidWorkLapseRecorder(capture)
 
-/** Runs the recording in [WorkLapseService]; the shared [capture] holds the state. */
+/** Films with [WorkLapseCamera] while the app is on screen; the shared [capture] holds the state. */
 private class AndroidWorkLapseRecorder(private val capture: WorkLapseCapture) : WorkLapseRecorder {
     private val context: Context get() = appContext()
 
@@ -48,23 +48,18 @@ private class AndroidWorkLapseRecorder(private val capture: WorkLapseCapture) : 
 
     override fun start(id: String, camera: CameraFacing) {
         capture.start(id, camera)
-        startService()
+        WorkLapseCamera.open(context)
     }
 
     override fun pause() = capture.pause()
 
     override fun resume() {
         capture.resume()
-        // The service may have ended without its camera (e.g. it was started from the background).
-        startService()
+        // The camera may have failed to open earlier (e.g. no permission yet).
+        WorkLapseCamera.open(context)
     }
 
     override fun stop(): String? = capture.stop()
-
-    private fun startService() {
-        runCatching { ContextCompat.startForegroundService(context, Intent(context, WorkLapseService::class.java)) }
-            .onFailure { capture.pause(auto = true) }
-    }
 }
 
 @Composable
@@ -77,7 +72,7 @@ actual fun WorkLapseCameraPreview(modifier: Modifier) {
             scaleType = PreviewView.ScaleType.FILL_CENTER
         }
     }
-    // Only while the app is on screen: in the background, the camera only feeds the recording.
+    // Only while the bubble is on screen; the camera itself runs only while the app is visible.
     LifecycleStartEffect(view) {
         WorkLapseCameraBridge.surfaceProvider.value = view.surfaceProvider
         onStopOrDispose {
