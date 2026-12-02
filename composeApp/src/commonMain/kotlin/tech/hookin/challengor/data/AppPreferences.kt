@@ -7,7 +7,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.notifications.NotificationSettings
 
-enum class AppTheme { DARK, LIGHT }
+/** DARK: forest page, sage cards. LIGHT: sage page, forest cards. UNDERGROUND ("Shadowy underground"): darker page, forest cards. */
+enum class AppTheme { DARK, LIGHT, UNDERGROUND }
 
 /** Device-wide app settings, independent of who is logged in. */
 class AppPreferences(private val settings: Settings) {

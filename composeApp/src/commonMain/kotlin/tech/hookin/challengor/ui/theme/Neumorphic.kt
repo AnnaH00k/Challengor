@@ -35,8 +35,19 @@ private val LightNeumorphic = NeumorphicColors(
     shadow = ChallengorColors.ForestGreen, shadowAlpha = 0.35f,
 )
 
+/** Like the dark one, but with a softer top-left glow so it doesn't shine on the darker page. */
+private val UndergroundNeumorphic = NeumorphicColors(
+    rim = ChallengorColors.NearBlack, rimAlpha = 0.7f,
+    highlight = ChallengorColors.ForestLight, highlightAlpha = 0.3f,
+    shadow = ChallengorColors.NearBlack, shadowAlpha = 0.85f,
+)
+
 private val neumorphicColors: NeumorphicColors
-    @Composable get() = if (LocalAppTheme.current == AppTheme.LIGHT) LightNeumorphic else DarkNeumorphic
+    @Composable get() = when (LocalAppTheme.current) {
+        AppTheme.DARK -> DarkNeumorphic
+        AppTheme.LIGHT -> LightNeumorphic
+        AppTheme.UNDERGROUND -> UndergroundNeumorphic
+    }
 
 /**
  * Soft "raised" look for cards. Layers, bottom to top:

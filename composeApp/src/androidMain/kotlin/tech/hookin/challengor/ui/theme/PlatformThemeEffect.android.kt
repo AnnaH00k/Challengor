@@ -18,7 +18,7 @@ import tech.hookin.challengor.data.AppTheme
 fun ComponentActivity.applySystemBars(theme: AppTheme) {
     val style = when (theme) {
         AppTheme.LIGHT -> SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-        AppTheme.DARK -> SystemBarStyle.dark(Color.TRANSPARENT)
+        AppTheme.DARK, AppTheme.UNDERGROUND -> SystemBarStyle.dark(Color.TRANSPARENT)
     }
     enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
 }

@@ -24,6 +24,12 @@ class AppPreferencesTest {
     }
 
     @Test
+    fun undergroundThemeIsKeptAcrossRestarts() {
+        AppPreferences(settings).setTheme(AppTheme.UNDERGROUND)
+        assertEquals(AppTheme.UNDERGROUND, AppPreferences(settings).theme.value)
+    }
+
+    @Test
     fun unknownStoredValueFallsBackToDark() {
         settings.putString("theme", "PURPLE")
         assertEquals(AppTheme.DARK, AppPreferences(settings).theme.value)

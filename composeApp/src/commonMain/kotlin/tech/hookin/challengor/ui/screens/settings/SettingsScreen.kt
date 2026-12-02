@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
@@ -336,9 +337,9 @@ private fun DeleteDataDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
 
 @Composable
 private fun ThemeSetting(theme: AppTheme, onThemeChange: (AppTheme) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text("Theme", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        SingleChoiceSegmentedButtonRow {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Theme", style = MaterialTheme.typography.bodyLarge)
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             AppTheme.entries.forEachIndexed { index, entry ->
                 SegmentedButton(
                     selected = theme == entry,
@@ -350,7 +351,14 @@ private fun ThemeSetting(theme: AppTheme, onThemeChange: (AppTheme) -> Unit) {
                         activeContentColor = MaterialTheme.colorScheme.onPrimary,
                     ),
                 ) {
-                    Text(if (entry == AppTheme.DARK) "Dark" else "Light")
+                    Text(
+                        when (entry) {
+                            AppTheme.DARK -> "Dark"
+                            AppTheme.LIGHT -> "Light"
+                            AppTheme.UNDERGROUND -> "Shadowy underground"
+                        },
+                        textAlign = TextAlign.Center,
+                    )
                 }
             }
         }

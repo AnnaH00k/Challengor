@@ -87,11 +87,31 @@ private val SageColorScheme = ForestColorScheme.copy(
     outlineVariant = lerp(Sage, ForestGreen, 0.3f),
 )
 
+/** "Shadowy underground" page: an even darker green than the forest cards that sit on it. */
+private val UndergroundColorScheme = ForestColorScheme.copy(
+    background = ForestDeep,
+    surface = ForestDeep,
+    surfaceVariant = ForestDeep,
+    surfaceTint = ForestDeep,
+    surfaceContainerLow = NearBlack,
+    surfaceContainer = ForestDeep,
+    surfaceContainerHigh = ForestDeep,
+)
+
 /** The theme the user picked; [OnCard], the shadows and the logo follow it. */
 val LocalAppTheme = staticCompositionLocalOf { AppTheme.DARK }
 
-private val AppTheme.pageScheme get() = if (this == AppTheme.LIGHT) SageColorScheme else ForestColorScheme
-private val AppTheme.cardScheme get() = if (this == AppTheme.LIGHT) ForestColorScheme else SageColorScheme
+private val AppTheme.pageScheme get() = when (this) {
+    AppTheme.DARK -> ForestColorScheme
+    AppTheme.LIGHT -> SageColorScheme
+    AppTheme.UNDERGROUND -> UndergroundColorScheme
+}
+
+private val AppTheme.cardScheme get() = when (this) {
+    AppTheme.DARK -> SageColorScheme
+    AppTheme.LIGHT -> ForestColorScheme
+    AppTheme.UNDERGROUND -> ForestColorScheme
+}
 
 @Composable
 fun ChallengorTheme(theme: AppTheme = AppTheme.DARK, content: @Composable () -> Unit) {
@@ -105,7 +125,7 @@ fun ChallengorTheme(theme: AppTheme = AppTheme.DARK, content: @Composable () -> 
 
 /**
  * Content drawn on a card: everything inside picks up the reversed colours
- * (sage cards on the dark theme, forest green cards on the light one).
+ * (sage cards on the dark theme, forest green cards on the light and underground ones).
  */
 @Composable
 fun OnCard(content: @Composable () -> Unit) {

@@ -20,7 +20,7 @@ fun applyLauncherIcon(context: Context, theme: AppTheme) {
     val pm = context.packageManager
     val (wanted, other) = when (theme) {
         AppTheme.LIGHT -> ALIAS_LIGHT to ALIAS_DARK
-        AppTheme.DARK -> ALIAS_DARK to ALIAS_LIGHT
+        AppTheme.DARK, AppTheme.UNDERGROUND -> ALIAS_DARK to ALIAS_LIGHT
     }
     val wantedComponent = ComponentName(context, wanted)
     val otherComponent = ComponentName(context, other)
