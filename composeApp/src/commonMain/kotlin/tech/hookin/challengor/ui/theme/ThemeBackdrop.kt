@@ -14,28 +14,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import tech.hookin.challengor.resources.Res
+import tech.hookin.challengor.resources.theme_ocean
 import tech.hookin.challengor.resources.theme_paper
-import kotlin.math.PI
-import kotlin.math.sin
 
-/** Backdrops drawn in code or animated; [PlainBackdrop] hides these. */
+/** Busy backdrops (the animated rainbow, the ocean); [PlainBackdrop] hides these. */
 private val DrawnBackdrops = setOf(Backdrop.RAINBOW, Backdrop.OCEAN)
 
 /** Lets a screen ask for a calm page while it is shown, see [PlainBackdrop]. */
@@ -47,8 +41,8 @@ class BackdropState {
 val LocalBackdropState = staticCompositionLocalOf { BackdropState() }
 
 /**
- * Put on a busy screen (e.g. the calendar): while it is shown, drawn and animated backdrops
- * (rainbow, waves) give way to the plain page colour. Photos stay.
+ * Put on a busy screen (e.g. the calendar): while it is shown, the rainbow and the ocean
+ * give way to the plain page colour. The paper of the White theme stays.
  */
 @Composable
 fun PlainBackdrop() {
@@ -73,7 +67,7 @@ fun ThemeBackdrop(modifier: Modifier = Modifier) {
         when (backdrop) {
             Backdrop.NONE -> Unit
             Backdrop.RAINBOW -> RainbowFade(page)
-            Backdrop.OCEAN -> Canvas(Modifier.fillMaxSize()) { drawOcean(page) }
+            Backdrop.OCEAN -> Photo(Res.drawable.theme_ocean, page, veil = 0.5f)
             Backdrop.PAPER_PHOTO -> Photo(Res.drawable.theme_paper, page, veil = 0.35f)
         }
     }
@@ -102,25 +96,5 @@ private fun RainbowFade(page: Color) {
         val colors = List(6) { Color.hsv((phase + it * 60f) % 360f, 0.65f, 0.9f) }
         drawRect(Brush.linearGradient(colors, start = Offset.Zero, end = Offset(size.width, size.height)))
         drawRect(page.copy(alpha = 0.6f))
-    }
-}
-
-private fun DrawScope.drawOcean(page: Color) {
-    val turquoise = Color(0xFF0F7C86)
-    drawRect(Brush.verticalGradient(listOf(lerp(page, Color.Black, 0.25f), page, lerp(page, turquoise, 0.55f))))
-    val waveColor = Color(0xFFBFF3F0)
-    for (i in 0 until 6) {
-        val baseY = size.height * (0.55f + i * 0.08f)
-        val amplitude = 10.dp.toPx() + i * 3.dp.toPx()
-        val length = size.width / (1.2f + i * 0.3f)
-        val path = Path().apply {
-            moveTo(0f, baseY)
-            var x = 0f
-            while (x <= size.width + 8f) {
-                lineTo(x, baseY + amplitude * sin((x / length) * 2f * PI.toFloat() + i).toFloat())
-                x += 8f
-            }
-        }
-        drawPath(path, waveColor.copy(alpha = 0.05f + i * 0.012f), style = Stroke(width = 2.dp.toPx()))
     }
 }

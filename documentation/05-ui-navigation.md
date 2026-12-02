@@ -160,7 +160,7 @@ class XyzViewModel(private val container: AppContainer, private val userId: Stri
 | `ui/theme/Color.kt` | Farben: `#C5CDB6` Salbei · `#1F2C13` Waldgrün · `#000702` Fast-Schwarz · `#A94802` Fehler |
 | `ui/theme/Theme.kt` | `ChallengorTheme(theme, custom)` – stellt `LocalThemeSpec` bereit; `OnCard` (Kartenfarben), `logoPainter()` |
 | `ui/theme/ThemeSpecs.kt` | Pro `AppTheme` eine `ThemeSpec`: Seiten- und Kartenfarben, Schatten, `isLight`, Hintergrund. `schemeOf()` baut ein ColorScheme aus Fläche, Text und Akzent; `readableOn()` wählt lesbare Textfarben (mind. 4,5:1, siehe `ThemeSpecsTest`) |
-| `ui/theme/ThemeBackdrop.kt` | Hintergrund hinter allen Screens (in `App.kt` hinter dem `NavHost`): Regenbogen-Verlauf (animiert), Ozean-Wellen oder Papierfoto mit halbtransparenter Schicht. Der Kalender ruft `PlainBackdrop()` auf: dort nur die Seitenfarbe. Bei Themes mit Hintergrund ist `colorScheme.background` transparent, `surface` bleibt deckend |
+| `ui/theme/ThemeBackdrop.kt` | Hintergrund hinter allen Screens (in `App.kt` hinter dem `NavHost`): Regenbogen-Verlauf (animiert) oder Foto (Ozean, Papier) mit halbtransparenter Schicht in der Seitenfarbe. Der Kalender ruft `PlainBackdrop()` auf: dort statt Regenbogen und Ozean nur die Seitenfarbe. Bei Themes mit Hintergrund ist `colorScheme.background` transparent, `surface` bleibt deckend |
 | `ui/theme/Neumorphic.kt` | Neumorphe Schatten-Modifier (Farben aus der `ThemeSpec`) |
 | `ui/screens/settings/ThemeSetting.kt` | Theme-Auswahl als Dropdown; beim Theme „Individualised" drei Farbzeilen (Seite, Karten, Akzent) mit `ColorPickerSheet` |
 | `ui/components/` | Wiederverwendbare Bausteine: `MainButton`, `MainTextInput`, `ChallengeCard`, `DayStrip`, `Progress`, `RepeatPicker`, `TopBars`, `TimedTask`, … |
@@ -171,4 +171,4 @@ class XyzViewModel(private val container: AppContainer, private val userId: Stri
 
 **Themes:** 8 Stück – Dark, Light, Shadowy underground, Black, White (intern `REALISM`), Rainbow fade, Ocean, Individualised (`AppTheme`, nach Namen gespeichert – nie umbenennen; ein entfernter Name fällt auf DARK zurück, auch im Backup, wo `BackupFile.theme` darum Text ist). Die eigenen Farben von „Individualised" liegen als `CustomThemeColors` in `AppPreferences` und im Backup (`BackupFile.customTheme`, optional). Ob die Seite hell ist (`isLightPage`), steuert Statusleiste, App-Icon und Logo auf allen Plattformen.
 
-**Hintergrundbilder** (`composeResources/drawable/theme_*.jpg`): `theme_paper.jpg` – selbst erzeugte Papierstruktur (Theme „White").
+**Hintergrundbilder** (`composeResources/drawable/theme_*.jpg`): `theme_paper.jpg` – selbst erzeugte Papierstruktur (Theme „White"); `theme_ocean.jpg` – Ausschnitt aus „Drone view of ocean waves (Unsplash).jpg" (Wikimedia Commons, CC0, ohne Strand zugeschnitten, leicht blau getönt).
