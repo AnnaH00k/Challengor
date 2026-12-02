@@ -37,8 +37,14 @@ class AppPreferencesTest {
 
     @Test
     fun newThemesAreKeptAcrossRestarts() {
-        AppPreferences(settings).setTheme(AppTheme.JUNGLE)
-        assertEquals(AppTheme.JUNGLE, AppPreferences(settings).theme.value)
+        AppPreferences(settings).setTheme(AppTheme.OCEAN)
+        assertEquals(AppTheme.OCEAN, AppPreferences(settings).theme.value)
+    }
+
+    @Test
+    fun removedThemeFallsBackToDark() {
+        settings.putString("theme", "JUNGLE")
+        assertEquals(AppTheme.DARK, AppPreferences(settings).theme.value)
     }
 
     @Test
@@ -56,7 +62,7 @@ class AppPreferencesTest {
 
     @Test
     fun lightPagesAreRecognised() {
-        assertTrue(isLightPage(AppTheme.WINTER, CustomThemeColors()))
+        assertTrue(isLightPage(AppTheme.REALISM, CustomThemeColors()))
         assertFalse(isLightPage(AppTheme.OCEAN, CustomThemeColors()))
         assertTrue(isLightPage(AppTheme.CUSTOM, CustomThemeColors(page = 0xFFFFFFFF.toInt())))
         assertFalse(isLightPage(AppTheme.CUSTOM, CustomThemeColors(page = 0xFF000000.toInt())))

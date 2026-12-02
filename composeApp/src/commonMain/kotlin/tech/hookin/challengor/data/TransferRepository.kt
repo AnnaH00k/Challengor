@@ -28,7 +28,8 @@ data class BackupFile(
     val version: Int = VERSION,
     val exportedAt: Long,
     val state: LocalState,
-    val theme: AppTheme,
+    /** An [AppTheme] name, kept as text so a theme removed since then can't make the backup unreadable. */
+    val theme: String,
     /** The own colours of [AppTheme.CUSTOM]; missing in backups from before custom themes. */
     val customTheme: CustomThemeColors? = null,
 ) {
@@ -167,7 +168,7 @@ class TransferRepository(
         BackupFile(
             exportedAt = clock.nowMillis(),
             state = store.current,
-            theme = preferences.theme.value,
+            theme = preferences.theme.value.name,
             customTheme = preferences.customTheme.value,
         ),
     )
@@ -196,7 +197,7 @@ class TransferRepository(
         val restored = LocalStore.migrate(sanitized.state, today, now).withoutPersonalChallenges(now)
         store.update { restored.copy(adFreezesSince = restored.adFreezesSince?.let { minOf(it, today) }) }
         backup.customTheme?.let(preferences::setCustomTheme)
-        preferences.setTheme(backup.theme)
+        preferences.setTheme(AppTheme.entries.find { it.name == backup.theme } ?: AppTheme.DARK)
         return BackupImport.Restored(sanitized.skipped)
     }
 

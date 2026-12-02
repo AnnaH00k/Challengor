@@ -19,7 +19,7 @@ import tech.hookin.challengor.ui.theme.ChallengorColors.Sage
 import tech.hookin.challengor.ui.theme.ChallengorColors.White
 
 /** What is drawn behind the pages of a theme, see `ThemeBackdrop`. */
-enum class Backdrop { NONE, RAINBOW, OCEAN, WINTER, FLOWER, WOOD, JUNGLE, LIBRARY_PHOTO, WHISKY_PHOTO, PAPER_PHOTO }
+enum class Backdrop { NONE, RAINBOW, OCEAN, PAPER_PHOTO }
 
 /** Shadow colours and strengths for the raised look of cards, see [neumorphic]. */
 class NeumorphicColors(
@@ -56,18 +56,10 @@ val AppTheme.label: String
         AppTheme.DARK -> "Dark"
         AppTheme.LIGHT -> "Light"
         AppTheme.UNDERGROUND -> "Shadowy underground"
-        AppTheme.MINIMAL_WHITE -> "Minimal white"
         AppTheme.BLACK -> "Black"
-        AppTheme.PINK -> "Pink"
         AppTheme.RAINBOW -> "Rainbow fade"
         AppTheme.OCEAN -> "Ocean"
-        AppTheme.WINTER -> "Winter"
-        AppTheme.FLOWER -> "Flower"
-        AppTheme.WOOD -> "Wood"
-        AppTheme.JUNGLE -> "Jungle"
-        AppTheme.DARK_ACADEMIA -> "Dark academia"
-        AppTheme.WHISKY_ROOM -> "Whisky room"
-        AppTheme.REALISM -> "Realism"
+        AppTheme.REALISM -> "White"
         AppTheme.CUSTOM -> "Individualised"
     }
 
@@ -91,20 +83,10 @@ private class Palette(
 )
 
 private val palettes = mapOf(
-    AppTheme.MINIMAL_WHITE to Palette(
-        page = Color(0xFFFFFFFF), onPage = Color(0xFF1C1C1E),
-        card = Color(0xFFF2F2F4), onCard = Color(0xFF1C1C1E),
-        accent = Color(0xFF1C1C1E),
-    ),
     AppTheme.BLACK to Palette(
         page = Color(0xFF000000), onPage = Color(0xFFEDEDED),
         card = Color(0xFF1C1C1E), onCard = Color(0xFFEDEDED),
         accent = Color(0xFFFFFFFF),
-    ),
-    AppTheme.PINK to Palette(
-        page = Color(0xFFFBE3EC), onPage = Color(0xFF5A1A33),
-        card = Color(0xFFE8A3BD), onCard = Color(0xFF3D0F22),
-        accent = Color(0xFFC2185B),
     ),
     AppTheme.RAINBOW to Palette(
         page = Color(0xFF14121F), onPage = Color(0xFFFFFFFF),
@@ -115,36 +97,6 @@ private val palettes = mapOf(
         page = Color(0xFF062A43), onPage = Color(0xFFD6F1FA),
         card = Color(0xFF0E5A6B), onCard = Color(0xFFE6FBFF),
         accent = Color(0xFF4FD1C5), backdrop = Backdrop.OCEAN,
-    ),
-    AppTheme.WINTER to Palette(
-        page = Color(0xFFE6F1FA), onPage = Color(0xFF1B3550),
-        card = Color(0xFFFFFFFF), onCard = Color(0xFF1B3550),
-        accent = Color(0xFF2F6E96), backdrop = Backdrop.WINTER,
-    ),
-    AppTheme.FLOWER to Palette(
-        page = Color(0xFFFBE9E7), onPage = Color(0xFF5B2333),
-        card = Color(0xFFFFF8EE), onCard = Color(0xFF5B2333),
-        accent = Color(0xFFC23B5F), backdrop = Backdrop.FLOWER,
-    ),
-    AppTheme.WOOD to Palette(
-        page = Color(0xFF5C3B23), onPage = Color(0xFFF3E3CF),
-        card = Color(0xFFD9B48A), onCard = Color(0xFF3B2413),
-        accent = Color(0xFFF0B070), backdrop = Backdrop.WOOD,
-    ),
-    AppTheme.JUNGLE to Palette(
-        page = Color(0xFF0F2A1A), onPage = Color(0xFFD8F3C9),
-        card = Color(0xFFA8D672), onCard = Color(0xFF13300F),
-        accent = Color(0xFFC6F36B), backdrop = Backdrop.JUNGLE,
-    ),
-    AppTheme.DARK_ACADEMIA to Palette(
-        page = Color(0xFF2A1A14), onPage = Color(0xFFE9DCC3),
-        card = Color(0xFFE9DCC3), onCard = Color(0xFF3A1F1A),
-        accent = Color(0xFFC9A86A), backdrop = Backdrop.LIBRARY_PHOTO,
-    ),
-    AppTheme.WHISKY_ROOM to Palette(
-        page = Color(0xFF1E1208), onPage = Color(0xFFF2DDB8),
-        card = Color(0xFF5A3520), onCard = Color(0xFFF6E6C8),
-        accent = Color(0xFFD9952B), backdrop = Backdrop.WHISKY_PHOTO,
     ),
     AppTheme.REALISM to Palette(
         page = Color(0xFFE7E2D9), onPage = Color(0xFF2B2824),

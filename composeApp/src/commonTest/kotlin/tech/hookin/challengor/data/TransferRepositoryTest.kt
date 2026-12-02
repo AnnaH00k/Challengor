@@ -86,6 +86,18 @@ class TransferRepositoryTest {
     }
 
     @Test
+    fun backupWithARemovedThemeLoadsWithTheDarkTheme() {
+        val (old, _) = containerWithChallenge()
+        old.preferences.setTheme(AppTheme.OCEAN)
+        val backup = old.transfer.exportBackup().replace("\"OCEAN\"", "\"JUNGLE\"")
+        assertTrue("JUNGLE" in backup, "the test swapped the theme")
+
+        val fresh = testContainer()
+        assertEquals(BackupImport.Restored(skipped = 0), fresh.transfer.importBackup(backup))
+        assertEquals(AppTheme.DARK, fresh.preferences.theme.value)
+    }
+
+    @Test
     fun backupFromBeforeOwnThemeColoursStillLoads() {
         val (old, _) = containerWithChallenge()
         val backup = old.transfer.exportBackup().replace(Regex(""","?\s*"customTheme"\s*:\s*\{[^}]*\}"""), "")

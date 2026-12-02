@@ -12,12 +12,13 @@ import tech.hookin.challengor.notifications.NotificationSettings
 /**
  * The look the user picked. DARK: forest page, sage cards. LIGHT: sage page, forest cards.
  * UNDERGROUND ("Shadowy underground"): darker page, forest cards. The others are described in `ThemeSpecs.kt`;
- * CUSTOM uses the user's own [CustomThemeColors]. Stored by name, so only add entries, never rename them.
+ * CUSTOM uses the user's own [CustomThemeColors]. Stored by name, so never rename entries; a removed one falls back to DARK.
  */
 enum class AppTheme {
-    DARK, LIGHT, UNDERGROUND,
-    MINIMAL_WHITE, BLACK, PINK, RAINBOW, OCEAN, WINTER, FLOWER, WOOD, JUNGLE,
-    DARK_ACADEMIA, WHISKY_ROOM, REALISM,
+    DARK, LIGHT, UNDERGROUND, BLACK,
+    /** Shown as "White": paper-like page and cards with real-looking shadows. */
+    REALISM,
+    RAINBOW, OCEAN,
     CUSTOM,
 }
 
@@ -31,7 +32,7 @@ data class CustomThemeColors(
 
 /** Whether [theme] has a light page, so the status bar and the logo need dark drawings. */
 fun isLightPage(theme: AppTheme, custom: CustomThemeColors): Boolean = when (theme) {
-    AppTheme.LIGHT, AppTheme.MINIMAL_WHITE, AppTheme.PINK, AppTheme.WINTER, AppTheme.FLOWER, AppTheme.REALISM -> true
+    AppTheme.LIGHT, AppTheme.REALISM -> true
     AppTheme.CUSTOM -> relativeLuminance(custom.page) > 0.4f
     else -> false
 }
