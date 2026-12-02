@@ -23,6 +23,7 @@ import tech.hookin.challengor.data.noteOf
 import tech.hookin.challengor.data.photosOf
 import tech.hookin.challengor.data.progressOf
 import tech.hookin.challengor.data.timeEntriesOf
+import tech.hookin.challengor.data.trackTargetOf
 import tech.hookin.challengor.data.tasksOf
 import tech.hookin.challengor.domain.CatchUpPlan
 import tech.hookin.challengor.domain.ChallengeProgress
@@ -261,7 +262,6 @@ fun LocalState.dayTasksOf(participation: Participation, challenge: Challenge, da
     val entries = completions
         .filter { it.participationId == participation.id && it.date == date }
         .associateBy { it.id }
-    val running = runningTimers.find { it.participationId == participation.id && it.date == date }
     val editable = canEditDay(participation, date, today)
     // Catch-up only shows on the actual day: earlier days just show what was due back then.
     val plan = if (date == today && editable) catchUpPlanOf(participation, today) else CatchUpPlan.NONE
@@ -271,12 +271,16 @@ fun LocalState.dayTasksOf(participation: Participation, challenge: Challenge, da
     }.toMap()
     return tasks.map { task ->
         val entry = entries[completionId(participation.id, task.id, date)]
+        // A task linked to one of another challenge shows the time tracked there.
+        val tracked = trackTargetOf(participation.id, task.id)
         DayTask(
             task,
             done = entry?.done == true,
             amount = entry?.amount,
-            entries = if (task.timed) timeEntriesOf(participation.id, task.id, date) else emptyList(),
-            runningSince = running?.takeIf { it.taskTemplateId == task.id }?.startedAt,
+            entries = if (task.timed) timeEntriesOf(tracked.participationId, tracked.taskId, date) else emptyList(),
+            runningSince = runningTimers
+                .find { it.participationId == tracked.participationId && it.taskTemplateId == tracked.taskId && it.date == date }
+                ?.startedAt,
             catchUp = extraTaskIds[task.id] ?: 0,
             // Repeating tasks (no plan day) show how far their week or month got, in either schedule mode.
             period = if (task.dayIndex == null) periodProgress(task.recurrence, date, doneDates[task.id].orEmpty()) else null,

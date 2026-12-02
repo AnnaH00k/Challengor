@@ -167,10 +167,16 @@ internal fun sanitizeBackupState(
         .map { it.cleaned() }
     val challengeIds = challenges.mapTo(HashSet()) { it.id }
 
-    val tasks = state.tasks
+    val keptTasks = state.tasks
         .keep { isSafeId(it.id) && it.challengeId in challengeIds }
         .distinctBy { it.id }
         .map { it.cleaned() }
+    // A link must point to a task of another challenge that isn't linked itself; otherwise it's a normal task.
+    val linkable = keptTasks.filter { it.linkedTaskId == null }.associateBy { it.id }
+    val tasks = keptTasks.map { task ->
+        val link = task.linkedTaskId ?: return@map task
+        if (linkable[link]?.challengeId.let { it != null && it != task.challengeId }) task else task.copy(linkedTaskId = null)
+    }
     val taskIds = tasks.mapTo(HashSet()) { it.id }
 
     val participations = state.participations

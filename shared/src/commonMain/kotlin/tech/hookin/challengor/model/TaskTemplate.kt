@@ -40,6 +40,13 @@ data class TaskTemplate(
     val activeFrom: LocalDate? = null,
     /** Last day the task counts, e.g. the day before a personal task was removed. `null` = no end. */
     val activeUntil: LocalDate? = null,
+    /**
+     * A task of another challenge whose tracked time this task counts (e.g. a long-term project task
+     * used in a 24-day challenge). Time is saved on that task; this one's day result follows it:
+     * minutes if [timed], otherwise ticked once any time was tracked. Only for participants who are
+     * also in that other challenge; for everyone else this is a normal task.
+     */
+    val linkedTaskId: String? = null,
 ) {
     val isMeasurable: Boolean get() = target != null
 }

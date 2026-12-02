@@ -18,6 +18,8 @@ import tech.hookin.challengor.model.Visibility
  * [id] is set when editing an existing task, so participants' entries for it are kept.
  * [repeat] says how often a repeating task (key `null` in [ChallengeDraft.tasks]) is due; tasks of one
  * plan day ignore it.
+ * [linkedTaskId] makes it a shared task: it counts the time tracked on that task of another challenge
+ * ([linkedFrom] is that challenge's title, for the form). Such a task is a checkbox or a timed goal.
  */
 data class TaskDraft(
     val title: String = "",
@@ -29,7 +31,10 @@ data class TaskDraft(
     /** Hours part of a timed task's daily target; [target] then holds the remaining minutes. */
     val hours: String = "",
     val repeat: RecurrenceDraft = RecurrenceDraft(),
+    val linkedTaskId: String? = null,
+    val linkedFrom: String = "",
 ) {
+    val isLinked: Boolean get() = linkedTaskId != null
     val isTimed: Boolean get() = measured && timed
     val targetValue: Int?
         get() = when {
@@ -132,7 +137,12 @@ data class ChallengeDraft(
 
     companion object {
         /** The form contents of an existing challenge, for editing it. */
-        fun from(challenge: Challenge, tasks: List<TaskTemplate>) = ChallengeDraft(
+        fun from(
+            challenge: Challenge,
+            tasks: List<TaskTemplate>,
+            /** Title of the challenge a linked task's original belongs to, by the original's id. */
+            linkedFrom: (taskId: String) -> String = { "" },
+        ) = ChallengeDraft(
             title = challenge.title,
             description = challenge.description,
             topicsInput = challenge.topics.joinToString(", "),
@@ -165,6 +175,8 @@ data class ChallengeDraft(
                             timed = task.timed,
                             hours = if (timedHours > 0) timedHours.toString() else "",
                             repeat = RecurrenceDraft.from(task.recurrence),
+                            linkedTaskId = task.linkedTaskId,
+                            linkedFrom = task.linkedTaskId?.let(linkedFrom).orEmpty(),
                         )
                     }
                 },
@@ -187,6 +199,7 @@ data class ChallengeDraft(
                     measured.any { (it.targetValue ?: 0) <= 0 } -> "The daily target must be a positive number"
                     measured.any { it.isTimed && it.targetValue!! > MAX_TIMED_TARGET_MINUTES } -> "A day only has 24 hours"
                     measured.any { it.unitValue.isNullOrEmpty() } -> "Please enter a unit, e.g. words or km"
+                    measured.any { it.isLinked && !it.isTimed } -> "A task from another challenge can only track time"
                     else -> cleanTasks.values.flatten().firstNotNullOfOrNull { it.repeat.validate() }
                 }
         }

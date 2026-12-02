@@ -184,6 +184,32 @@ fun LocalState.timeEntriesOf(participationId: String, taskId: String, date: Loca
 fun LocalState.timedMillis(participationId: String, taskId: String, date: LocalDate): Long =
     timeEntriesOf(participationId, taskId, date).sumOf { it.durationMillis }
 
+/** Where time on [taskId] of [participationId] is tracked: (participation id, task id). */
+data class TrackTarget(val participationId: String, val taskId: String)
+
+/**
+ * Where time of [taskId] in [participationId] is saved. For a task linked to a task of another
+ * challenge ([TaskTemplate.linkedTaskId]) that is the original, in the same user's active participation
+ * there; otherwise (also when the user isn't in that challenge) the task itself.
+ */
+fun LocalState.trackTargetOf(participationId: String, taskId: String): TrackTarget {
+    val own = TrackTarget(participationId, taskId)
+    val task = tasks.find { it.id == taskId && !it.deleted } ?: return own
+    val original = task.linkedTaskId?.let { id -> tasks.find { it.id == id && !it.deleted } } ?: return own
+    val userId = index.participationsById[participationId]?.userId ?: return own
+    val source = activeParticipation(original.challengeId, userId) ?: return own
+    return TrackTarget(source.id, original.id)
+}
+
+/**
+ * The tasks linked to [taskId] (tasks of other challenges counting its time) together with [userId]'s
+ * active participation in their challenge, for those the user takes part in.
+ */
+fun LocalState.linkedTasksOf(taskId: String, userId: String): List<Pair<Participation, TaskTemplate>> =
+    tasks
+        .filter { it.linkedTaskId == taskId && !it.deleted && challenge(it.challengeId)?.deleted == false }
+        .mapNotNull { task -> activeParticipation(task.challengeId, userId)?.let { it to task } }
+
 /** Non-deleted diary notes of a participation, oldest day first. */
 fun LocalState.notesOf(participationId: String): List<DayNote> =
     notes.filter { it.participationId == participationId && !it.deleted }.sortedBy { it.date }

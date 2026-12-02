@@ -61,6 +61,7 @@ class ChallengeRepository(
                     unit = task.unitValue,
                     timed = task.isTimed,
                     recurrence = task.repeat.toRecurrence(anchor),
+                    linkedTaskId = store.current.linkableTask(task.linkedTaskId, challenge.id),
                 )
             }
         }
@@ -108,6 +109,7 @@ class ChallengeRepository(
                         unit = task.unitValue,
                         timed = task.isTimed,
                         recurrence = task.repeat.toRecurrence(anchor),
+                        linkedTaskId = state.linkableTask(task.linkedTaskId, challengeId),
                         updatedAt = now,
                         deleted = false,
                     )
@@ -116,13 +118,16 @@ class ChallengeRepository(
             val removed = existing.values.filter { it.id !in reused }.map { it.copy(deleted = true, updatedAt = now) }
             val changedTaskIds = (saved + removed).mapTo(HashSet()) { it.id }
 
-            state.copy(
+            val changed = state.copy(
                 challenges = state.challenges.map { if (it.id == challengeId) updated else it },
                 tasks = state.tasks.filterNot { it.id in changedTaskIds } + saved + removed,
                 participations = state.participations.map { p ->
                     if (p.challengeId == challengeId && !p.left) p.rescheduled(old.timing, updated.timing, now) else p
                 },
             )
+            changed.participations
+                .filter { it.challengeId == challengeId && !it.left }
+                .fold(changed) { acc, p -> acc.withLinkedTime(p, now) }
         }
         return updated
     }
@@ -176,7 +181,7 @@ class ChallengeRepository(
             joinedAt = now,
             updatedAt = now,
         )
-        store.update { it.copy(participations = it.participations + participation) }
+        store.update { it.copy(participations = it.participations + participation).withLinkedTime(participation, now) }
         return participation
     }
 
@@ -362,6 +367,9 @@ class ChallengeRepository(
      * first. Returns `false` if that day can't be edited or the task isn't part of the challenge.
      */
     fun startTimer(participationId: String, taskId: String, date: LocalDate): Boolean {
+        // A task linked to one of another challenge is timed on that one, see [trackTargetOf].
+        val target = store.current.trackTargetOf(participationId, taskId)
+        if (target.taskId != taskId) return startTimer(target.participationId, target.taskId, date)
         val participation = store.current.participations.find { it.id == participationId } ?: return false
         if (!canEditDay(participation, date, clock.today())) return false
         if (store.current.taskOfParticipation(participation, taskId) == null) return false
@@ -479,6 +487,8 @@ class ChallengeRepository(
     /** Adds time done without the timer. Returns `false` if that day can't be edited. */
     fun addManualMinutes(participationId: String, taskId: String, date: LocalDate, minutes: Int): Boolean {
         if (minutes <= 0) return false
+        val target = store.current.trackTargetOf(participationId, taskId)
+        if (target.taskId != taskId) return addManualMinutes(target.participationId, target.taskId, date, minutes)
         val participation = store.current.participations.find { it.id == participationId } ?: return false
         if (!canEditDay(participation, date, clock.today())) return false
         val now = clock.nowMillis()
@@ -587,6 +597,12 @@ class ChallengeRepository(
         durationMillis: Long,
         description: String = "",
     ): TimeEntry? {
+        if (participationId != null && taskTemplateId != null) {
+            val target = store.current.trackTargetOf(participationId, taskTemplateId)
+            if (target.taskId != taskTemplateId) {
+                return addManualEntry(userId, target.participationId, target.taskId, date, startedAt, durationMillis, description)
+            }
+        }
         val now = clock.nowMillis()
         if (durationMillis <= 0 || timeEntryProblem(startedAt, durationMillis, now) != null) return null
         if ((participationId == null) != (taskTemplateId == null)) return null
@@ -653,10 +669,52 @@ class ChallengeRepository(
      */
     private fun LocalState.withTimedAmount(participationId: String?, taskId: String?, date: LocalDate, now: Long): LocalState {
         if (participationId == null || taskId == null) return this
-        if (tasks.find { it.id == taskId }?.timed != true) return this
         val minutes = (timedMillis(participationId, taskId, date) / MILLIS_PER_MINUTE).toInt()
-        val completion = TaskCompletion(participationId, taskId, date, done = minutes > 0, updatedAt = now, amount = minutes)
-        return copy(completions = completions.filterNot { it.id == completion.id } + completion)
+        val own = if (tasks.find { it.id == taskId }?.timed == true) {
+            listOf(TaskCompletion(participationId, taskId, date, done = minutes > 0, updatedAt = now, amount = minutes))
+        } else {
+            emptyList()
+        }
+        // Tasks of other challenges that count this task's time, on days inside their run.
+        val userId = index.participationsById[participationId]?.userId ?: return withCompletions(own)
+        val linked = linkedTasksOf(taskId, userId)
+            .filter { (p, _) -> date >= p.startDate && date <= p.endDate }
+            .map { (p, task) -> linkedCompletion(p.id, task, date, minutes, now) }
+        return withCompletions(own + linked)
+    }
+
+    /**
+     * Fills in [participation]'s linked tasks ([TaskTemplate.linkedTaskId]) from the time already tracked
+     * on their originals, on the days of its run up to today, e.g. for a challenge created after that time.
+     */
+    private fun LocalState.withLinkedTime(participation: Participation, now: Long): LocalState {
+        val today = clock.today()
+        val last = minOf(participation.endDate, today)
+        val completions = tasksOf(participation.challengeId)
+            .filter { it.linkedTaskId != null && !it.deleted }
+            .flatMap { task ->
+                val target = trackTargetOf(participation.id, task.id)
+                if (target.taskId == task.id) return@flatMap emptyList()
+                timeEntries
+                    .filter { !it.deleted && it.participationId == target.participationId && it.taskTemplateId == target.taskId }
+                    .filter { it.date >= participation.startDate && it.date <= last }
+                    .groupBy { it.date }
+                    .map { (date, entries) ->
+                        val minutes = (entries.sumOf { it.durationMillis } / MILLIS_PER_MINUTE).toInt()
+                        linkedCompletion(participation.id, task, date, minutes, now)
+                    }
+            }
+        return withCompletions(completions)
+    }
+
+    /** A linked task's result for a day with [minutes] tracked on its original: the minutes, or a tick. */
+    private fun linkedCompletion(participationId: String, task: TaskTemplate, date: LocalDate, minutes: Int, now: Long) =
+        TaskCompletion(participationId, task.id, date, done = minutes > 0, updatedAt = now, amount = if (task.timed) minutes else null)
+
+    private fun LocalState.withCompletions(new: List<TaskCompletion>): LocalState {
+        if (new.isEmpty()) return this
+        val ids = new.mapTo(HashSet()) { it.id }
+        return copy(completions = completions.filterNot { it.id in ids } + new)
     }
 
     /** Only the creator can delete. Deletion is soft so it can sync later. */
@@ -669,6 +727,15 @@ class ChallengeRepository(
         return true
     }
 }
+
+/**
+ * [taskId] if a task of [challengeId] may be linked to it: an existing task of another challenge that
+ * isn't linked itself (time is only ever saved on the original). Otherwise `null`.
+ */
+private fun LocalState.linkableTask(taskId: String?, challengeId: String): String? =
+    taskId?.takeIf { id ->
+        tasks.any { it.id == id && !it.deleted && it.challengeId != challengeId && it.linkedTaskId == null }
+    }
 
 /** A not deleted task of [participation]'s challenge. */
 private fun LocalState.taskOfParticipation(participation: Participation, taskId: String): TaskTemplate? =

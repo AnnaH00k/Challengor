@@ -9,6 +9,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import tech.hookin.challengor.data.AppContainer
+import tech.hookin.challengor.data.LocalState
 import tech.hookin.challengor.data.challenge
 import tech.hookin.challengor.data.participantCount
 import tech.hookin.challengor.data.tasksOf
@@ -23,6 +24,25 @@ import tech.hookin.challengor.model.Visibility
 import tech.hookin.challengor.ui.navigation.DemoLaunch
 
 enum class TimingKind { RELATIVE, FIXED, ONGOING }
+
+/** A task of one of the user's other challenges, to use in this one ("Use existing task"). */
+data class ExistingTask(val id: String, val title: String)
+
+/** The tasks of one of the user's other challenges. */
+data class ExistingTaskGroup(val challengeTitle: String, val tasks: List<ExistingTask>)
+
+/**
+ * The groups and tasks matching what was typed into the search, ignoring case and extra spaces:
+ * a matching challenge shows all its tasks, otherwise only its tasks whose title matches.
+ */
+fun List<ExistingTaskGroup>.matching(query: String): List<ExistingTaskGroup> {
+    val text = query.trim()
+    if (text.isEmpty()) return this
+    return mapNotNull { group ->
+        if (group.challengeTitle.contains(text, ignoreCase = true)) return@mapNotNull group
+        group.tasks.filter { it.title.contains(text, ignoreCase = true) }.takeIf { it.isNotEmpty() }?.let { group.copy(tasks = it) }
+    }
+}
 
 data class CreateChallengeUiState(
     val draft: ChallengeDraft,
@@ -39,7 +59,18 @@ data class CreateChallengeUiState(
     val editingId: String? = null,
     /** People taking part in the edited challenge; changes affect their progress. */
     val participantCount: Int = 0,
+    /** Tasks of the user's other challenges that can be used in this one, see [CreateChallengeViewModel.addExistingTask]. */
+    val existingTasks: List<ExistingTaskGroup> = emptyList(),
 ) {
+    /** [existingTasks] without the ones already used in the form. */
+    val pickableTasks: List<ExistingTaskGroup>
+        get() {
+            val used = draft.tasks.values.flatten().mapNotNullTo(HashSet()) { it.linkedTaskId }
+            return existingTasks
+                .map { group -> group.copy(tasks = group.tasks.filter { it.id !in used }) }
+                .filter { it.tasks.isNotEmpty() }
+        }
+
     val isEditing: Boolean get() = editingId != null
 
     /** Number of days to edit, or 0 while the timing is invalid. */
@@ -131,6 +162,20 @@ class CreateChallengeViewModel(
     // (selected day's) tasks, `null` for the repeating tasks of a day plan.
 
     fun addTask(key: Int?) = editTasks(key) { it + TaskDraft() }
+
+    /**
+     * Adds a task of another challenge as a shared task: time tracked on it there counts here too.
+     * It starts as a checkbox (ticked once time was tracked that day); "Track time" gives it a daily goal.
+     */
+    fun addExistingTask(key: Int?, taskId: String) {
+        val group = _uiState.value.existingTasks.find { group -> group.tasks.any { it.id == taskId } } ?: return
+        val task = group.tasks.first { it.id == taskId }
+        editTasks(key) { tasks ->
+            // Fills an empty placeholder row instead of leaving it above.
+            tasks.filter { it.title.isNotBlank() || it.isLinked } +
+                TaskDraft(title = task.title, linkedTaskId = task.id, linkedFrom = group.challengeTitle)
+        }
+    }
     fun removeTask(key: Int?, index: Int) = editTasks(key) { tasks -> tasks.filterIndexed { i, _ -> i != index } }
 
     fun setTaskTitle(key: Int?, index: Int, title: String) = editTask(key, index) { copy(title = title) }
@@ -196,12 +241,13 @@ class CreateChallengeViewModel(
 
     private fun initialState(editChallengeId: String?): CreateChallengeUiState {
         val today = container.clock.today()
+        val state = container.store.current
         val new = CreateChallengeUiState(
             draft = ChallengeDraft(tasks = mapOf(null to listOf(TaskDraft()))),
             fixedStart = today,
             fixedEnd = today.plus(DEFAULT_FIXED_DAYS - 1, DateTimeUnit.DAY),
+            existingTasks = state.existingTaskGroups(exceptChallengeId = editChallengeId),
         )
-        val state = container.store.current
         // Debug screenshot of a day plan: a new challenge filled in from the demo user's own, on its third day.
         val template = DemoLaunch.createDraftFrom?.takeIf { editChallengeId == null }?.let(state::challenge)
         if (template != null) {
@@ -216,7 +262,9 @@ class CreateChallengeViewModel(
         val challenge = editChallengeId?.let(state::challenge)?.takeIf { it.creatorId == userId } ?: return new
         val timing = challenge.timing
         return new.copy(
-            draft = ChallengeDraft.from(challenge, state.tasksOf(challenge.id)),
+            draft = ChallengeDraft.from(challenge, state.tasksOf(challenge.id)) { taskId ->
+                state.tasks.find { it.id == taskId }?.let { state.challenge(it.challengeId)?.title }.orEmpty()
+            },
             timingKind = when (timing) {
                 is Timing.Fixed -> TimingKind.FIXED
                 is Timing.Ongoing -> TimingKind.ONGOING
@@ -229,6 +277,27 @@ class CreateChallengeViewModel(
             participantCount = state.participantCount(challenge.id),
         )
     }
+
+    /**
+     * Tasks of the challenges [userId] takes part in (not left, not deleted, not their everyday tasks),
+     * except [exceptChallengeId]. Tasks that are linked themselves aren't offered: time is tracked on originals.
+     */
+    private fun LocalState.existingTaskGroups(exceptChallengeId: String?): List<ExistingTaskGroup> =
+        participations
+            .filter { it.userId == userId && !it.left && it.challengeId != exceptChallengeId }
+            .mapNotNull { challenge(it.challengeId)?.takeIf { c -> !c.deleted && !c.personal } }
+            .distinctBy { it.id }
+            .sortedBy { it.title.lowercase() }
+            .map { challenge ->
+                ExistingTaskGroup(
+                    challengeTitle = challenge.title,
+                    tasks = tasksOf(challenge.id)
+                        .filter { !it.deleted && it.linkedTaskId == null }
+                        .sortedWith(compareBy({ it.dayIndex ?: -1 }, { it.position }))
+                        .map { ExistingTask(it.id, it.title) },
+                )
+            }
+            .filter { it.tasks.isNotEmpty() }
 
     private fun updateDraft(change: ChallengeDraft.() -> ChallengeDraft) =
         _uiState.update { it.copy(draft = it.draft.change(), error = null) }

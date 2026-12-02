@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -22,12 +24,14 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +49,7 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.CalendarBlank
 import com.adamglin.phosphoricons.regular.Copy
+import com.adamglin.phosphoricons.regular.LinkSimple
 import com.adamglin.phosphoricons.regular.ListPlus
 import com.adamglin.phosphoricons.regular.Repeat
 import com.adamglin.phosphoricons.regular.X
@@ -61,6 +66,7 @@ import tech.hookin.challengor.ui.components.ChoiceCard
 import tech.hookin.challengor.ui.components.ContentList
 import tech.hookin.challengor.ui.components.ErrorText
 import tech.hookin.challengor.ui.components.RepeatPicker
+import tech.hookin.challengor.ui.components.SearchField
 import tech.hookin.challengor.ui.components.SectionTitle
 import tech.hookin.challengor.ui.components.SwitchCard
 import tech.hookin.challengor.ui.components.TopicTag
@@ -324,7 +330,10 @@ private fun RepeatingTaskEditor(
                 move = TaskMove("Only on day ${state.selectedDay + 1}") { viewModel.moveTask(index, toRepeating = false) },
             )
         }
-        AddTaskButton("Add repeating task") { viewModel.addTask(null) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AddTaskButton("Add repeating task") { viewModel.addTask(null) }
+            UseExistingTaskButton(state) { viewModel.addExistingTask(null, it) }
+        }
     }
 }
 
@@ -358,8 +367,9 @@ private fun TaskEditor(
                 move = if (dayPlan) TaskMove("Repeat it") { viewModel.moveTask(index, toRepeating = true) } else null,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AddTaskButton("Add task") { viewModel.addTask(key) }
+            if (!state.draft.trackingOnly) UseExistingTaskButton(state) { viewModel.addExistingTask(key, it) }
             if (dayPlan && state.selectedDay > 0) {
                 OutlinedButton(onClick = viewModel::copyPreviousDay) {
                     Icon(PhosphorIcons.Regular.Copy, contentDescription = null)
@@ -393,6 +403,67 @@ private fun AddTaskButton(label: String, onClick: () -> Unit) {
     }
 }
 
+/**
+ * Opens a list of the tasks of the user's other challenges; the one tapped is used here too, sharing
+ * its tracked time. Hidden while there is nothing to pick.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UseExistingTaskButton(state: CreateChallengeUiState, onPick: (taskId: String) -> Unit) {
+    val groups = state.pickableTasks
+    if (groups.isEmpty()) return
+    var open by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { open = true }) {
+        Icon(PhosphorIcons.Regular.LinkSimple, contentDescription = null)
+        Text("Use existing task", modifier = Modifier.padding(start = 6.dp))
+    }
+    if (!open) return
+    var query by remember { mutableStateOf("") }
+    val shown = groups.matching(query)
+    ModalBottomSheet(
+        onDismissRequest = { open = false },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        // Title and search stay on top while the list scrolls.
+        Column(
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Use existing task", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(
+                "Time you track on it counts in both challenges.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            SearchField(query = query, onQueryChange = { query = it }, placeholder = "Search tasks or challenges")
+        }
+        Column(
+            modifier = Modifier
+                .padding(start = 24.dp, end = 24.dp, bottom = 32.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (shown.isEmpty()) {
+                Text("No task matches \"${query.trim()}\".", style = MaterialTheme.typography.bodyMedium)
+            }
+            shown.forEach { group ->
+                Text(group.challengeTitle, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                group.tasks.forEach { task ->
+                    TextButton(
+                        onClick = {
+                            onPick(task.id)
+                            open = false
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(task.title, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** A chip that moves a day-plan task between its day and the repeating tasks. */
 private class TaskMove(val label: String, val onMove: () -> Unit)
 
@@ -413,6 +484,18 @@ private fun TaskDraftEditor(
     plain: Boolean = false,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (task.isLinked) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(PhosphorIcons.Regular.LinkSimple, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text(
+                    if (task.linkedFrom.isBlank()) "Shared task: its tracked time counts here"
+                    else "From ${task.linkedFrom}: its tracked time counts here",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 6.dp),
+                )
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = task.title,
@@ -427,7 +510,8 @@ private fun TaskDraftEditor(
         }
         if (!plain) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val amount = task.measured && !task.isTimed
-            FilterChip(
+            // A shared task counts tracked time: it's ticked or has a time goal, never an amount.
+            if (!task.isLinked) FilterChip(
                 selected = amount,
                 onClick = { viewModel.setTaskMeasured(key, index, !amount) },
                 label = { Text("Measure an amount (e.g. words, km)") },
@@ -436,7 +520,7 @@ private fun TaskDraftEditor(
             FilterChip(
                 selected = task.isTimed,
                 onClick = { viewModel.setTaskTimed(key, index, !task.isTimed) },
-                label = { Text("Track time") },
+                label = { Text(if (task.isLinked) "Daily time goal" else "Track time") },
                 colors = chipColors(),
             )
             if (move != null) {

@@ -12,6 +12,7 @@ import tech.hookin.challengor.data.challenge
 import tech.hookin.challengor.data.latestParticipationsOf
 import tech.hookin.challengor.data.runningTimerOf
 import tech.hookin.challengor.data.tasksOf
+import tech.hookin.challengor.data.trackTargetOf
 import tech.hookin.challengor.data.timeEntriesOfUser
 import tech.hookin.challengor.domain.StatsPeriod
 import tech.hookin.challengor.domain.TimeLogDay
@@ -258,7 +259,11 @@ fun LocalState.trackerTasksOn(
                 val own = index.completionsByParticipation[participation.id].orEmpty()
                 tasksForDay(challenge.scheduleMode, tasksOf(challenge.id), dayIndex, date, own)
             }
-            tasks.filter { it.id !in participation.hiddenTaskIds }.map { lookup.trackerTask(participation, it) }
+            tasks
+                .filter { it.id !in participation.hiddenTaskIds }
+                // A task linked to one of another challenge is tracked there, so it's listed only once.
+                .filter { trackTargetOf(participation.id, it.id).taskId == it.id }
+                .map { lookup.trackerTask(participation, it) }
         }
 }
 
@@ -292,6 +297,7 @@ fun LocalState.trackerSwitchesOf(userId: String): List<TrackerSwitchGroup> {
                 trackingOnly = challenge.trackingOnly,
                 hidden = participation.trackerHidden,
                 tasks = tasksOf(challenge.id).sortedBy { it.position }
+                    .filter { trackTargetOf(participation.id, it.id).taskId == it.id }
                     .map { TrackerSwitchTask(it.id, it.title, it.id in participation.hiddenTaskIds) },
             )
         }
