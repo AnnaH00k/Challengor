@@ -1,6 +1,6 @@
 package tech.hookin.challengor.ui.screens.stats
 
-import tech.hookin.challengor.data.canEditTimeEntry
+import tech.hookin.challengor.data.canDeleteTimeEntry
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.delay
@@ -47,7 +47,7 @@ data class TimeStatsUiState(
     val isRunning: Boolean = false,
     /** Task title per entry id, shown in the day's entry list. */
     val entryLabels: Map<String, String> = emptyMap(),
-    /** Entries that may still be deleted (their day is editable). */
+    /** Entries that may be deleted (any finished entry of the user's own). */
     val deletableEntryIds: Set<String> = emptySet(),
     /** The colour the user picked per challenge id (all challenges only); missing = automatic. */
     val pickedColors: Map<String, Int> = emptyMap(),
@@ -243,7 +243,7 @@ fun LocalState.timeStatsUiState(
             .mapNotNull { (id, list) -> list.filter { it.colorIndex != null }.maxByOrNull { it.joinedAt }?.let { id to it.colorIndex!! } }
             .toMap(),
         deletableEntryIds = stats.entries
-            .filter { it.id != RUNNING_ENTRY_ID && state.canEditTimeEntry(it, userId, today, time) }
+            .filter { it.id != RUNNING_ENTRY_ID && state.canDeleteTimeEntry(it, userId, time) }
             .mapTo(HashSet()) { it.id },
     )
 }

@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.CaretDown
+import com.adamglin.phosphoricons.regular.CaretUp
 import com.adamglin.phosphoricons.regular.ChartBar
 import com.adamglin.phosphoricons.regular.PencilSimple
 import com.adamglin.phosphoricons.regular.Play
@@ -76,10 +77,11 @@ import tech.hookin.challengor.ui.utils.long
 import tech.hookin.challengor.ui.utils.short
 import tech.hookin.challengor.ui.utils.weekdayShort
 
-/** What the entry sheet is open for: a new entry added by hand, or an existing one. */
+/** What the sheet is open for: a new entry added by hand, an existing one, or its challenge and task. */
 private sealed interface SheetTarget {
     data object New : SheetTarget
     data class Edit(val row: TrackerEntry) : SheetTarget
+    data class Settings(val row: TrackerEntry, val task: TrackerTask) : SheetTarget
 }
 
 /**
@@ -99,6 +101,8 @@ fun TrackerScreen(viewModel: TrackerViewModel, onOpenTimeStats: () -> Unit) {
         }
     }
     var sheet by remember { mutableStateOf<SheetTarget?>(null) }
+    // Opened groups (day + task), kept here so they stay open while scrolling.
+    var expanded by remember { mutableStateOf(emptySet<String>()) }
 
     ContentList {
         item(key = "timer") { TimerBar(state, now, viewModel) }
@@ -110,14 +114,30 @@ fun TrackerScreen(viewModel: TrackerViewModel, onOpenTimeStats: () -> Unit) {
             )
         }
         if (state.days.isEmpty()) {
-            item(key = "empty") { EmptyState("No time tracked yet. Start the timer above or add an entry by hand.") }
+            item(key = "empty") {
+                EmptyState(
+                    if (state.hasMore) "No time tracked in these weeks. Older entries are further back."
+                    else "No time tracked yet. Start the timer above or add an entry by hand.",
+                )
+            }
         }
         state.days.forEach { day ->
             item(key = "day-${day.date}") {
                 DayCard(
                     day = day,
                     today = state.today,
+                    expanded = expanded,
+                    onToggle = { id -> expanded = if (id in expanded) expanded - id else expanded + id },
                     onContinue = { viewModel.continueEntry(it) },
+                    // Time without a challenge has only its own times and description to change.
+                    onOpen = { row ->
+                        val task = row.task
+                        sheet = when {
+                            task != null -> SheetTarget.Settings(row, task)
+                            row.editable -> SheetTarget.Edit(row)
+                            else -> null
+                        }
+                    },
                     onEdit = { sheet = SheetTarget.Edit(it) },
                     onDelete = { viewModel.deleteEntry(it.entry.id) },
                 )
@@ -126,7 +146,7 @@ fun TrackerScreen(viewModel: TrackerViewModel, onOpenTimeStats: () -> Unit) {
         if (state.hasMore) {
             item(key = "older") {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    TextButton(onClick = viewModel::showOlder) { Text("Show older entries") }
+                    TextButton(onClick = viewModel::showOlder) { Text("Show 2 more weeks") }
                 }
             }
         }
@@ -147,6 +167,16 @@ fun TrackerScreen(viewModel: TrackerViewModel, onOpenTimeStats: () -> Unit) {
             projectsOn = viewModel::projectsOn,
             projectTask = viewModel::projectTask,
         )
+        is SheetTarget.Settings -> viewModel.settingsOf(target.task)?.let { settings ->
+            EntrySettingsSheet(
+                settings = settings,
+                onRenameChallenge = { viewModel.renameChallenge(settings.challengeId, it) },
+                onRenameTask = { viewModel.renameTask(settings.taskId, it) },
+                onColor = { viewModel.setColor(settings.challengeId, it) },
+                onEditTimes = if (target.row.editable) ({ sheet = SheetTarget.Edit(target.row) }) else null,
+                onDismiss = { sheet = null },
+            )
+        }
         is SheetTarget.Edit -> EntrySheet(
             title = "Edit entry",
             initial = remember(target) { editEntryDraft(target.row) },
@@ -545,46 +575,118 @@ private fun dayLabel(date: LocalDate, today: LocalDate): String = when (date) {
 private fun DayCard(
     day: TimeLogDay<TrackerEntry>,
     today: LocalDate,
+    expanded: Set<String>,
+    onToggle: (String) -> Unit,
     onContinue: (TrackerEntry) -> Unit,
+    onOpen: (TrackerEntry) -> Unit,
     onEdit: (TrackerEntry) -> Unit,
     onDelete: (TrackerEntry) -> Unit,
 ) {
+    val divider = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
     TrackerCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(dayLabel(day.date, today), modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
             Text("Total ${formatDuration(day.totalMillis)}", style = MaterialTheme.typography.labelLarge)
         }
-        day.items.forEachIndexed { index, row ->
-            if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            EntryRow(row, onContinue = { onContinue(row) }, onEdit = { onEdit(row) }, onDelete = { onDelete(row) })
+        groupEntries(day.items).forEachIndexed { index, group ->
+            if (index > 0) HorizontalDivider(color = divider)
+            if (group.count == 1) {
+                val row = group.latest
+                EntryRow(row, onOpen = { onOpen(row) }, onContinue = { onContinue(row) }, onEdit = { onEdit(row) }, onDelete = { onDelete(row) })
+            } else {
+                val id = "${day.date}|${group.key}"
+                val open = id in expanded
+                GroupRow(group, open = open, onToggle = { onToggle(id) }, onOpen = { onOpen(group.latest) }, onContinue = { onContinue(group.latest) })
+                if (open) {
+                    group.entries.forEach { row ->
+                        HorizontalDivider(color = divider, modifier = Modifier.padding(start = 24.dp))
+                        EntryRow(
+                            row,
+                            onOpen = { onOpen(row) },
+                            onContinue = { onContinue(row) },
+                            onEdit = { onEdit(row) },
+                            onDelete = { onDelete(row) },
+                            modifier = Modifier.padding(start = 24.dp),
+                            nested = true,
+                        )
+                    }
+                }
+            }
         }
     }
 }
 
+/** "9:05 – 17:30 · 1h 15m", or "Logged · 30m" for typed-in minutes, which have no time of day. */
+private fun timesText(hasTimeOfDay: Boolean, startedAt: Long, endedAt: Long, millis: Long): String =
+    if (hasTimeOfDay) "${formatClockTime(startedAt)} – ${formatClockTime(endedAt)} · ${formatDuration(millis)}" else "Logged · ${formatDuration(millis)}"
+
+/**
+ * One time entry. Tapping the text opens [onOpen] (the challenge and task settings). [nested] is a
+ * single entry inside an opened group: it only shows its times, the group row shows the rest.
+ */
 @Composable
-private fun EntryRow(row: TrackerEntry, onContinue: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(row.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            ChallengeChip(row.task)
+private fun EntryRow(
+    row: TrackerEntry,
+    onOpen: () -> Unit,
+    onContinue: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+    nested: Boolean = false,
+) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(modifier = Modifier.weight(1f).clickable(onClick = onOpen), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (!nested) {
+                Text(row.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ChallengeChip(row.task)
+            }
             Text(
-                // Typed-in minutes have no time of day, so no made-up clock times.
-                if (row.entry.hasTimeOfDay) {
-                    "${formatClockTime(row.entry.startedAt)} – ${formatClockTime(row.endedAt)} · ${formatDuration(row.entry.durationMillis)}"
-                } else {
-                    "Logged · ${formatDuration(row.entry.durationMillis)}"
-                },
-                style = MaterialTheme.typography.labelSmall,
+                timesText(row.entry.hasTimeOfDay, row.entry.startedAt, row.endedAt, row.entry.durationMillis),
+                style = if (nested) MaterialTheme.typography.bodySmall else MaterialTheme.typography.labelSmall,
             )
         }
-        IconButton(onClick = onContinue, enabled = row.canContinue, modifier = Modifier.size(36.dp)) {
-            Icon(PhosphorIcons.Regular.Play, contentDescription = "Continue", modifier = Modifier.size(18.dp))
+        if (!nested) {
+            IconButton(onClick = onContinue, enabled = row.canContinue, modifier = Modifier.size(36.dp)) {
+                Icon(PhosphorIcons.Regular.Play, contentDescription = "Continue", modifier = Modifier.size(18.dp))
+            }
         }
         IconButton(onClick = onEdit, enabled = row.editable, modifier = Modifier.size(36.dp)) {
             Icon(PhosphorIcons.Regular.PencilSimple, contentDescription = "Edit entry", modifier = Modifier.size(18.dp))
         }
-        IconButton(onClick = onDelete, enabled = row.editable, modifier = Modifier.size(36.dp)) {
+        IconButton(onClick = onDelete, enabled = row.deletable, modifier = Modifier.size(36.dp)) {
             Icon(PhosphorIcons.Regular.Trash, contentDescription = "Delete entry", modifier = Modifier.size(18.dp))
+        }
+    }
+}
+
+/** Several entries of the same task on one day, as one row with their count, total and an arrow to open them. */
+@Composable
+private fun GroupRow(group: TrackerGroup, open: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, onContinue: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Surface(
+            onClick = onToggle,
+            shape = RoundedCornerShape(6.dp),
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+            modifier = Modifier.size(28.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text("${group.count}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Column(modifier = Modifier.weight(1f).clickable(onClick = onOpen).padding(start = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(group.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            ChallengeChip(group.task)
+            Text(timesText(group.hasTimeOfDay, group.startedAt, group.endedAt, group.totalMillis), style = MaterialTheme.typography.labelSmall)
+        }
+        IconButton(onClick = onContinue, enabled = group.latest.canContinue, modifier = Modifier.size(36.dp)) {
+            Icon(PhosphorIcons.Regular.Play, contentDescription = "Continue", modifier = Modifier.size(18.dp))
+        }
+        IconButton(onClick = onToggle, modifier = Modifier.size(36.dp)) {
+            Icon(
+                if (open) PhosphorIcons.Regular.CaretUp else PhosphorIcons.Regular.CaretDown,
+                contentDescription = if (open) "Hide the ${group.count} entries" else "Show the ${group.count} entries",
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }

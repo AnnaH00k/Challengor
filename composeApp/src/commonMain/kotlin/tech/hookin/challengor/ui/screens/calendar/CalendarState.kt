@@ -13,6 +13,7 @@ import tech.hookin.challengor.data.LocalState
 import tech.hookin.challengor.data.calendarEventsOf
 import tech.hookin.challengor.data.challenge
 import tech.hookin.challengor.data.tasksOf
+import tech.hookin.challengor.data.canDeleteTimeEntry
 import tech.hookin.challengor.data.canEditTimeEntry
 import tech.hookin.challengor.data.runningTimerOf
 import tech.hookin.challengor.data.timeEntriesOfUser
@@ -70,8 +71,10 @@ data class TrackedBlock(
     /** The task it counts for, `null` for time without a challenge. */
     val task: TrackerTask?,
     val running: Boolean,
-    /** It can still be changed or deleted (its day isn't locked). */
+    /** It can still be changed (its day isn't locked). */
     val editable: Boolean,
+    /** It can be deleted, also when its day is locked. */
+    val deletable: Boolean = editable,
 ) {
     /** The task, or what was typed for time without a challenge. */
     val title: String get() = task?.title ?: entry.description.ifBlank { NO_CHALLENGE_TITLE }
@@ -243,7 +246,7 @@ fun LocalState.trackedBlocksOf(
         if (participationId != null && taskId != null) lookup.taskOf(participationId, taskId) else null
 
     val entries = timeEntriesOfUser(userId).filter { it.hasTimeOfDay }.map { entry ->
-        TrackedBlock(entry, taskOf(entry.participationId, entry.taskTemplateId), running = false, editable = canEditTimeEntry(entry, userId, today, nowMillis))
+        TrackedBlock(entry, taskOf(entry.participationId, entry.taskTemplateId), running = false, editable = canEditTimeEntry(entry, userId, today, nowMillis), deletable = canDeleteTimeEntry(entry, userId, nowMillis))
     }
     val running = runningTimerOf(userId)?.let { timer ->
         val entry = TimeEntry(

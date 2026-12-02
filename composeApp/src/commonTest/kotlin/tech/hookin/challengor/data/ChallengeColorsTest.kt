@@ -5,7 +5,9 @@ import tech.hookin.challengor.domain.ChallengeDraft
 import tech.hookin.challengor.domain.TaskDraft
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.Timing
+import androidx.compose.ui.graphics.Color
 import tech.hookin.challengor.ui.theme.ChallengePalette
+import tech.hookin.challengor.ui.theme.challengeColor
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -60,5 +62,15 @@ class ChallengeColorsTest {
         val map = colors()
         assertEquals(CHALLENGE_COLOR_COUNT, all.take(CHALLENGE_COLOR_COUNT).map { map.getValue(it.id) }.toSet().size)
         assertEquals(0, map.getValue(all[CHALLENGE_COLOR_COUNT].id))
+    }
+
+    @Test
+    fun aCustomColourIsKeptAsItIs() {
+        val run = challenge("Run")
+        val read = challenge("Read")
+        val custom = 0xFF3F6C9E.toInt()
+        app.challenges.setColor(anna.id, run.id, custom)
+        assertEquals(mapOf(run.id to custom, read.id to 0), colors())
+        assertEquals(Color(0xFF3F6C9E), challengeColor(custom))
     }
 }

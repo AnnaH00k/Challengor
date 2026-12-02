@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.data.AppContainer
+import tech.hookin.challengor.data.challenge
+import tech.hookin.challengor.data.challengeColorsOf
 import tech.hookin.challengor.data.timeEntryProblem
 import tech.hookin.challengor.ui.WhileShown
 import tech.hookin.challengor.ui.uiStateOf
@@ -21,11 +23,11 @@ class TrackerViewModel(
     private val container: AppContainer,
     private val userId: String,
 ) : ViewModel() {
-    private val dayLimit = MutableStateFlow(TRACKER_DAYS_PAGE)
+    private val weeks = MutableStateFlow(TRACKER_WEEKS_PAGE)
 
     val uiState = uiStateOf(
-        combine(container.store.state, dayLimit) { state, limit -> state.trackerUiState(userId, container.clock.today(), now(), limit) },
-        container.store.current.trackerUiState(userId, container.clock.today(), now(), dayLimit.value),
+        combine(container.store.state, weeks) { state, shown -> state.trackerUiState(userId, container.clock.today(), now(), shown) },
+        container.store.current.trackerUiState(userId, container.clock.today(), now(), weeks.value),
     )
 
     /** The tracker's switches; only followed while the "Manage tasks" sheet shows. */
@@ -116,7 +118,34 @@ class TrackerViewModel(
             userId, task?.participationId, task?.taskId, date, startedAt, durationMillis, description,
         ) != null
 
-    fun showOlder() = dayLimit.update { it + TRACKER_DAYS_PAGE }
+    /** What the settings sheet of an entry of [task] shows, read fresh from the store. */
+    fun settingsOf(task: TrackerTask): EntrySettings? {
+        val state = container.store.current
+        val challenge = state.challenge(task.challengeId) ?: return null
+        val template = state.tasks.find { it.id == task.taskId && !it.deleted }
+        return EntrySettings(
+            challengeId = challenge.id,
+            challengeTitle = challenge.title,
+            taskId = task.taskId,
+            taskTitle = template?.title,
+            trackingOnly = challenge.trackingOnly,
+            canRename = challenge.creatorId == userId && !challenge.personal,
+            pickedColor = state.participations
+                .filter { it.userId == userId && it.challengeId == challenge.id && it.colorIndex != null }
+                .maxByOrNull { it.joinedAt }?.colorIndex,
+            colorIndex = state.challengeColorsOf(userId)[challenge.id] ?: 0,
+        )
+    }
+
+    fun renameChallenge(challengeId: String, title: String): Boolean = container.challenges.renameChallenge(userId, challengeId, title)
+
+    fun renameTask(taskId: String, title: String): Boolean = container.challenges.renameTask(userId, taskId, title)
+
+    /** The user's own colour for a challenge: a palette index, a custom ARGB colour (negative) or `null` = automatic. */
+    fun setColor(challengeId: String, colorIndex: Int?) = container.challenges.setColor(userId, challengeId, colorIndex)
+
+    /** Shows two more weeks of older entries. */
+    fun showOlder() = weeks.update { it + TRACKER_WEEKS_PAGE }
 }
 
 /**

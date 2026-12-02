@@ -24,8 +24,12 @@ val ChallengePalette: List<Color> = listOf(
     Color(0xFF8E7CC3), // lavender
 )
 
-/** The colour at [index], wrapping around when there are more challenges than colours. */
-fun challengeColor(index: Int): Color = ChallengePalette[index.mod(ChallengePalette.size)]
+/**
+ * The colour at [index], wrapping around when there are more challenges than colours. A negative
+ * [index] is a colour the user mixed themselves, stored as its ARGB value (see `ColorPicker.kt`).
+ */
+fun challengeColor(index: Int): Color =
+    if (index < 0) Color(index) else ChallengePalette[index.mod(ChallengePalette.size)]
 
 /** Time tracked without a challenge. */
 val NoChallengeColor: Color

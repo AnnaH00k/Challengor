@@ -245,6 +245,7 @@ private fun CalendarView(userId: String, modifier: Modifier = Modifier) {
                 timeZone = state.timeZone,
                 onStop = if (block.running) ({ viewModel.stopTimer(); tracked = null }) else null,
                 onDismiss = { tracked = null },
+                onDelete = if (block.deletable && !block.running) ({ viewModel.deleteEntry(block.entry.id); tracked = null }) else null,
             )
         }
     }

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,6 +47,8 @@ internal fun TrackedEntrySheet(
     timeZone: TimeZone,
     onStop: (() -> Unit)?,
     onDismiss: () -> Unit,
+    /** Deletes the entry; offered for locked days too. */
+    onDelete: (() -> Unit)? = null,
 ) {
     val end = block.endMillis(nowMillis)
     val from = Instant.fromEpochMilliseconds(block.startMillis).toLocalDateTime(timeZone)
@@ -77,6 +80,10 @@ internal fun TrackedEntrySheet(
                 else -> Text("This day can't be changed anymore.", style = MaterialTheme.typography.labelMedium)
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (onDelete != null) {
+                    TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                    Spacer(Modifier.weight(1f))
+                }
                 TextButton(onClick = onDismiss) { Text("Close") }
                 if (onStop != null) {
                     Button(

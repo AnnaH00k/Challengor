@@ -142,6 +142,8 @@ classDiagram
   „Repeating tasks“ an Plan-Tagen.
 - Task-Arten: **Checkbox** (`target == null`), **messbar** (`target` + `unit`, z. B. 1000 words),
   **zeitbasiert** (`timed = true`, `target` in Minuten, Menge = Summe der `TimeEntry`s des Tages).
+- `Participation.colorIndex`: `null` = automatische Farbe, `0…11` = Farbe aus der Palette, **negativ** = eigene
+  Farbe als ARGB-Wert (z. B. `0xFF3F6C9E`; ein deckender ARGB-Wert ist als `Int` immer negativ).
 - Persönliche „Everyday“-Tasks sind eine versteckte Challenge mit `personal = true` und `Timing.Ongoing`
   (läuft bis `ONGOING_END = 9999-12-31`).
 

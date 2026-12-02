@@ -214,6 +214,42 @@ class ChallengeRepository(
     }
 
     /**
+     * Renames a challenge, e.g. from a tracker entry. Only its creator may, also once it has ended.
+     * Returns `false` if not allowed or [title] is blank.
+     */
+    fun renameChallenge(userId: String, challengeId: String, title: String): Boolean {
+        val name = projectTaskName(title)
+        if (name.isEmpty()) return false
+        val old = store.current.challenge(challengeId)?.takeIf { it.creatorId == userId && !it.personal } ?: return false
+        if (old.title == name) return true
+        val now = clock.nowMillis()
+        store.update { state ->
+            state.copy(challenges = state.challenges.map { if (it.id == challengeId) it.copy(title = name, updatedAt = now) else it })
+        }
+        return true
+    }
+
+    /**
+     * Renames a task of a challenge [userId] created, also once it is done or the challenge has ended.
+     * Returns `false` if not allowed, [title] is blank, or (in a tracking-only project, where the name is
+     * what entries are found by) another task of the project already has that name.
+     */
+    fun renameTask(userId: String, taskId: String, title: String): Boolean {
+        val name = projectTaskName(title)
+        if (name.isEmpty()) return false
+        val state = store.current
+        val task = state.tasks.find { it.id == taskId && !it.deleted } ?: return false
+        val challenge = state.challenge(task.challengeId)?.takeIf { it.creatorId == userId && !it.personal } ?: return false
+        if (task.title == name) return true
+        if (challenge.trackingOnly && state.tasksOf(challenge.id).any { it.id != taskId && it.title.equals(name, ignoreCase = true) }) return false
+        val now = clock.nowMillis()
+        store.update { current ->
+            current.copy(tasks = current.tasks.map { if (it.id == taskId) it.copy(title = name, updatedAt = now) else it })
+        }
+        return true
+    }
+
+    /**
      * Switches a challenge off (or on again) in [userId]'s tracker: its tasks aren't offered for timing.
      * Its tracked time still counts everywhere. Applies to all their runs of the challenge, like [setColor].
      */
@@ -578,13 +614,13 @@ class ChallengeRepository(
         return entry
     }
 
-    /** Removes a time entry, e.g. a timer that was left running by mistake. */
+    /**
+     * Removes a time entry, e.g. a timer that was left running by mistake. Any day can be cleaned up,
+     * also of a challenge that has ended or was left; a timed task's logged minutes follow.
+     */
     fun deleteTimeEntry(entryId: String): Boolean {
         val entry = store.current.timeEntries.find { it.id == entryId && !it.deleted } ?: return false
-        if (entry.isAssigned) {
-            val participation = store.current.participations.find { it.id == entry.participationId } ?: return false
-            if (!canEditDay(participation, entry.date, clock.today())) return false
-        }
+        if (entry.isAssigned && store.current.participations.none { it.id == entry.participationId }) return false
         val now = clock.nowMillis()
         store.update { state ->
             state.copy(timeEntries = state.timeEntries.map { if (it.id == entryId) it.copy(deleted = true, updatedAt = now) else it })

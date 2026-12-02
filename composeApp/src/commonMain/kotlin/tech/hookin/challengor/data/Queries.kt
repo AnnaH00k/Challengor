@@ -165,6 +165,16 @@ fun LocalState.canEditTimeEntry(entry: TimeEntry, userId: String, today: LocalDa
     return canEditDay(participation, entry.date, today)
 }
 
+/**
+ * Whether [userId] may delete [entry] at [now]: any finished entry of their own, also of a challenge
+ * that has ended or that they left (unlike [canEditTimeEntry], which follows the day rules).
+ */
+fun LocalState.canDeleteTimeEntry(entry: TimeEntry, userId: String, now: Long): Boolean {
+    if (entry.deleted || entry.startedAt + entry.durationMillis > now) return false
+    if (!entry.isAssigned) return entry.userId == userId
+    return index.participationsById[entry.participationId]?.userId == userId
+}
+
 /** Non-deleted time entries of one task on one day, oldest first. */
 fun LocalState.timeEntriesOf(participationId: String, taskId: String, date: LocalDate): List<TimeEntry> =
     timeEntries
