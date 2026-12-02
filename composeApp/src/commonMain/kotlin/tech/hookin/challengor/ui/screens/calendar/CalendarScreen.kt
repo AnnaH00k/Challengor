@@ -2,6 +2,7 @@
 
 package tech.hookin.challengor.ui.screens.calendar
 
+import tech.hookin.challengor.ui.theme.PlainBackdrop
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -68,6 +69,8 @@ enum class CalendarTabMode(val label: String) {
 @Composable
 fun CalendarScreen(userId: String, onOpenTimeStats: () -> Unit, modifier: Modifier = Modifier) {
     val container = LocalAppContainer.current
+    // Patterns and animations behind the busy calendar grid would only distract.
+    PlainBackdrop()
     // Kept across recreation; debug screenshots of the tracker start there.
     var mode by rememberSaveable { mutableStateOf(if (DemoLaunch.route == ScreenshotRoute.TRACKER) CalendarTabMode.TRACKER else CalendarTabMode.CALENDAR) }
     Column(modifier = modifier.fillMaxSize()) {

@@ -12,6 +12,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -38,6 +43,30 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
+/** Backdrops drawn in code or animated; [PlainBackdrop] hides these. */
+private val DrawnBackdrops = setOf(Backdrop.RAINBOW, Backdrop.OCEAN, Backdrop.WINTER, Backdrop.FLOWER, Backdrop.WOOD, Backdrop.JUNGLE)
+
+/** Lets a screen ask for a calm page while it is shown, see [PlainBackdrop]. */
+@Stable
+class BackdropState {
+    var plain by mutableStateOf(false)
+}
+
+val LocalBackdropState = staticCompositionLocalOf { BackdropState() }
+
+/**
+ * Put on a busy screen (e.g. the calendar): while it is shown, drawn and animated backdrops
+ * (rainbow, waves, snow, flowers, wood, leaves) give way to the plain page colour. Photos stay.
+ */
+@Composable
+fun PlainBackdrop() {
+    val state = LocalBackdropState.current
+    DisposableEffect(state) {
+        state.plain = true
+        onDispose { state.plain = false }
+    }
+}
+
 /**
  * The page behind every screen: the theme's solid page colour, plus its pattern or photo if it has one.
  * Photos get a see-through layer of the page colour on top, so text on the page stays readable.
@@ -46,8 +75,10 @@ import kotlin.random.Random
 fun ThemeBackdrop(modifier: Modifier = Modifier) {
     val spec = LocalThemeSpec.current
     val page = spec.pageColor
+    val plain = LocalBackdropState.current.plain
+    val backdrop = if (plain && spec.backdrop in DrawnBackdrops) Backdrop.NONE else spec.backdrop
     Box(modifier.background(page)) {
-        when (spec.backdrop) {
+        when (backdrop) {
             Backdrop.NONE -> Unit
             Backdrop.RAINBOW -> RainbowFade(page)
             Backdrop.OCEAN -> Canvas(Modifier.fillMaxSize()) { drawOcean(page) }

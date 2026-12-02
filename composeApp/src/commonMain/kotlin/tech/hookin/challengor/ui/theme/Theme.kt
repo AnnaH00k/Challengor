@@ -23,7 +23,8 @@ fun ChallengorTheme(
     content: @Composable () -> Unit,
 ) {
     val spec = remember(theme, custom) { theme.spec(custom) }
-    CompositionLocalProvider(LocalThemeSpec provides spec) {
+    val backdropState = remember { BackdropState() }
+    CompositionLocalProvider(LocalThemeSpec provides spec, LocalBackdropState provides backdropState) {
         MaterialTheme(
             colorScheme = spec.page,
             content = content,
