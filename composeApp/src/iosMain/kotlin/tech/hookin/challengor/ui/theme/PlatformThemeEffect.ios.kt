@@ -15,19 +15,18 @@ import platform.UIKit.UIWindowScene
 import platform.UIKit.alternateIconName
 import platform.UIKit.setAlternateIconName
 import platform.UIKit.supportsAlternateIcons
-import tech.hookin.challengor.data.AppTheme
 import kotlin.coroutines.resume
 
 /** Alternate icon declared in the asset catalog (`AppIconLight.appiconset`, `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`). */
 private const val LIGHT_ICON = "AppIconLight"
 
 @Composable
-actual fun PlatformThemeEffect(theme: AppTheme) {
-    LaunchedEffect(theme) {
-        applyInterfaceStyle(theme)
+actual fun PlatformThemeEffect(lightPage: Boolean) {
+    LaunchedEffect(lightPage) {
+        applyInterfaceStyle(lightPage)
         // iOS cancels icon changes unless the app is in the foreground (e.g. during launch).
         awaitAppActive()
-        applyAppIcon(theme)
+        applyAppIcon(lightPage)
     }
 }
 
@@ -38,11 +37,11 @@ actual fun SheetSystemBarsEffect() {
 
 /**
  * Pins the windows to light or dark mode to match the app theme, so the status bar
- * shows dark icons on the sage theme and light icons on the forest theme,
+ * shows dark icons on themes with a light page and light icons on dark ones,
  * whatever the phone's own appearance setting is.
  */
-private fun applyInterfaceStyle(theme: AppTheme) {
-    val style = if (theme == AppTheme.LIGHT) UIUserInterfaceStyle.UIUserInterfaceStyleLight
+private fun applyInterfaceStyle(lightPage: Boolean) {
+    val style = if (lightPage) UIUserInterfaceStyle.UIUserInterfaceStyleLight
     else UIUserInterfaceStyle.UIUserInterfaceStyleDark
     UIApplication.sharedApplication.connectedScenes
         .filterIsInstance<UIWindowScene>()
@@ -69,14 +68,14 @@ private suspend fun awaitAppActive() {
 }
 
 /**
- * Shows the home-screen icon matching [theme]: the light alternate icon for the sage theme,
+ * Shows the home-screen icon matching the theme: the light alternate icon when [lightPage],
  * the primary (forest) icon otherwise. Does nothing if the right icon is already set,
  * so iOS only shows its "icon changed" notice when the theme actually switches.
  */
-private fun applyAppIcon(theme: AppTheme) {
+private fun applyAppIcon(lightPage: Boolean) {
     val app = UIApplication.sharedApplication
     if (!app.supportsAlternateIcons) return
-    val wanted = if (theme == AppTheme.LIGHT) LIGHT_ICON else null
+    val wanted = if (lightPage) LIGHT_ICON else null
     if (app.alternateIconName == wanted) return
     app.setAlternateIconName(wanted) { error ->
         if (error != null) log("could not change app icon: ${error.localizedDescription}")

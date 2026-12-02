@@ -1,10 +1,9 @@
 package tech.hookin.challengor.ui.theme
 
 import androidx.compose.runtime.Composable
-import tech.hookin.challengor.data.AppTheme
 
 @Composable
-actual fun PlatformThemeEffect(theme: AppTheme) {
+actual fun PlatformThemeEffect(lightPage: Boolean) {
     // Nothing to adjust outside the app's own content on this platform.
 }
 

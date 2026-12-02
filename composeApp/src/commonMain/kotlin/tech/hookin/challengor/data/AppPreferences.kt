@@ -5,10 +5,45 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
+import kotlin.math.pow
 import tech.hookin.challengor.notifications.NotificationSettings
 
-/** DARK: forest page, sage cards. LIGHT: sage page, forest cards. UNDERGROUND ("Shadowy underground"): darker page, forest cards. */
-enum class AppTheme { DARK, LIGHT, UNDERGROUND }
+/**
+ * The look the user picked. DARK: forest page, sage cards. LIGHT: sage page, forest cards.
+ * UNDERGROUND ("Shadowy underground"): darker page, forest cards. The others are described in `ThemeSpecs.kt`;
+ * CUSTOM uses the user's own [CustomThemeColors]. Stored by name, so only add entries, never rename them.
+ */
+enum class AppTheme {
+    DARK, LIGHT, UNDERGROUND,
+    MINIMAL_WHITE, BLACK, PINK, RAINBOW, OCEAN, WINTER, FLOWER, WOOD, JUNGLE,
+    DARK_ACADEMIA, WHISKY_ROOM, REALISM,
+    CUSTOM,
+}
+
+/** The user's own colours for [AppTheme.CUSTOM], as ARGB ints. */
+@Serializable
+data class CustomThemeColors(
+    val page: Int = 0xFF2B2D42.toInt(),
+    val card: Int = 0xFFEDF2F4.toInt(),
+    val accent: Int = 0xFFEF233C.toInt(),
+)
+
+/** Whether [theme] has a light page, so the status bar and the logo need dark drawings. */
+fun isLightPage(theme: AppTheme, custom: CustomThemeColors): Boolean = when (theme) {
+    AppTheme.LIGHT, AppTheme.MINIMAL_WHITE, AppTheme.PINK, AppTheme.WINTER, AppTheme.FLOWER, AppTheme.REALISM -> true
+    AppTheme.CUSTOM -> relativeLuminance(custom.page) > 0.4f
+    else -> false
+}
+
+/** WCAG relative luminance of an ARGB colour, 0 (black) to 1 (white). */
+fun relativeLuminance(argb: Int): Float {
+    fun channel(shift: Int): Double {
+        val c = ((argb shr shift) and 0xFF) / 255.0
+        return if (c <= 0.03928) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+    }
+    return (0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)).toFloat()
+}
 
 /** Device-wide app settings, independent of who is logged in. */
 class AppPreferences(private val settings: Settings) {
@@ -23,6 +58,18 @@ class AppPreferences(private val settings: Settings) {
     fun setTheme(theme: AppTheme) {
         settings.putString(KEY_THEME, theme.name)
         _theme.value = theme
+    }
+
+    private val _customTheme = MutableStateFlow(
+        JsonSettingsStore(settings).load<CustomThemeColors>(KEY_CUSTOM_THEME) ?: CustomThemeColors(),
+    )
+
+    /** The colours of [AppTheme.CUSTOM]; kept when another theme is picked. */
+    val customTheme: StateFlow<CustomThemeColors> = _customTheme.asStateFlow()
+
+    fun setCustomTheme(colors: CustomThemeColors) {
+        JsonSettingsStore(settings).save(KEY_CUSTOM_THEME, colors)
+        _customTheme.value = colors
     }
 
     private val _todayAdFreeOn = MutableStateFlow(
@@ -117,6 +164,7 @@ class AppPreferences(private val settings: Settings) {
 
     private companion object {
         const val KEY_THEME = "theme"
+        const val KEY_CUSTOM_THEME = "custom_theme"
         const val KEY_TODAY_AD_FREE_ON = "today_ad_free_on"
         const val KEY_SEEN_BADGES_PREFIX = "seen_badges_"
         const val KEY_NOTIFICATIONS = "notifications"

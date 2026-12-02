@@ -3,51 +3,15 @@ package tech.hookin.challengor.ui.theme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import tech.hookin.challengor.data.AppTheme
-
-/** Shadow colours and strengths for the raised look, per theme. */
-private class NeumorphicColors(
-    val rim: Color,
-    val rimAlpha: Float,
-    val highlight: Color,
-    val highlightAlpha: Float,
-    val shadow: Color,
-    val shadowAlpha: Float,
-)
-
-private val DarkNeumorphic = NeumorphicColors(
-    rim = ChallengorColors.NearBlack, rimAlpha = 0.7f,
-    highlight = ChallengorColors.ForestLighter, highlightAlpha = 0.6f,
-    shadow = ChallengorColors.NearBlack, shadowAlpha = 0.85f,
-)
-
-private val LightNeumorphic = NeumorphicColors(
-    rim = ChallengorColors.ForestGreen, rimAlpha = 0.25f,
-    highlight = lerp(ChallengorColors.Sage, ChallengorColors.White, 0.6f), highlightAlpha = 0.8f,
-    shadow = ChallengorColors.ForestGreen, shadowAlpha = 0.35f,
-)
-
-/** Like the dark one, but with a softer top-left glow so it doesn't shine on the darker page. */
-private val UndergroundNeumorphic = NeumorphicColors(
-    rim = ChallengorColors.NearBlack, rimAlpha = 0.7f,
-    highlight = ChallengorColors.ForestLight, highlightAlpha = 0.3f,
-    shadow = ChallengorColors.NearBlack, shadowAlpha = 0.85f,
-)
 
 private val neumorphicColors: NeumorphicColors
-    @Composable get() = when (LocalAppTheme.current) {
-        AppTheme.DARK -> DarkNeumorphic
-        AppTheme.LIGHT -> LightNeumorphic
-        AppTheme.UNDERGROUND -> UndergroundNeumorphic
-    }
+    @Composable get() = LocalThemeSpec.current.shadows
 
 /**
  * Soft "raised" look for cards. Layers, bottom to top:
@@ -59,6 +23,7 @@ private val neumorphicColors: NeumorphicColors
 @Composable
 fun Modifier.neumorphic(shape: Shape, elevation: Dp = 6.dp): Modifier {
     val colors = neumorphicColors
+    val offset = elevation / 2 * colors.depth
     return this
         .dropShadow(
             shape,
@@ -69,16 +34,16 @@ fun Modifier.neumorphic(shape: Shape, elevation: Dp = 6.dp): Modifier {
             Shadow(
                 radius = elevation * 2,
                 color = colors.highlight,
-                offset = DpOffset(-elevation / 2, -elevation / 2),
+                offset = DpOffset(-offset, -offset),
                 alpha = colors.highlightAlpha,
             ),
         )
         .dropShadow(
             shape,
             Shadow(
-                radius = elevation * 2,
+                radius = elevation * 2 * colors.depth,
                 color = colors.shadow,
-                offset = DpOffset(elevation / 2, elevation / 2),
+                offset = DpOffset(offset, offset),
                 alpha = colors.shadowAlpha,
             ),
         )

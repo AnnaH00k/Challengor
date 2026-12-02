@@ -10,9 +10,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,7 +20,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
@@ -36,6 +32,7 @@ import com.adamglin.phosphoricons.regular.ShieldCheck
 import com.adamglin.phosphoricons.regular.Trash
 import com.adamglin.phosphoricons.regular.UploadSimple
 import tech.hookin.challengor.data.AppTheme
+import tech.hookin.challengor.data.CustomThemeColors
 import tech.hookin.challengor.data.BackupImport
 import tech.hookin.challengor.data.FileKind
 import tech.hookin.challengor.notifications.rememberNotificationPermission
@@ -89,6 +86,7 @@ class SettingsActions(
     /** Returns `false` if the name can't be used. */
     val onRename: (String) -> Boolean,
     val onThemeChange: (AppTheme) -> Unit,
+    val onCustomThemeChange: (CustomThemeColors) -> Unit,
     /** All local data as file content. */
     val onExportBackup: () -> String,
     /** Checks and restores a backup and says what happened. */
@@ -108,6 +106,7 @@ class SettingsActions(
 fun SettingsScreen(
     viewModel: ProfileViewModel,
     theme: AppTheme,
+    customTheme: CustomThemeColors,
     actions: SettingsActions,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -173,7 +172,9 @@ fun SettingsScreen(
                     }
                 }
 
-                SettingsSection.APPEARANCE -> item(key = "theme") { ThemeSetting(theme, actions.onThemeChange) }
+                SettingsSection.APPEARANCE -> item(key = "theme") {
+                    ThemeSetting(theme, customTheme, actions.onThemeChange, actions.onCustomThemeChange)
+                }
 
                 SettingsSection.NOTIFICATIONS -> item(key = "notifications") { NotificationSettingsSection() }
 
@@ -333,34 +334,4 @@ private fun DeleteDataDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
-}
-
-@Composable
-private fun ThemeSetting(theme: AppTheme, onThemeChange: (AppTheme) -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Theme", style = MaterialTheme.typography.bodyLarge)
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            AppTheme.entries.forEachIndexed { index, entry ->
-                SegmentedButton(
-                    selected = theme == entry,
-                    onClick = { onThemeChange(entry) },
-                    shape = SegmentedButtonDefaults.itemShape(index, AppTheme.entries.size),
-                    icon = {},
-                    colors = SegmentedButtonDefaults.colors(
-                        activeContainerColor = MaterialTheme.colorScheme.primary,
-                        activeContentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                ) {
-                    Text(
-                        when (entry) {
-                            AppTheme.DARK -> "Dark"
-                            AppTheme.LIGHT -> "Light"
-                            AppTheme.UNDERGROUND -> "Shadowy underground"
-                        },
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            }
-        }
-    }
 }

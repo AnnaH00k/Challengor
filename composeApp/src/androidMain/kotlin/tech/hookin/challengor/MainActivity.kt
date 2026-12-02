@@ -28,13 +28,14 @@ import tech.hookin.challengor.ui.navigation.ScreenshotRoute
 import tech.hookin.challengor.notifications.AndroidNotifications
 import tech.hookin.challengor.ui.navigation.AppLinks
 import tech.hookin.challengor.ui.theme.applySystemBars
+import tech.hookin.challengor.data.isLightPage
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         initAppContext(this)
         FileKit.init(this) // file picker and share sheet for import / export
         // Right system bar icons from the first frame; PlatformThemeEffect updates them when the theme changes.
-        applySystemBars(storedTheme())
+        applySystemBars(storedLightPage())
         super.onCreate(savedInstanceState)
 
         val demo = if (savedInstanceState == null) demoOptions() else null
@@ -92,8 +93,11 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         // Swap the home-screen icon only while the app is in the background,
         // since the launcher may restart the app when it changes.
-        applyLauncherIcon(this, storedTheme())
+        applyLauncherIcon(this, storedLightPage())
     }
 
-    private fun storedTheme() = AppPreferences(provideSettings()).theme.value
+    private fun storedLightPage(): Boolean {
+        val preferences = AppPreferences(provideSettings())
+        return isLightPage(preferences.theme.value, preferences.customTheme.value)
+    }
 }

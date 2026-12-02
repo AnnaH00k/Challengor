@@ -29,6 +29,8 @@ data class BackupFile(
     val exportedAt: Long,
     val state: LocalState,
     val theme: AppTheme,
+    /** The own colours of [AppTheme.CUSTOM]; missing in backups from before custom themes. */
+    val customTheme: CustomThemeColors? = null,
 ) {
     companion object {
         const val FORMAT = "challengor-backup"
@@ -166,6 +168,7 @@ class TransferRepository(
             exportedAt = clock.nowMillis(),
             state = store.current,
             theme = preferences.theme.value,
+            customTheme = preferences.customTheme.value,
         ),
     )
 
@@ -192,6 +195,7 @@ class TransferRepository(
         val now = clock.nowMillis()
         val restored = LocalStore.migrate(sanitized.state, today, now).withoutPersonalChallenges(now)
         store.update { restored.copy(adFreezesSince = restored.adFreezesSince?.let { minOf(it, today) }) }
+        backup.customTheme?.let(preferences::setCustomTheme)
         preferences.setTheme(backup.theme)
         return BackupImport.Restored(sanitized.skipped)
     }

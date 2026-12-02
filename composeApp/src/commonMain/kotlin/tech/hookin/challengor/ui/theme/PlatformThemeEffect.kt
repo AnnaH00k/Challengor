@@ -1,11 +1,12 @@
 package tech.hookin.challengor.ui.theme
 
 import androidx.compose.runtime.Composable
-import tech.hookin.challengor.data.AppTheme
-
-/** Applies [theme] outside the Compose content where the platform needs it, e.g. the system bar icons. */
+/**
+ * Applies the theme outside the Compose content where the platform needs it, e.g. the system bar icons.
+ * [lightPage]: the theme has a light page, so the system needs dark icons and the light app icon.
+ */
 @Composable
-expect fun PlatformThemeEffect(theme: AppTheme)
+expect fun PlatformThemeEffect(lightPage: Boolean)
 
 /**
  * Put inside a bottom sheet: gives the sheet's own window the system bar icons of the app theme.

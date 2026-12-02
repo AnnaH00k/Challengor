@@ -63,7 +63,7 @@ fun EditableAvatar(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .size(26.dp)
-                    .border(2.dp, colors.background, CircleShape),
+                    .border(2.dp, colors.surface, CircleShape),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(PhosphorIcons.Regular.Camera, contentDescription = "Change profile picture", modifier = Modifier.size(14.dp))

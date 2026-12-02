@@ -8,7 +8,7 @@ import androidx.compose.ui.window.application
 import io.github.vinceglb.filekit.FileKit
 import org.jetbrains.compose.resources.painterResource
 import tech.hookin.challengor.data.AppContainer
-import tech.hookin.challengor.data.AppTheme
+import tech.hookin.challengor.data.isLightPage
 import tech.hookin.challengor.resources.Res
 import tech.hookin.challengor.resources.logo_challengor
 import tech.hookin.challengor.resources.logo_challengor_light
@@ -22,11 +22,12 @@ fun main() {
 private fun runApp() = application {
     val container = AppContainer.shared
     val theme by container.preferences.theme.collectAsState()
+    val customTheme by container.preferences.customTheme.collectAsState()
     Window(
         onCloseRequest = ::exitApplication,
         title = "Challengor",
         // The window / taskbar icon follows the chosen theme.
-        icon = painterResource(if (theme == AppTheme.LIGHT) Res.drawable.logo_challengor_light else Res.drawable.logo_challengor),
+        icon = painterResource(if (isLightPage(theme, customTheme)) Res.drawable.logo_challengor_light else Res.drawable.logo_challengor),
     ) {
         App(container = container)
     }

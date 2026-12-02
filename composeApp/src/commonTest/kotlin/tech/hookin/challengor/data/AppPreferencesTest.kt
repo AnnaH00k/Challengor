@@ -36,6 +36,33 @@ class AppPreferencesTest {
     }
 
     @Test
+    fun newThemesAreKeptAcrossRestarts() {
+        AppPreferences(settings).setTheme(AppTheme.JUNGLE)
+        assertEquals(AppTheme.JUNGLE, AppPreferences(settings).theme.value)
+    }
+
+    @Test
+    fun customColoursAreKeptAcrossRestarts() {
+        val colours = CustomThemeColors(page = 0xFF112233.toInt(), card = 0xFFFFEEDD.toInt(), accent = 0xFFFF0066.toInt())
+        AppPreferences(settings).setCustomTheme(colours)
+        assertEquals(colours, AppPreferences(settings).customTheme.value)
+    }
+
+    @Test
+    fun damagedCustomColoursFallBackToTheDefaults() {
+        settings.putString("custom_theme", "not json")
+        assertEquals(CustomThemeColors(), AppPreferences(settings).customTheme.value)
+    }
+
+    @Test
+    fun lightPagesAreRecognised() {
+        assertTrue(isLightPage(AppTheme.WINTER, CustomThemeColors()))
+        assertFalse(isLightPage(AppTheme.OCEAN, CustomThemeColors()))
+        assertTrue(isLightPage(AppTheme.CUSTOM, CustomThemeColors(page = 0xFFFFFFFF.toInt())))
+        assertFalse(isLightPage(AppTheme.CUSTOM, CustomThemeColors(page = 0xFF000000.toInt())))
+    }
+
+    @Test
     fun todayAdFreeLastsOnlyForThatDayAndSurvivesRestarts() {
         val day = LocalDate(2026, 11, 28)
         assertFalse(AppPreferences(settings).isTodayAdFree(day))

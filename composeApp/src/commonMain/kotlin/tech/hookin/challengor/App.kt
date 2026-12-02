@@ -77,6 +77,8 @@ import tech.hookin.challengor.ui.components.AdsStartup
 import tech.hookin.challengor.ui.components.BackTopBar
 import tech.hookin.challengor.ui.theme.ChallengorTheme
 import tech.hookin.challengor.ui.theme.PlatformThemeEffect
+import tech.hookin.challengor.ui.theme.ThemeBackdrop
+import tech.hookin.challengor.data.isLightPage
 import tech.hookin.challengor.ui.utils.ClearFocusOnTapOutside
 
 /**
@@ -101,11 +103,12 @@ fun App(
 @Composable
 private fun AppContent(initialChallengeId: String?, container: AppContainer) {
     val theme by container.preferences.theme.collectAsStateWithLifecycle()
-    PlatformThemeEffect(theme)
+    val customTheme by container.preferences.customTheme.collectAsStateWithLifecycle()
+    PlatformThemeEffect(isLightPage(theme, customTheme))
     AdsStartup() // consent form where needed, then the ads SDK
 
     CompositionLocalProvider(LocalAppContainer provides container) {
-        ChallengorTheme(theme) {
+        ChallengorTheme(theme, customTheme) {
             val user by container.auth.currentUser.collectAsStateWithLifecycle(container.auth.currentUser())
             val navController = rememberNavController()
             var pendingChallengeId by remember { mutableStateOf(initialChallengeId) }
@@ -146,6 +149,8 @@ private fun AppContent(initialChallengeId: String?, container: AppContainer) {
             }
             CompositionLocalProvider(LocalFocusLauncher provides openFocus) {
             ClearFocusOnTapOutside(Modifier.fillMaxSize()) {
+                // The page colour, pattern or photo of the theme, behind every screen.
+                ThemeBackdrop(Modifier.fillMaxSize())
                 NavHost(
                     navController = navController,
                     startDestination = if (user != null) DashboardRoute else WelcomeRoute,
@@ -279,9 +284,11 @@ private fun AppContent(initialChallengeId: String?, container: AppContainer) {
                             SettingsScreen(
                                 viewModel = viewModel { ProfileViewModel(container, me.id, me.id) },
                                 theme = theme,
+                                customTheme = customTheme,
                                 actions = SettingsActions(
                                     onRename = container.auth::rename,
                                     onThemeChange = container.preferences::setTheme,
+                                    onCustomThemeChange = container.preferences::setCustomTheme,
                                     onExportBackup = container.transfer::exportBackup,
                                     onImportBackup = container::importBackup,
                                     onOpenSupport = { navController.navigate(SupportRoute) },

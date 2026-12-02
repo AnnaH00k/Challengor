@@ -96,7 +96,7 @@ private fun TaskItem(task: CalendarTask, actions: DayTaskActions) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
-            .background(colors.background)
+            .background(colors.surface)
             .clickable { actions.onDetails(task) }
             .padding(start = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

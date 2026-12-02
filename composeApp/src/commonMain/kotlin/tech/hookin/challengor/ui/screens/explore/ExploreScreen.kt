@@ -48,7 +48,7 @@ fun ExploreScreen(
 
     val snowing = state.topic.equals("advent", ignoreCase = true)
     // White flakes vanish on a light background, so use a soft icy blue there.
-    val snowColor = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color.White else Color(0xFF8FADCF)
+    val snowColor = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color.White else Color(0xFF8FADCF)
     // The snow itself falls over the whole dashboard; this screen only switches it on.
     val snow = LocalSnow.current
     DisposableEffect(snow, snowing, snowColor) {

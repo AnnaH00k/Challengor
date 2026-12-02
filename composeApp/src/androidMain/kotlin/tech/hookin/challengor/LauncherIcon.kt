@@ -3,25 +3,21 @@ package tech.hookin.challengor
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
-import tech.hookin.challengor.data.AppTheme
 
 /** Launcher entries declared as `<activity-alias>` in the manifest, one per icon. */
 private const val ALIAS_DARK = "tech.hookin.challengor.LauncherDark"
 private const val ALIAS_LIGHT = "tech.hookin.challengor.LauncherLight"
 
 /**
- * Shows the home-screen icon matching [theme] by enabling its launcher alias and
+ * Shows the home-screen icon matching the theme (the light icon when [lightPage]) by enabling its launcher alias and
  * disabling the other one. Does nothing if the right icon is already active.
  *
  * Call it when the app goes to the background: launchers may restart the app
  * when its components change.
  */
-fun applyLauncherIcon(context: Context, theme: AppTheme) {
+fun applyLauncherIcon(context: Context, lightPage: Boolean) {
     val pm = context.packageManager
-    val (wanted, other) = when (theme) {
-        AppTheme.LIGHT -> ALIAS_LIGHT to ALIAS_DARK
-        AppTheme.DARK, AppTheme.UNDERGROUND -> ALIAS_DARK to ALIAS_LIGHT
-    }
+    val (wanted, other) = if (lightPage) ALIAS_LIGHT to ALIAS_DARK else ALIAS_DARK to ALIAS_LIGHT
     val wantedComponent = ComponentName(context, wanted)
     val otherComponent = ComponentName(context, other)
     if (pm.isEnabled(wantedComponent) && !pm.isEnabled(otherComponent)) return

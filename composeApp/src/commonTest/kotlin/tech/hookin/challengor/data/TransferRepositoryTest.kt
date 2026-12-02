@@ -71,6 +71,31 @@ class TransferRepositoryTest {
         assertEquals(AppTheme.LIGHT, fresh.preferences.theme.value)
     }
 
+    @Test
+    fun backupKeepsTheOwnThemeColours() {
+        val (old, _) = containerWithChallenge()
+        val colours = CustomThemeColors(page = 0xFF112233.toInt(), card = 0xFFFFEEDD.toInt(), accent = 0xFFFF0066.toInt())
+        old.preferences.setCustomTheme(colours)
+        old.preferences.setTheme(AppTheme.CUSTOM)
+        val backup = old.transfer.exportBackup()
+
+        val fresh = testContainer()
+        assertEquals(BackupImport.Restored(skipped = 0), fresh.transfer.importBackup(backup))
+        assertEquals(AppTheme.CUSTOM, fresh.preferences.theme.value)
+        assertEquals(colours, fresh.preferences.customTheme.value)
+    }
+
+    @Test
+    fun backupFromBeforeOwnThemeColoursStillLoads() {
+        val (old, _) = containerWithChallenge()
+        val backup = old.transfer.exportBackup().replace(Regex(""","?\s*"customTheme"\s*:\s*\{[^}]*\}"""), "")
+        assertFalse("customTheme" in backup, "the test removed the field")
+
+        val fresh = testContainer()
+        assertEquals(BackupImport.Restored(skipped = 0), fresh.transfer.importBackup(backup))
+        assertEquals(CustomThemeColors(), fresh.preferences.customTheme.value)
+    }
+
     // --- Files of the wrong kind ---
 
     @Test

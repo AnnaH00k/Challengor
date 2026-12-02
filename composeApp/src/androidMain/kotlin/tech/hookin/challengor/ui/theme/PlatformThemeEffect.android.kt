@@ -12,26 +12,23 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import android.view.View
-import tech.hookin.challengor.data.AppTheme
 
-/** Edge-to-edge with dark system bar icons on the sage light theme, light icons on the forest dark theme. */
-fun ComponentActivity.applySystemBars(theme: AppTheme) {
-    val style = when (theme) {
-        AppTheme.LIGHT -> SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-        AppTheme.DARK, AppTheme.UNDERGROUND -> SystemBarStyle.dark(Color.TRANSPARENT)
-    }
+/** Edge-to-edge with dark system bar icons on themes with a light page, light icons on dark ones. */
+fun ComponentActivity.applySystemBars(lightPage: Boolean) {
+    val style = if (lightPage) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+    else SystemBarStyle.dark(Color.TRANSPARENT)
     enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
 }
 
 @Composable
-actual fun PlatformThemeEffect(theme: AppTheme) {
+actual fun PlatformThemeEffect(lightPage: Boolean) {
     val activity = LocalActivity.current as? ComponentActivity ?: return
-    LaunchedEffect(activity, theme) { activity.applySystemBars(theme) }
+    LaunchedEffect(activity, lightPage) { activity.applySystemBars(lightPage) }
 }
 
 @Composable
 actual fun SheetSystemBarsEffect() {
-    val light = LocalAppTheme.current == AppTheme.LIGHT
+    val light = LocalThemeSpec.current.isLight
     val view = LocalView.current
     SideEffect {
         val window = generateSequence<Any>(view) { (it as? View)?.parent }
