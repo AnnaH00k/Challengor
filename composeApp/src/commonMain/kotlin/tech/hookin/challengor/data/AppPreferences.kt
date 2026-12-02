@@ -16,8 +16,7 @@ import tech.hookin.challengor.notifications.NotificationSettings
  */
 enum class AppTheme {
     DARK, LIGHT, UNDERGROUND, BLACK,
-    /** Shown as "White": paper-like page and cards with real-looking shadows. */
-    REALISM,
+    // REALISM ("White") was removed; people who had it get DARK.
     RAINBOW, OCEAN,
     CUSTOM,
 }
@@ -37,7 +36,7 @@ data class CustomThemeColors(
 
 /** Whether [theme] has a light page, so the status bar and the logo need dark drawings. */
 fun isLightPage(theme: AppTheme, custom: CustomThemeColors): Boolean = when (theme) {
-    AppTheme.LIGHT, AppTheme.REALISM -> true
+    AppTheme.LIGHT -> true
     AppTheme.CUSTOM -> relativeLuminance(custom.page) > 0.4f
     else -> false
 }

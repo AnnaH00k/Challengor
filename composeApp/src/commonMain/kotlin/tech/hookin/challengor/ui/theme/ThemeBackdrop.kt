@@ -27,7 +27,6 @@ import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import tech.hookin.challengor.resources.Res
 import tech.hookin.challengor.resources.theme_ocean
-import tech.hookin.challengor.resources.theme_paper
 
 /** Busy backdrops (the animated rainbow, the ocean); [PlainBackdrop] hides these. */
 private val DrawnBackdrops = setOf(Backdrop.RAINBOW, Backdrop.OCEAN)
@@ -42,7 +41,7 @@ val LocalBackdropState = staticCompositionLocalOf { BackdropState() }
 
 /**
  * Put on a busy screen (e.g. the calendar): while it is shown, the rainbow and the ocean
- * give way to the plain page colour. The paper of the White theme stays.
+ * give way to the plain page colour.
  */
 @Composable
 fun PlainBackdrop() {
@@ -68,7 +67,6 @@ fun ThemeBackdrop(modifier: Modifier = Modifier) {
             Backdrop.NONE -> Unit
             Backdrop.RAINBOW -> RainbowFade(page)
             Backdrop.OCEAN -> Photo(Res.drawable.theme_ocean, page, veil = 0.5f)
-            Backdrop.PAPER_PHOTO -> Photo(Res.drawable.theme_paper, page, veil = 0.35f)
         }
     }
 }

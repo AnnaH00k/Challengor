@@ -19,7 +19,7 @@ import tech.hookin.challengor.ui.theme.ChallengorColors.Sage
 import tech.hookin.challengor.ui.theme.ChallengorColors.White
 
 /** What is drawn behind the pages of a theme, see `ThemeBackdrop`. */
-enum class Backdrop { NONE, RAINBOW, OCEAN, PAPER_PHOTO }
+enum class Backdrop { NONE, RAINBOW, OCEAN }
 
 /** Shadow colours and strengths for the raised look of cards, see [neumorphic]. */
 class NeumorphicColors(
@@ -59,7 +59,6 @@ val AppTheme.label: String
         AppTheme.BLACK -> "Black"
         AppTheme.RAINBOW -> "Rainbow fade"
         AppTheme.OCEAN -> "Ocean"
-        AppTheme.REALISM -> "White"
         AppTheme.CUSTOM -> "Individualised"
     }
 
@@ -97,11 +96,6 @@ private val palettes = mapOf(
         page = Color(0xFF062A43), onPage = Color(0xFFD6F1FA),
         card = Color(0xFF0E5A6B), onCard = Color(0xFFE6FBFF),
         accent = Color(0xFF4FD1C5), backdrop = Backdrop.OCEAN,
-    ),
-    AppTheme.REALISM to Palette(
-        page = Color(0xFFE7E2D9), onPage = Color(0xFF2B2824),
-        card = Color(0xFFF7F4EE), onCard = Color(0xFF2B2824),
-        accent = Color(0xFF4A5A62), backdrop = Backdrop.PAPER_PHOTO, depth = 1.8f,
     ),
 )
 

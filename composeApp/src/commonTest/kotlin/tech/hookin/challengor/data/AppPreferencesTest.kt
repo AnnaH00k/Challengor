@@ -64,8 +64,14 @@ class AppPreferencesTest {
     }
 
     @Test
+    fun theRemovedWhiteThemeFallsBackToDark() {
+        settings.putString("theme", "REALISM")
+        assertEquals(AppTheme.DARK, AppPreferences(settings).theme.value)
+    }
+
+    @Test
     fun lightPagesAreRecognised() {
-        assertTrue(isLightPage(AppTheme.REALISM, CustomThemeColors()))
+        assertTrue(isLightPage(AppTheme.LIGHT, CustomThemeColors()))
         assertFalse(isLightPage(AppTheme.OCEAN, CustomThemeColors()))
         assertTrue(isLightPage(AppTheme.CUSTOM, CustomThemeColors(page = 0xFFFFFFFF.toInt())))
         assertFalse(isLightPage(AppTheme.CUSTOM, CustomThemeColors(page = 0xFF000000.toInt())))
