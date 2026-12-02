@@ -53,9 +53,9 @@ class ThemeSpec(
 /** Name shown in the theme menu. */
 val AppTheme.label: String
     get() = when (this) {
-        AppTheme.DARK -> "Dark"
+        AppTheme.DARK -> "Mid"
         AppTheme.LIGHT -> "Light"
-        AppTheme.UNDERGROUND -> "Shadowy underground"
+        AppTheme.UNDERGROUND -> "Dark"
         AppTheme.BLACK -> "Black"
         AppTheme.RAINBOW -> "Rainbow fade"
         AppTheme.OCEAN -> "Ocean"
@@ -281,7 +281,7 @@ private val SageColorScheme = ForestColorScheme.copy(
     outlineVariant = lerp(Sage, ForestGreen, 0.3f),
 )
 
-/** "Shadowy underground" page: an even darker green than the forest cards that sit on it. */
+/** The "Dark" (formerly "Shadowy underground") page: an even darker green than the forest cards that sit on it. */
 private val UndergroundColorScheme = ForestColorScheme.copy(
     background = ForestDeep,
     surface = ForestDeep,

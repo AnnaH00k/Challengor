@@ -11,7 +11,7 @@ import tech.hookin.challengor.notifications.NotificationSettings
 
 /**
  * The look the user picked. DARK: forest page, sage cards. LIGHT: sage page, forest cards.
- * UNDERGROUND ("Shadowy underground"): darker page, forest cards. The others are described in `ThemeSpecs.kt`;
+ * UNDERGROUND (shown as "Dark", formerly "Shadowy underground"): darker page, forest cards. The others are described in `ThemeSpecs.kt`;
  * CUSTOM uses the user's own [CustomThemeColors]. Stored by name, so never rename entries; a removed one falls back to DARK.
  */
 enum class AppTheme {
