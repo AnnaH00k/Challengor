@@ -73,6 +73,11 @@ data class LocalState(
     /** Events planned in the Calendar tab, deleted ones included (soft delete, like everything else). */
     val calendarEvents: List<CalendarEvent> = emptyList(),
     val currentUserId: String? = null,
+    /**
+     * The app offered to merge old Clockify imports' "Project - Task" challenges into their projects
+     * (see `ClockifyImporter.mergeSplitProjects`), so it doesn't offer it on start again.
+     */
+    val clockifyMergeAsked: Boolean = false,
     /** Bumped when stored data needs an upgrade step; see `LocalStore.migrate`. */
     val schemaVersion: Int = 1,
 ) {

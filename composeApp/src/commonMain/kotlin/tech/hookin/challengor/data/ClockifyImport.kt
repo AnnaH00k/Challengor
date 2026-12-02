@@ -5,15 +5,18 @@ package tech.hookin.challengor.data
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.toInstant
+import kotlinx.datetime.toLocalDateTime
 import org.kotlincrypto.hash.sha2.SHA256
 import tech.hookin.challengor.domain.ONGOING_END
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.ScheduleMode
+import tech.hookin.challengor.model.TaskLink
 import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.model.TimeEntry
 import tech.hookin.challengor.model.Timing
 import tech.hookin.challengor.model.Visibility
+import kotlin.time.Instant
 
 /** Picked Clockify files, read and compared with what is already stored; nothing is saved yet. */
 data class ClockifyPreview(
@@ -101,6 +104,27 @@ class ClockifyImporter(
             written.state
         }
         return result
+    }
+
+    /** Old "Project - Task" challenges of [userId] that can be merged into their projects (see [mergeSplitProjects]). */
+    fun splitProjects(userId: String): List<Challenge> = store.current.clockifySplitProjects(userId)
+
+    /** Whether to offer [mergeSplitProjects] on start: there is something to merge and it wasn't offered before. */
+    fun shouldOfferMerge(userId: String): Boolean = !store.current.clockifyMergeAsked && splitProjects(userId).isNotEmpty()
+
+    /** Remembers that the merge was offered, whatever the answer, so it isn't offered on start again. */
+    fun markMergeOffered() {
+        store.update { if (it.clockifyMergeAsked) it else it.copy(clockifyMergeAsked = true) }
+    }
+
+    /** Merges the old "Project - Task" challenges into their projects; returns how many were merged. */
+    fun mergeSplitProjects(userId: String): Int {
+        var merged = 0
+        store.update { state ->
+            merged = state.clockifySplitProjects(userId).size
+            state.withClockifySplitProjectsMerged(userId, clock.nowMillis(), timeZone()).copy(clockifyMergeAsked = true)
+        }
+        return merged
     }
 
     /** An entry with the names it is grouped by and its stable id. */
@@ -242,17 +266,134 @@ class ClockifyImporter(
 private fun projectTitle(entry: ClockifyEntry): String = tidy(entry.project).ifEmpty { "No project" }
 
 /**
- * The task an entry goes to: its description, as in the tracker, where a description is a task.
- * Without one, Clockify's task (if the workspace uses them), else "General".
+ * The task an entry goes to: Clockify's task. Without one its description (in the tracker a description
+ * is a task), else "General".
  */
 private fun taskTitle(entry: ClockifyEntry): String =
-    tidy(entry.description).ifEmpty { tidy(entry.task) }.ifEmpty { "General" }
+    tidy(entry.task).ifEmpty { tidy(entry.description) }.ifEmpty { "General" }
 
 
 private fun tidy(name: String): String = cleanText(name, 1000).replace(SPACES, " ").trim()
 
 /** Names that only differ in case or spacing are the same project or task. */
 private fun nameKey(name: String): String = tidy(name).lowercase()
+
+/**
+ * Challenges made by imports before the PDF's "Project - Task" line was split: one challenge per project
+ * and task, titled like that line. Only those whose id proves they came from such a line.
+ */
+internal fun LocalState.clockifySplitProjects(userId: String): List<Challenge> = challenges.filter {
+    !it.deleted && it.creatorId == userId && it.id.startsWith(CLOCKIFY_CHALLENGE_PREFIX) &&
+        splitClockifyProject(it.title).second.isNotEmpty() &&
+        it.id == stableId("c", userId, nameKey(it.title))
+}
+
+/**
+ * Merges each of [clockifySplitProjects] into its project's challenge (made if needed), as the task named
+ * after the part behind " - ". Their time moves along; entries get the ids the import gives them now, so
+ * importing the same files again skips them. The old challenges, their tasks and participations are
+ * soft-deleted. Linked tasks, calendar events and a running timer follow to the new task.
+ */
+internal fun LocalState.withClockifySplitProjectsMerged(userId: String, now: Long, zone: TimeZone): LocalState {
+    val split = clockifySplitProjects(userId)
+    if (split.isEmpty()) return this
+    val challenges = challenges.associateBy { it.id }.toMutableMap()
+    val participations = participations.associateBy { it.id }.toMutableMap()
+    val tasks = tasks.associateBy { it.id }.toMutableMap()
+    val entryIds = timeEntries.filter { !it.deleted }.mapTo(HashSet()) { it.id }
+    val taskMoves = HashMap<String, String>()
+    val participationMoves = HashMap<String, String>()
+    val entryMoves = HashMap<String, String>() // old entry id → the id the import gives it now
+
+    for (old in split) {
+        val (project, task) = splitClockifyProject(old.title)
+        val projectKey = nameKey(project)
+        val targetId = stableId("c", userId, projectKey)
+        val targetParticipationId = stableId("p", userId, projectKey)
+        val oldParticipation = participations[stableId("p", userId, nameKey(old.title))]
+
+        val target = challenges[targetId]
+        challenges[targetId] = (target ?: old.copy(id = targetId, title = project.take(ImportLimits.MAX_TITLE_LENGTH), createdAt = now))
+            .copy(deleted = false, updatedAt = now)
+        challenges[old.id] = old.copy(deleted = true, updatedAt = now)
+
+        if (oldParticipation != null) {
+            val existing = participations[targetParticipationId]
+            participations[targetParticipationId] = if (existing == null) {
+                oldParticipation.copy(id = targetParticipationId, challengeId = targetId, hiddenTaskIds = emptySet(), updatedAt = now)
+            } else {
+                existing.copy(startDate = minOf(existing.startDate, oldParticipation.startDate), left = false, updatedAt = now)
+            }
+            participations[oldParticipation.id] = oldParticipation.copy(left = true, updatedAt = now)
+            // An open-ended project starts on the first day of either.
+            val merged = challenges.getValue(targetId)
+            val timing = merged.timing
+            if (timing is Timing.Ongoing) {
+                challenges[targetId] = merged.copy(timing = Timing.Ongoing(participations.getValue(targetParticipationId).startDate))
+            }
+            participationMoves[oldParticipation.id] = targetParticipationId
+        }
+
+        val taskId = stableId("t", targetId, nameKey(task))
+        val existingTask = tasks[taskId]
+        if (existingTask == null || existingTask.deleted) {
+            tasks[taskId] = TaskTemplate(
+                id = taskId,
+                challengeId = targetId,
+                dayIndex = null,
+                title = task.take(ImportLimits.MAX_TITLE_LENGTH),
+                position = existingTask?.position ?: tasks.values.count { it.challengeId == targetId && !it.deleted },
+                updatedAt = now,
+            )
+        }
+        for (oldTask in tasks.values.filter { it.challengeId == old.id }) {
+            if (!oldTask.deleted) tasks[oldTask.id] = oldTask.copy(deleted = true, updatedAt = now)
+            taskMoves[oldTask.id] = taskId
+        }
+
+        // New ids for entries that still have the id of the old import.
+        val oldProjectKey = nameKey(old.title)
+        val oldTaskKeys = tasks.values.filter { it.challengeId == old.id }.associate { it.id to nameKey(it.title) }
+        for (entry in timeEntries) {
+            if (entry.deleted || entry.participationId != oldParticipation?.id) continue
+            val oldTaskKey = oldTaskKeys[entry.taskTemplateId] ?: continue
+            val start = Instant.fromEpochMilliseconds(entry.startedAt).toLocalDateTime(zone).time.toString()
+            fun id(p: String, t: String) = stableId("e", userId, entry.date.toString(), start, entry.durationMillis.toString(), p, t, "")
+            if (entry.id == id(oldProjectKey, oldTaskKey)) entryMoves[entry.id] = id(projectKey, nameKey(task))
+        }
+    }
+
+    return copy(
+        challenges = challenges.values.toList(),
+        participations = participations.values.toList(),
+        tasks = tasks.values.map { t ->
+            val linked = t.linkedTaskId?.let(taskMoves::get)
+            if (linked != null) t.copy(linkedTaskId = linked, updatedAt = now) else t
+        },
+        timeEntries = timeEntries.map { entry ->
+            val participationId = entry.participationId?.let(participationMoves::get) ?: return@map entry
+            if (entry.deleted) return@map entry
+            val newId = entryMoves[entry.id]
+            // Already imported again with the fixed import: this copy would count the time twice.
+            if (newId != null && newId != entry.id && newId in entryIds) return@map entry.copy(deleted = true, updatedAt = now)
+            entry.copy(
+                id = newId ?: entry.id,
+                participationId = participationId,
+                taskTemplateId = entry.taskTemplateId?.let(taskMoves::get) ?: entry.taskTemplateId,
+                updatedAt = now,
+            )
+        },
+        runningTimers = runningTimers.map { timer ->
+            val participationId = timer.participationId?.let(participationMoves::get) ?: return@map timer
+            timer.copy(participationId = participationId, taskTemplateId = timer.taskTemplateId?.let(taskMoves::get) ?: timer.taskTemplateId)
+        },
+        calendarEvents = calendarEvents.map { event ->
+            val link = event.link ?: return@map event
+            val participationId = participationMoves[link.participationId] ?: return@map event
+            event.copy(link = TaskLink(participationId, taskMoves[link.taskTemplateId] ?: link.taskTemplateId), updatedAt = now)
+        },
+    )
+}
 
 /** The spelling used most often, the first one on a tie. */
 private fun mostCommon(names: List<String>): String =

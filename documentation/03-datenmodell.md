@@ -292,6 +292,13 @@ Detailed-Report-Exporte als CSV (englisch/deutsch, `,` oder `;`) oder PDF zusamm
 wird eine Tracking-only-Challenge (ID-Präfix `clockify-c-`), jeder Task (ohne Task: jede Beschreibung) ein
 Task, jeder Eintrag ein `TimeEntry`. Die IDs werden aus Nutzer und Namen abgeleitet, daher kann man Monat für
 Monat importieren: schon importierte Einträge werden übersprungen, nichts Gespeichertes wird ersetzt.
+Im PDF steht unter der Beschreibung „Projekt - Task“; es wird am ersten ` - ` in Projekt und Task geteilt.
+
+Ältere Importe hatten diese Zeile als Projektnamen genommen und so pro Projekt und Task eine eigene Challenge
+angelegt (z. B. „Uni - OOP2“). Die App fragt beim Start einmal, ob sie diese zusammenführen soll
+(`LocalState.clockifyMergeAsked`); in den Einstellungen bleibt dafür ein Button. Beim Zusammenführen
+(`withClockifySplitProjectsMerged`) wandert die Zeit in die Challenge des Projekts, als Task; die Einträge
+bekommen die IDs, die der Import heute vergibt, damit ein erneuter Import sie als schon vorhanden erkennt.
 
 **Advent:** Challenges mit dem Thema `#advent` bekommen auf ihrer Karte einen Lichterketten-Rahmen
 (`ui/components/AdventFrame.kt`); dazu gibt es Schneefall (`Snowfall.kt`). Die Beispiel-Advent-Challenges laufen

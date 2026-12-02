@@ -14,7 +14,7 @@ import kotlin.math.roundToLong
 /** One time entry from a Clockify export, names as written there (trimmed). */
 data class ClockifyEntry(
     val project: String,
-    /** Clockify's own task field; empty for most workspaces (and always in PDFs). */
+    /** Clockify's own task; empty if the entry has none. In PDFs it follows the project after " - ". */
     val task: String,
     val description: String,
     val date: LocalDate,
@@ -190,7 +190,7 @@ private const val WITHOUT_DESCRIPTION = "(Without Description)"
  * The entries of a Clockify detailed report PDF, `null` if the PDF isn't one.
  *
  * Each entry is a table row: the date in the first column; the description (possibly over several lines)
- * with the project on the last line in the second; duration with "start - end" (and "+1" when it ran
+ * with "Project" or "Project - Task" on the last line in the second; duration with "start - end" (and "+1" when it ran
  * past midnight) in the third; the user in the last. Rows are told apart by their date, so a row that
  * continues on the next page stays whole.
  */
@@ -230,8 +230,10 @@ private fun pdfRow(group: List<tech.hookin.challengor.data.pdf.PdfTextItem>): Cl
         ?: right.firstNotNullOfOrNull { PDF_DAYS_LATER.matchEntire(it.text)?.groupValues?.get(1)?.toIntOrNull() }
         ?: 0
     val description = middle.dropLast(1).joinToString(" ").takeUnless { it == WITHOUT_DESCRIPTION }.orEmpty()
+    val (project, task) = splitClockifyProject(middle.lastOrNull().orEmpty())
     return ClockifyRawRow(
-        project = middle.lastOrNull().orEmpty(),
+        project = project,
+        task = task,
         description = description,
         startDate = anchor.text,
         startTime = rangeMatch?.groupValues?.get(1).orEmpty(),
@@ -240,6 +242,16 @@ private fun pdfRow(group: List<tech.hookin.challengor.data.pdf.PdfTextItem>): Cl
         durationHms = right.firstOrNull { PDF_HMS.matches(it.text) }?.text.orEmpty(),
         durationDecimal = right.firstOrNull { PDF_DECIMAL.matches(it.text) }?.text.orEmpty(),
     )
+}
+
+/**
+ * The project line of a PDF row as (project, task): Clockify writes "Project - Task" when the entry has
+ * a task. Split at the first " - ", so a task name may contain one; without one there is no task.
+ */
+internal fun splitClockifyProject(line: String): Pair<String, String> {
+    val at = line.indexOf(" - ")
+    if (at < 0) return line.trim() to ""
+    return line.substring(0, at).trim() to line.substring(at + 3).trim()
 }
 
 // ---- Dates, times, durations ---------------------------------------------------------------------

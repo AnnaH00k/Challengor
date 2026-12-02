@@ -80,19 +80,68 @@ internal fun ClockifyImportSetting() {
         )
     }
 
+    val userId = container.store.current.currentUserId
+    // Re-read after an import or merge, which may change it.
+    val splitCount = remember(message, working) { userId?.let { container.clockify.splitProjects(it).size } ?: 0 }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             "Coming from Clockify? In Clockify open Reports → Detailed, pick a month and export it as PDF or CSV. " +
                 "Select all the files at once or import them month by month: each project becomes a challenge, " +
-                "each description a task, and entries imported before are skipped.",
+                "each Clockify task a task (without one, the description), and entries imported before are skipped.",
             style = MaterialTheme.typography.bodyMedium,
         )
         OutlinedButton(onClick = { importGate(openFiles) }, enabled = !working) {
             Icon(PhosphorIcons.Regular.DownloadSimple, contentDescription = null)
             Text(if (working) "Reading files…" else "Import from Clockify", modifier = Modifier.padding(start = 8.dp))
         }
+        if (splitCount > 0 && userId != null) {
+            OutlinedButton(onClick = {
+                val merged = container.clockify.mergeSplitProjects(userId)
+                message = "Merged $merged old Clockify challenge" + (if (merged == 1) "" else "s") + " into their projects."
+            }, enabled = !working) {
+                Text("Merge $splitCount old \"Project - Task\" challenge" + if (splitCount == 1) "" else "s")
+            }
+        }
         message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     }
+}
+
+/**
+ * Asks once whether to merge the "Project - Task" challenges of earlier Clockify imports into their
+ * projects, as tasks. Shows nothing if there are none or the question was answered before; the button
+ * in [ClockifyImportSetting] stays for a later change of mind.
+ */
+@Composable
+internal fun ClockifyMergeOffer(userId: String) {
+    val container = LocalAppContainer.current
+    var split by remember(userId) {
+        mutableStateOf(if (container.clockify.shouldOfferMerge(userId)) container.clockify.splitProjects(userId) else emptyList())
+    }
+    if (split.isEmpty()) return
+    val example = split.first().title
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text("Merge Clockify tasks into their projects?") },
+        text = {
+            Text(
+                "Earlier Clockify imports made ${split.size} separate challenge" + (if (split.size == 1) "" else "s") +
+                    " for project tasks, like \"$example\". Merge each into its project as a task? All tracked time is kept.",
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                container.clockify.mergeSplitProjects(userId)
+                split = emptyList()
+            }) { Text("Merge") }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                container.clockify.markMergeOffered()
+                split = emptyList()
+            }) { Text("Not now") }
+        },
+    )
 }
 
 private val ClockifyPreview.summary: String

@@ -123,13 +123,21 @@ class ClockifyPdfTest {
             assertEquals(
                 listOf(
                     ClockifyEntry("Minijob", "", "download (cam 5)", LocalDate(2026, 11, 30), LocalTime(11, 43), (30 * 60 + 31) * 1000L),
-                    ClockifyEntry("Business - challengor", "", "", LocalDate(2026, 11, 28), LocalTime(22, 10), (6 * 3600 + 36 * 60 + 1) * 1000L),
+                    ClockifyEntry("Business", "challengor", "", LocalDate(2026, 11, 28), LocalTime(22, 10), (6 * 3600 + 36 * 60 + 1) * 1000L),
                     ClockifyEntry("work", "", "framer motion, three js & Würfel auf /costsAnimation", LocalDate(2026, 11, 27), LocalTime(13, 49), (2 * 3600 + 13 * 60 + 28) * 1000L),
-                    ClockifyEntry("Uni - OOP2", "", "Lernen", LocalDate(2026, 11, 1), LocalTime(10, 0), 0L),
+                    ClockifyEntry("Uni", "OOP2", "Lernen", LocalDate(2026, 11, 1), LocalTime(10, 0), 0L),
                 ),
                 parse.entries,
             )
         }
+    }
+
+    @Test
+    fun theProjectLineSplitsIntoProjectAndTask() {
+        assertEquals("Uni" to "OOP2", splitClockifyProject("Uni - OOP2"))
+        assertEquals("Work" to "Design - v2", splitClockifyProject("Work - Design - v2"))
+        assertEquals("Minijob" to "", splitClockifyProject("Minijob"))
+        assertEquals("A-B" to "", splitClockifyProject("A-B"))
     }
 
     @Test
@@ -158,5 +166,8 @@ class ClockifyPdfTest {
         assertEquals(4, imported.newChallenges)
         val minijob = container.store.current.challenges.single { it.title == "Minijob" }
         assertEquals(1, container.store.current.tasksOf(minijob.id).size)
+        // "Uni - OOP2" in the PDF is project "Uni" with task "OOP2".
+        val uni = container.store.current.challenges.single { it.title == "Uni" }
+        assertEquals(listOf("OOP2"), container.store.current.tasksOf(uni.id).map { it.title })
     }
 }

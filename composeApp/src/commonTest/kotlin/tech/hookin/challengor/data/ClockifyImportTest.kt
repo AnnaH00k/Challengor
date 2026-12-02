@@ -229,15 +229,79 @@ class ClockifyImportTest {
     }
 
     @Test
-    fun theDescriptionIsTheTaskEvenWithClockifysTaskColumn() {
+    fun clockifysTaskIsTheTaskAndTheDescriptionOnlyWithoutOne() {
         import(
             HEADER +
                 row("Agency", "Call with client", "10/11/2026", "10:00:00", "00:45:00", task = "Meetings") +
-                row("Agency", "", "11/11/2026", "10:00:00", "00:30:00", task = "Meetings"),
+                row("Agency", "", "11/11/2026", "10:00:00", "00:30:00", task = "Meetings") +
+                row("Agency", "Invoices", "12/11/2026", "10:00:00", "00:30:00"),
         )
         val challenge = clockifyChallenges().single()
-        // A description is a task, as in the tracker; Clockify's task only names entries without one.
-        assertEquals(setOf("Call with client", "Meetings"), state.tasksOf(challenge.id).map { it.title }.toSet())
+        assertEquals(setOf("Meetings", "Invoices"), state.tasksOf(challenge.id).map { it.title }.toSet())
         assertTrue(state.timeEntriesOfUser(anna.id).all { it.description.isEmpty() })
+    }
+
+    /** What the fixed import makes of October's "Uni - OOP2" PDF line: project "Uni", task "OOP2". */
+    private val octoberFixed = HEADER +
+        row("Minijob", "EVNO 646 (cam 55)", "28/10/2026", "21:13:00", "00:17:58") +
+        row("Minijob", "", "27/10/2026", "09:00:00", "01:00:00") +
+        row("Uni", "Lernen", "03/10/2026", "10:00:00", "02:00:00", task = "OOP2")
+
+    @Test
+    fun oldProjectTaskChallengesAreOnlyMergedWhenAsked() {
+        // Before the fix a PDF's "Uni - OOP2" line was imported as a project of that name, like this CSV row.
+        import(october)
+        assertEquals(listOf("Uni - OOP2"), importer.splitProjects(anna.id).map { it.title })
+        assertTrue(importer.shouldOfferMerge(anna.id))
+        assertEquals(setOf("Minijob", "Uni - OOP2"), clockifyChallenges().map { it.title }.toSet())
+
+        importer.markMergeOffered()
+        assertTrue(!importer.shouldOfferMerge(anna.id))
+        assertEquals(1, importer.splitProjects(anna.id).size) // still mergeable from the settings
+    }
+
+    @Test
+    fun mergingMovesTheTimeIntoTheProjectAsATask() {
+        import(october)
+        // A "Uni" project already exists, e.g. from time without a task.
+        import(HEADER + row("Uni", "", "05/10/2026", "09:00:00", "00:30:00"))
+        val before = state.timeEntriesOfUser(anna.id).sumOf { it.durationMillis }
+
+        assertEquals(1, importer.mergeSplitProjects(anna.id))
+        assertTrue(importer.splitProjects(anna.id).isEmpty())
+        assertTrue(!importer.shouldOfferMerge(anna.id))
+
+        val challenges = clockifyChallenges().associateBy { it.title }
+        assertEquals(setOf("Minijob", "Uni"), challenges.keys)
+        val uni = challenges.getValue("Uni")
+        assertEquals(setOf("General", "OOP2"), state.tasksOf(uni.id).map { it.title }.toSet())
+        assertEquals(Timing.Ongoing(LocalDate(2026, 10, 3)), uni.timing)
+        val oop2 = state.tasksOf(uni.id).single { it.title == "OOP2" }
+        val uniParticipation = state.participations.single { it.challengeId == uni.id }
+        assertEquals(LocalDate(2026, 10, 3), uniParticipation.startDate)
+        val moved = state.timeEntriesOfUser(anna.id).filter { it.taskTemplateId == oop2.id }
+        assertEquals(1, moved.size)
+        assertEquals(uniParticipation.id, moved.single().participationId)
+        assertEquals(before, state.timeEntriesOfUser(anna.id).sumOf { it.durationMillis })
+
+        // Importing the same month with the fixed import finds every entry again.
+        val preview = importer.preview(listOf(octoberFixed.encodeToByteArray()), anna.id)
+        assertEquals(0, preview.newEntries)
+    }
+
+    @Test
+    fun mergingAfterTheFixedImportDropsTheDoubleTime() {
+        import(october)
+        import(octoberFixed) // the same time again, now in "Uni" / "OOP2"
+        importer.mergeSplitProjects(anna.id)
+        assertEquals(setOf("Minijob", "Uni"), clockifyChallenges().map { it.title }.toSet())
+        assertEquals(3, state.timeEntriesOfUser(anna.id).size)
+    }
+
+    @Test
+    fun ordinaryProjectsAreNeverOffered() {
+        import(HEADER + row("Minijob", "x", "10/11/2026", "10:00:00", "00:45:00"))
+        assertTrue(importer.splitProjects(anna.id).isEmpty())
+        assertTrue(!importer.shouldOfferMerge(anna.id))
     }
 }
