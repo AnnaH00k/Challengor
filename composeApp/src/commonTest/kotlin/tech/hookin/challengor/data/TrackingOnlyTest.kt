@@ -1,5 +1,7 @@
 package tech.hookin.challengor.data
 
+import com.russhwolf.settings.MapSettings
+import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -36,7 +38,7 @@ import kotlin.test.assertTrue
 /** Tracking-only projects: no checklist anywhere, their tasks in the tracker, and the tracker's switches. */
 class TrackingOnlyTest {
     private val clock = FakeClock(LocalDate(2026, 11, 30))
-    private val container = testContainer(clock = clock)
+    private val container = AppContainer(MapSettings(), clock, photoStorage = FakePhotoStorage(), seedSamples = false)
     private val anna = assertNotNull(container.auth.register("Anna", "anna@example.com", "secret1"))
     private val repo = container.challenges
     private val state get() = container.store.current
@@ -73,7 +75,11 @@ class TrackingOnlyTest {
     }
 
     @Test
-    fun staysOutOfChecklistPlaces() {
+    fun staysOutOfChecklistPlaces() = runTest {
+        // Moments only show challenges with photos, so both get one.
+        for (challenge in listOf(habit, project)) {
+            container.diary.addPhoto(state.activeParticipation(challenge.id, anna.id)!!.id, today, byteArrayOf(1))
+        }
         val todayState = state.todayUiState(anna.id, today, today)
         assertEquals(listOf(habit.id), todayState.active.map { it.challenge.id })
         assertEquals(listOf(habit.id), state.mosaicOf(anna.id, today).map { it.challengeId })

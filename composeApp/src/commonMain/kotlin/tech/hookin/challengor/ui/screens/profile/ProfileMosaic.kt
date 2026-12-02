@@ -33,21 +33,12 @@ sealed interface MosaicTile {
         val photo: ProgressPhoto get() = photos[pick.coerceIn(photos.indices)]
         override val aspect: Float get() = photoAspect(photo)
     }
-
-    /** A challenge without photos: its title set as type. */
-    data class Typographic(
-        override val challengeId: String,
-        val title: String,
-        val label: String,
-    ) : MosaicTile {
-        override val aspect: Float get() = 1f
-    }
 }
 
 /**
- * One tile per challenge the user joined or completed, most recently active first: a [MosaicTile.Cover]
- * if it has photos (its newest one until [withRandomPhotos]), else a [MosaicTile.Typographic].
- * Left challenges are skipped.
+ * One [MosaicTile.Cover] per challenge the user joined or completed and took photos in, most recently
+ * active first, showing its newest photo until [withRandomPhotos]. Challenges without photos and left
+ * challenges are skipped.
  */
 fun LocalState.mosaicOf(userId: String, today: LocalDate): List<MosaicTile> =
     latestParticipationsOf(userId)
@@ -55,6 +46,8 @@ fun LocalState.mosaicOf(userId: String, today: LocalDate): List<MosaicTile> =
         .sortedByDescending { p -> photosOf(p.id).lastOrNull()?.createdAt ?: p.joinedAt }
         .flatMap { participation ->
             val challenge = challenge(participation.challengeId) ?: return@flatMap emptyList()
+            val photos = photosOf(participation.id)
+            if (photos.isEmpty()) return@flatMap emptyList()
             val progress = progressOf(participation, today)
             val label = when (progress?.status) {
                 ProgressStatus.COMPLETED_SUCCESS -> "Completed"
@@ -62,11 +55,7 @@ fun LocalState.mosaicOf(userId: String, today: LocalDate): List<MosaicTile> =
                 ProgressStatus.UPCOMING -> "Starting soon"
                 else -> "${progress?.percent ?: 0} % done"
             }
-            val photos = photosOf(participation.id)
-            listOf(
-                if (photos.isEmpty()) MosaicTile.Typographic(challenge.id, challenge.title, label)
-                else MosaicTile.Cover(challenge.id, challenge.title, photos, label),
-            )
+            listOf(MosaicTile.Cover(challenge.id, challenge.title, photos, label))
         }
 
 /**

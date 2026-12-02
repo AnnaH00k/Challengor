@@ -33,10 +33,9 @@ class ProfileMosaicTest {
     private fun participationOf(challengeId: String) = assertNotNull(app.store.current.activeParticipation(challengeId, me.id))
 
     @Test
-    fun challengeWithoutPhotosIsTypographic() {
-        val id = challenge("Read")
-        val tiles = app.store.current.mosaicOf(me.id, clock.today())
-        assertEquals(id, assertIs<MosaicTile.Typographic>(tiles.single()).challengeId)
+    fun challengeWithoutPhotosIsLeftOut() {
+        challenge("Read")
+        assertTrue(app.store.current.mosaicOf(me.id, clock.today()).isEmpty())
     }
 
     @Test
@@ -57,9 +56,10 @@ class ProfileMosaicTest {
 
     @Test
     fun recentlyPhotographedChallengeComesFirst() = runTest {
-        challenge("Read")
+        val read = challenge("Read")
         val walk = challenge("Walk")
-        app.diary.addPhoto(participationOf(walk).id, clock.today(), byteArrayOf(1))
-        assertEquals(walk, app.store.current.mosaicOf(me.id, clock.today()).first().challengeId)
+        app.diary.addPhoto(participationOf(read).id, clock.today(), byteArrayOf(1))
+        app.diary.addPhoto(participationOf(walk).id, clock.today(), byteArrayOf(2))
+        assertEquals(listOf(walk, read), app.store.current.mosaicOf(me.id, clock.today()).map { it.challengeId })
     }
 }

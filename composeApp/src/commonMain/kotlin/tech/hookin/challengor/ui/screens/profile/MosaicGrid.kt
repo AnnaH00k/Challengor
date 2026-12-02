@@ -1,6 +1,5 @@
 package tech.hookin.challengor.ui.screens.profile
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,15 +56,6 @@ private fun MosaicTileView(tile: MosaicTile, modifier: Modifier) {
                 MosaicPhoto(tile.photo)
                 MosaicShade()
                 TileCaption(tile.title, tile.label, ChallengorColors.Sage, Modifier.align(Alignment.BottomStart))
-            }
-            is MosaicTile.Typographic -> {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.secondaryContainer))
-                TileCaption(
-                    title = tile.title,
-                    label = tile.label,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.align(Alignment.BottomStart),
-                )
             }
         }
     }
