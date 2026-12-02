@@ -45,6 +45,22 @@ class ThemeSpecsTest {
     }
 
     @Test
+    fun ownTextColoursAreUsedAsTheyAreEvenWhenHardToRead() {
+        val grey = Color(0xFF777777)
+        val custom = CustomThemeColors(
+            page = Color(0xFF808080).toArgb(),
+            card = Color.White.toArgb(),
+            accent = Color.Blue.toArgb(),
+            pageText = grey.toArgb(),
+            cardText = Color.Red.toArgb(),
+        )
+        val spec = AppTheme.CUSTOM.spec(custom)
+        assertEquals(grey, spec.page.onSurface)
+        assertEquals(grey, spec.page.onBackground)
+        assertEquals(Color.Red, spec.card.onSurface)
+    }
+
+    @Test
     fun themesWithABackdropLetItShowThroughThePage() {
         AppTheme.entries.forEach { theme ->
             val spec = theme.spec()

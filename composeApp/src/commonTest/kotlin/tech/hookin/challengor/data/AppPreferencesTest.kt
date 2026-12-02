@@ -49,7 +49,10 @@ class AppPreferencesTest {
 
     @Test
     fun customColoursAreKeptAcrossRestarts() {
-        val colours = CustomThemeColors(page = 0xFF112233.toInt(), card = 0xFFFFEEDD.toInt(), accent = 0xFFFF0066.toInt())
+        val colours = CustomThemeColors(
+            page = 0xFF112233.toInt(), card = 0xFFFFEEDD.toInt(), accent = 0xFFFF0066.toInt(),
+            pageText = 0xFFEEEEEE.toInt(), cardText = null,
+        )
         AppPreferences(settings).setCustomTheme(colours)
         assertEquals(colours, AppPreferences(settings).customTheme.value)
     }

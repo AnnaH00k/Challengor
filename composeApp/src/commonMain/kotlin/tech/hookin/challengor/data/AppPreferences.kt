@@ -22,12 +22,17 @@ enum class AppTheme {
     CUSTOM,
 }
 
-/** The user's own colours for [AppTheme.CUSTOM], as ARGB ints. */
+/**
+ * The user's own colours for [AppTheme.CUSTOM], as ARGB ints.
+ * [pageText] and [cardText] are `null` for "automatic": then a readable colour is picked.
+ */
 @Serializable
 data class CustomThemeColors(
     val page: Int = 0xFF2B2D42.toInt(),
     val card: Int = 0xFFEDF2F4.toInt(),
     val accent: Int = 0xFFEF233C.toInt(),
+    val pageText: Int? = null,
+    val cardText: Int? = null,
 )
 
 /** Whether [theme] has a light page, so the status bar and the logo need dark drawings. */

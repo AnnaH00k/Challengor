@@ -115,14 +115,17 @@ private val presetSpecs: Map<AppTheme, ThemeSpec> = palettes.mapValues { (theme,
     )
 }
 
-/** The individualised theme: the user's three colours, with text colours picked to stay readable. */
+/**
+ * The individualised theme: the user's colours. Text colours they leave on automatic are picked to stay
+ * readable; ones they choose are used as they are (Settings warns when they are hard to read).
+ */
 private fun customSpec(custom: CustomThemeColors): ThemeSpec {
     val page = Color(custom.page)
     val card = Color(custom.card)
     val accent = Color(custom.accent)
     return ThemeSpec(
-        page = schemeOf(page, readableOn(page), accent),
-        card = schemeOf(card, readableOn(card), accent),
+        page = schemeOf(page, custom.pageText?.let(::Color) ?: readableOn(page), accent),
+        card = schemeOf(card, custom.cardText?.let(::Color) ?: readableOn(card), accent),
         shadows = shadowsFor(page),
         isLight = isLightPage(AppTheme.CUSTOM, custom),
     )
