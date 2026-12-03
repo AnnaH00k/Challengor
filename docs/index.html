@@ -40,49 +40,86 @@
 </header>
 
 <main id="main">
-<div class="stage" id="stage">
-    <canvas class="stage-canvas" id="stage-canvas" aria-hidden="true"></canvas>
 
-    <section class="lp-hero">
-        <div class="wrap">
-            <div class="lp-hero-text">
-                <img class="lp-hero-logo" src="img/logo.png" alt="" width="72" height="72">
-                <p class="eyebrow">Challenge or be challenged</p>
-                <h1>Find and create your <span>next challenge.</span></h1>
-                <p class="lead">
-                    30 days of running, a language every morning, finally finishing that project.
-                    Challengor helps you start a challenge, show up every day and see how far you've come.
-                </p>
-                <div class="buttons" id="store-buttons">
-                    <a class="btn btn-primary" data-store="play" href="#">
-                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.6 1.8c-.3.3-.4.7-.4 1.2v18c0 .5.1.9.4 1.2l.1.1L13.8 12v-.2L3.7 1.7l-.1.1zm13.6 13.6L13.8 12l3.4-3.4 4 2.3c1.1.6 1.1 1.7 0 2.3l-4 2.2zM16.9 15.7 13.8 12.6 3.6 22.8c.4.4 1 .4 1.7.1l11.6-7.2zm0-7.4L5.3 1.1C4.6.7 4 .8 3.6 1.2L13.8 11.4l3.1-3.1z"/></svg>
-                        <span>Google Play</span>
-                    </a>
-                    <a class="btn btn-primary" data-store="appStore" href="#">
-                        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>
-                        <span>App Store</span>
-                    </a>
-                    <a class="btn btn-ghost" href="app/">Try it in your browser</a>
-                </div>
-                <p class="note">Free with ads · no account needed · your data stays on your phone</p>
+<section class="lp-hero">
+    <div class="wrap">
+        <div class="lp-hero-text">
+            <img class="lp-hero-logo" src="img/logo.png" alt="" width="64" height="64">
+            <p class="eyebrow">Challenge or be challenged</p>
+            <h1>Find and create your <span>next challenge.</span></h1>
+            <p class="lead">
+                30 days of running, a language every morning, finally finishing that project.
+                Challengor helps you start a challenge, show up every day and see how far you've come.
+            </p>
+            <div class="buttons" id="store-buttons">
+                <a class="btn btn-primary" data-store="play" href="#">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.6 1.8c-.3.3-.4.7-.4 1.2v18c0 .5.1.9.4 1.2l.1.1L13.8 12v-.2L3.7 1.7l-.1.1zm13.6 13.6L13.8 12l3.4-3.4 4 2.3c1.1.6 1.1 1.7 0 2.3l-4 2.2zM16.9 15.7 13.8 12.6 3.6 22.8c.4.4 1 .4 1.7.1l11.6-7.2zm0-7.4L5.3 1.1C4.6.7 4 .8 3.6 1.2L13.8 11.4l3.1-3.1z"/></svg>
+                    <span>Google Play</span>
+                </a>
+                <a class="btn btn-primary" data-store="appStore" href="#">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 5c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5z"/></svg>
+                    <span>App Store</span>
+                </a>
+                <a class="btn btn-ghost" href="#try">Try the live demo</a>
             </div>
-            <div class="lp-hero-visual" aria-hidden="true">
-                <div class="phone"><img src="img/01-today.jpg" alt="" width="506" height="1012" fetchpriority="high"></div>
+            <p class="note">Free with ads · no account needed · your data stays on your phone</p>
+        </div>
+        <div class="lp-hero-visual" aria-hidden="true">
+            <div class="c3d" id="c3d">
+                <div class="c3d-glow"></div>
+                <div class="c3d-rot"><img class="c3d-base" src="img/logo.png" alt="" width="256" height="256" fetchpriority="high"></div>
             </div>
         </div>
-    </section>
+    </div>
+</section>
 
-    <section class="story" id="features" aria-label="Features">
-        <div class="wrap">
+<section class="story" id="features" aria-label="Features">
+    <div class="wrap story-grid" id="story">
+        <div class="stage-col" aria-hidden="true">
+            <div class="stage" id="stage">
+                <div class="stage-head">
+                    <p class="stage-label"><span id="stage-num">01</span> · <span id="stage-name">Today</span></p>
+                    <div class="stage-dots"><i></i><i></i><i></i><i></i><i></i></div>
+                </div>
+                <div class="scene">
+                    <div class="floor" id="floor"><div class="floor-shadow"></div><div class="floor-sheen"></div></div>
+                    <div class="ph" id="ph">
+                        <div class="ph-layer" style="--z:-4px"></div>
+                        <div class="ph-layer" style="--z:-2px"></div>
+                        <div class="ph-layer" style="--z:0px"></div>
+                        <div class="ph-layer" style="--z:2px"></div>
+                        <div class="ph-layer" style="--z:4px"></div>
+                        <div class="ph-side ph-l"></div>
+                        <div class="ph-side ph-r"></div>
+                        <div class="ph-back"><span class="ph-cam"><i></i><i></i></span><img src="img/logo.png" alt="" width="64" height="64"></div>
+                        <div class="ph-front">
+                            <span class="ph-island"></span>
+                            <div class="ph-screen" id="ph-screen">
+                                <img src="img/01-today.jpg" alt="" width="506" height="1012">
+                                <img src="img/09-calendar.jpg" alt="" width="506" height="1012">
+                                <img src="img/10-tracker.jpg" alt="" width="506" height="1012">
+                                <img src="img/02-challenge-journey.jpg" alt="" width="506" height="1012">
+                                <img src="img/11-explore.jpg" alt="" width="506" height="1012">
+                                <img class="ph-final" src="img/01-today.jpg" alt="" width="506" height="1012">
+                                <div class="ph-dark"></div>
+                            </div>
+                            <div class="ph-glow"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="story-steps">
             <div class="story-intro reveal">
                 <p class="eyebrow">Features</p>
                 <h2>Everything you need to keep going</h2>
                 <p class="section-lead">Pick a challenge from Explore or make your own, choose how long it runs, and check in every day.</p>
             </div>
 
-            <article class="step" data-shot="img/01-today.jpg">
+            <article class="step">
                 <figure class="step-shot"><div class="phone"><img src="img/01-today.jpg" alt="The Today screen with the day's tasks, streak and countdown" loading="lazy" width="506" height="1012"></div></figure>
-                <div class="step-text reveal">
+                <div class="step-text">
                     <p class="step-num">01 · Today</p>
                     <h3>Your day, as one checklist</h3>
                     <p>Today collects the tasks of every challenge you're doing: tick a box, log an amount or time a session. Personal everyday tasks sit right next to them.</p>
@@ -95,9 +132,9 @@
                 </div>
             </article>
 
-            <article class="step" data-shot="img/09-calendar.jpg">
+            <article class="step">
                 <figure class="step-shot"><div class="phone"><img src="img/09-calendar.jpg" alt="The calendar in week view with events, task badges and tracked time" loading="lazy" width="506" height="1012"></div></figure>
-                <div class="step-text reveal">
+                <div class="step-text">
                     <p class="step-num">02 · Calendar</p>
                     <h3>Plan your week around it</h3>
                     <p>See your challenges by month, week or day next to your own events. Badges show which tasks are done, and tracked time shows up as blocks.</p>
@@ -109,9 +146,9 @@
                 </div>
             </article>
 
-            <article class="step" data-shot="img/10-tracker.jpg">
+            <article class="step">
                 <figure class="step-shot"><div class="phone"><img src="img/10-tracker.jpg" alt="The tracker with a running timer, this week's total and today's entries" loading="lazy" width="506" height="1012"></div></figure>
-                <div class="step-text reveal">
+                <div class="step-text">
                     <p class="step-num">03 · Tracker</p>
                     <h3>Track time like a pro</h3>
                     <p>Switch the calendar to Tracker for a simple start/stop timer. Entries are grouped by day, with this week's total on top.</p>
@@ -124,9 +161,9 @@
                 </div>
             </article>
 
-            <article class="step" data-shot="img/02-challenge-journey.jpg">
+            <article class="step">
                 <figure class="step-shot"><div class="phone"><img src="img/02-challenge-journey.jpg" alt="A challenge with its journey of diary lines and progress photos" loading="lazy" width="506" height="1012"></div></figure>
-                <div class="step-text reveal">
+                <div class="step-text">
                     <p class="step-num">04 · Journey</p>
                     <h3>See your whole journey</h3>
                     <p>Every challenge keeps a diary of the days you showed up, with a line of text and progress photos.</p>
@@ -138,9 +175,9 @@
                 </div>
             </article>
 
-            <article class="step" data-shot="img/11-explore.jpg">
+            <article class="step">
                 <figure class="step-shot"><div class="phone"><img src="img/11-explore.jpg" alt="Explore with challenges to join, your own challenges and people" loading="lazy" width="506" height="1012"></div></figure>
-                <div class="step-text reveal">
+                <div class="step-text">
                     <p class="step-num">05 · Explore</p>
                     <h3>Find your next challenge</h3>
                     <p>One place for everything: ready-made challenges under Challenges, your own under Mine, and the people you do them with under People.</p>
@@ -151,9 +188,41 @@
                     </ul>
                 </div>
             </article>
+
+            <div class="story-end" aria-hidden="true"></div>
         </div>
-    </section>
-</div>
+    </div>
+</section>
+
+<!-- The finale: the phone's screen grows out of the frame until it fills the page. Driven by js/story.js. -->
+<div class="zoom" id="zoom" aria-hidden="true"><div class="zoom-bg"></div><img class="zoom-img" src="img/01-today.jpg" alt="" width="506" height="1012" loading="lazy"></div>
+
+<section class="try alt" id="try">
+    <div class="wrap try-grid">
+        <div class="try-copy">
+            <p class="eyebrow">Try it</p>
+            <h2>Try the real app</h2>
+            <p class="section-lead">No copies, no mock-ups: this is the actual Challengor web app, filled with Mia's demo data. Tick off her tasks, start the timer, look around.</p>
+            <div class="buttons">
+                <button class="btn btn-primary" id="demo-start" type="button">
+                    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+                    <span>Start live demo</span>
+                </button>
+                <a class="btn btn-ghost" href="app/?demo">Open full screen</a>
+            </div>
+            <p class="note try-note">Nothing you do in the demo is saved. The app is about 16 MB, so it only loads when you start it.
+                For your own challenges, <a href="app/">open the web app</a> or get the phone app.</p>
+        </div>
+        <div class="try-visual reveal">
+            <div class="tphone">
+                <div class="tscreen" id="demo-screen">
+                    <img class="tposter" src="img/01-today.jpg" alt="The Today screen of the demo, before it starts" loading="lazy" width="506" height="1012">
+                    <p class="tloading" id="demo-loading" hidden>Loading the app…</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
 
 <section class="screens" id="screens" aria-label="Screenshots">
     <div class="wrap">
@@ -174,170 +243,33 @@
     </div>
 </section>
 
-<section class="try alt" id="try">
-    <div class="wrap">
-        <p class="eyebrow">Try it</p>
-        <h2>Have a go, right here</h2>
-        <p class="section-lead">These little phones are a quick taste with Mia's demo data. For the real thing, <a href="app/">open the web app</a>.</p>
-
-        <div class="try-tabs" role="tablist" aria-label="Demos">
-            <button role="tab" id="tab-today" aria-controls="demo-today" aria-selected="true">Today</button>
-            <button role="tab" id="tab-tracker" aria-controls="demo-tracker" aria-selected="false" tabindex="-1">Tracker</button>
-            <button role="tab" id="tab-create" aria-controls="demo-create" aria-selected="false" tabindex="-1">Create</button>
-            <button role="tab" id="tab-import" aria-controls="demo-import" aria-selected="false" tabindex="-1">Clockify import</button>
-            <button role="tab" id="tab-share" aria-controls="demo-share" aria-selected="false" tabindex="-1">Share card</button>
-        </div>
-
-        <!-- Today -->
-        <div class="demo" id="demo-today" role="tabpanel" aria-labelledby="tab-today">
-            <div class="demo-copy">
-                <h3>Tick off Mia's day</h3>
-                <p>Tap the tasks. The ring fills up, and when everything is done the streak grows by one.</p>
-                <button class="link-btn" type="button" data-reset="today">Start the day again</button>
-            </div>
-            <div class="vphone">
-                <div class="vscreen" id="today-screen">
-                    <div class="vstatus"><span>9:41</span></div>
-                    <div class="vbar"><img src="img/logo.png" alt="" width="26" height="26"><strong>Today</strong>
-                        <span class="vstreak" title="Streak"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-6.5 1-9.5z"/></svg><span id="today-streak">41</span><span class="sr-only"> day streak</span></span>
-                    </div>
-                    <div class="vring-row">
-                        <svg class="vring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle id="today-ring" cx="22" cy="22" r="18"/></svg>
-                        <div><strong id="today-count">2 of 6 done</strong><span class="vsub">Wednesday, 3 December · 2 freezes left</span></div>
-                    </div>
-                    <ul class="vtasks" id="today-tasks"></ul>
-                    <p class="vdone-msg" id="today-msg" role="status" aria-live="polite"></p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Tracker -->
-        <div class="demo" id="demo-tracker" role="tabpanel" aria-labelledby="tab-tracker" hidden>
-            <div class="demo-copy">
-                <h3>Start a timer</h3>
-                <p>Pick what you're working on and press Start. In this demo the clock runs 60 times faster, so one second is one minute.</p>
-            </div>
-            <div class="vphone">
-                <div class="vscreen">
-                    <div class="vstatus"><span>9:41</span></div>
-                    <div class="vseg" aria-hidden="true"><span>Calendar</span><span class="on">Tracker</span></div>
-                    <div class="vcard">
-                        <label class="vlabel" for="trk-task">Tracking</label>
-                        <select id="trk-task" class="vselect"></select>
-                        <div class="vtimer-row">
-                            <span class="vtimer" id="trk-time" aria-live="off">00:00:00</span>
-                            <button class="vbtn" id="trk-btn" type="button">Start</button>
-                        </div>
-                        <label class="vcheck"><input type="checkbox" id="trk-bill"> Billable</label>
-                    </div>
-                    <div class="vweek"><span>This week</span><strong id="trk-week" aria-live="polite">2 h 08 min</strong></div>
-                    <div class="vcard vlist">
-                        <div class="vlist-head"><strong>Today</strong><span id="trk-total">Total 12 min</span></div>
-                        <ul id="trk-entries" aria-live="polite"></ul>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Create -->
-        <div class="demo" id="demo-create" role="tabpanel" aria-labelledby="tab-create" hidden>
-            <div class="demo-copy">
-                <h3>Create a challenge</h3>
-                <p>Choose what kind of challenge it is and how long it runs. The card shows what you'd get.</p>
-            </div>
-            <div class="vphone">
-                <div class="vscreen">
-                    <div class="vstatus"><span>9:41</span></div>
-                    <div class="vbar"><strong>New challenge</strong></div>
-                    <label class="vlabel" for="cr-title">Title</label>
-                    <input class="vinput" id="cr-title" type="text" value="Spanish in 30 days" maxlength="40">
-                    <fieldset class="vchips" id="cr-type">
-                        <legend class="vlabel">Type</legend>
-                        <button type="button" data-v="daily" aria-pressed="false">Daily repeat</button>
-                        <button type="button" data-v="plan" aria-pressed="true">Day plan</button>
-                        <button type="button" data-v="track" aria-pressed="false">Time tracking only</button>
-                    </fieldset>
-                    <fieldset class="vchips" id="cr-timing">
-                        <legend class="vlabel">Timing</legend>
-                        <button type="button" data-v="relative" aria-pressed="true">30 days</button>
-                        <button type="button" data-v="fixed" aria-pressed="false">Fixed dates</button>
-                        <button type="button" data-v="ongoing" aria-pressed="false">Ongoing</button>
-                    </fieldset>
-                    <div class="vpreview" id="cr-preview" aria-live="polite"></div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Clockify import -->
-        <div class="demo" id="demo-import" role="tabpanel" aria-labelledby="tab-import" hidden>
-            <div class="demo-copy">
-                <h3>Bring your Clockify history</h3>
-                <p>Export a report from Clockify as CSV or PDF and import it in Settings. Each project becomes a tracking-only challenge with all its hours.</p>
-                <button class="link-btn" type="button" data-reset="import">Reset</button>
-            </div>
-            <div class="vphone">
-                <div class="vscreen">
-                    <div class="vstatus"><span>9:41</span></div>
-                    <div class="vbar"><strong>Clockify import</strong></div>
-                    <pre class="vcsv" id="imp-csv" aria-label="Sample CSV file"></pre>
-                    <button class="vbtn wide" id="imp-btn" type="button">Import sample CSV</button>
-                    <ul class="vimport" id="imp-out" aria-live="polite"></ul>
-                </div>
-            </div>
-        </div>
-
-        <!-- Share -->
-        <div class="demo" id="demo-share" role="tabpanel" aria-labelledby="tab-share" hidden>
-            <div class="demo-copy">
-                <h3>Share your progress</h3>
-                <p>Make a card of one day or of the whole journey, as a Story or a Square, and send it anywhere.</p>
-            </div>
-            <div class="vphone">
-                <div class="vscreen">
-                    <div class="vstatus"><span>9:41</span></div>
-                    <div class="vbar"><strong>Share</strong></div>
-                    <div class="vtoggle" role="group" aria-label="Format">
-                        <button type="button" data-fmt="story" aria-pressed="true">Story</button>
-                        <button type="button" data-fmt="square" aria-pressed="false">Square</button>
-                    </div>
-                    <div class="vtoggle" role="group" aria-label="Content">
-                        <button type="button" data-what="day" aria-pressed="false">Day</button>
-                        <button type="button" data-what="journey" aria-pressed="true">Journey</button>
-                    </div>
-                    <div class="vshare-wrap"><div class="vshare story" id="share-card" aria-live="polite"></div></div>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
 <section class="more" id="more">
     <div class="wrap">
         <p class="eyebrow">And much more</p>
         <h2>Built for the long run</h2>
         <div class="fgrid">
             <div class="fcard big reveal">
-                <div class="fcard-img"><img src="img/04-work-timelapse.jpg" alt="A finished work timelapse ready to save or share" loading="lazy" width="506" height="1012"></div>
+                <div class="mini-phone"><img src="img/04-work-timelapse.jpg" alt="A finished work timelapse ready to save or share" loading="lazy" width="506" height="1012"></div>
                 <div><h3>Work timelapse</h3><p>Let the camera film you while you work. The recording keeps going while you use other apps, and the session becomes a short video, saved on your phone only.</p></div>
             </div>
             <div class="fcard big reveal">
-                <div class="fcard-img"><img src="img/03-focus-recording.jpg" alt="Focus mode with the split-flap clock" loading="lazy" width="506" height="1012"></div>
+                <div class="mini-phone"><img src="img/03-focus-recording.jpg" alt="Focus mode with the split-flap clock" loading="lazy" width="506" height="1012"></div>
                 <div><h3>Focus mode</h3><p>A calm black-and-white split-flap clock counts down to your daily target. On Android, Challengor can turn on Do Not Disturb for you.</p></div>
             </div>
             <div class="fcard big reveal">
-                <div class="fcard-img"><img src="img/07-moments.jpg" alt="The profile with a photo mosaic of moments" loading="lazy" width="506" height="1012"></div>
+                <div class="mini-phone"><img src="img/07-moments.jpg" alt="The profile with a photo mosaic of moments" loading="lazy" width="506" height="1012"></div>
                 <div><h3>Moments</h3><p>Your profile turns the photos of all your challenges into one mosaic, next to your numbers and badges.</p></div>
             </div>
-            <div class="fcard reveal"><h3>Dashboard view</h3><p>On a computer or in the browser, see Today, this week's calendar, the tracker and a weekly report on one page.</p></div>
-            <div class="fcard reveal"><h3>Billing and earnings</h3><p>Hourly rates per project, a billable switch per entry, and the total earned in your reports, in your currency.</p></div>
-            <div class="fcard reveal"><h3>Clockify import</h3><p>Import Clockify reports as CSV or PDF. Projects become tracking-only challenges with all their hours.</p></div>
-            <div class="fcard reveal"><h3>Three kinds of challenges</h3><p>Daily repeat, a day plan, or time tracking only. Runs for a set number of days, between fixed dates, or ongoing.</p></div>
-            <div class="fcard reveal"><h3>Streak freezes</h3><p>Missed a day? A freeze keeps your streak alive. You can hold up to two.</p></div>
-            <div class="fcard reveal"><h3>Share cards and links</h3><p>Story or Square cards of a day or a whole journey, and links that let friends join your challenge.</p></div>
-            <div class="fcard reveal"><h3>Themes</h3><p>Pick a theme or your own colours, and give every challenge a colour and an icon.</p></div>
-            <div class="fcard reveal"><h3>Explore and advent</h3><p>Ready-made challenges to join, and in December an advent challenge with one small task a day.</p></div>
-            <div class="fcard reveal"><h3>Reports</h3><p>Tracked time by day, week, month, year or a custom range, by challenge or by task.</p></div>
-            <div class="fcard reveal"><h3>Backup</h3><p>Export everything to one file and import it on another phone, or in the browser.</p></div>
+            <div class="fcard reveal"><svg class="ficon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="10" rx="2"/><rect x="13" y="3" width="8" height="6" rx="2"/><rect x="13" y="11" width="8" height="10" rx="2"/><rect x="3" y="15" width="8" height="6" rx="2"/></svg><h3>Dashboard view</h3><p>On a computer or in the browser, see Today, this week's calendar, the tracker and a weekly report on one page.</p></div>
+            <div class="fcard reveal"><svg class="ficon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5a4 4 0 1 0 0 7M7 10.5h6M7 13.5h6"/></svg><h3>Billing and earnings</h3><p>Hourly rates per project, a billable switch per entry, and the total earned in your reports, in your currency.</p></div>
+            <div class="fcard reveal"><svg class="ficon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11M7.5 9.5 12 14l4.5-4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><h3>Clockify import</h3><p>Import Clockify reports as CSV or PDF. Projects become tracking-only challenges with all their hours.</p></div>
+            <div class="fcard reveal"><svg class="ficon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5zM3 12.5l9 5 9-5M3 16.5l9 5 9-5"/></svg><h3>Three kinds of challenges</h3><p>Daily repeat, a day plan, or time tracking only. Runs for a set number of days, between fixed dates, or ongoing.</p></div>
+            <div class="fcard reveal"><svg class="ficon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 2 3-2M9 20l3-2 3 2M4 10.5l2.6-1.2L6.3 6.4M17.7 17.6l-.3-2.9 2.6-1.2M4 13.5l2.6 1.2-.3 2.9M17.7 6.4l-.3 2.9 2.6 1.2"/></svg><h3>Streak freezes</h3><p>Missed a day? A freeze keeps your streak alive. You can hold up to two.</p></div>
+            <div class="fcard reveal"><svg class="ficon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.8 7.6-4.6M8.2 13.2l7.6 4.6"/></svg><h3>Share cards and links</h3><p>Story or Square cards of a day or a whole journey, and links that let friends join your challenge.</p></div>
+            <div class="fcard reveal"><svg class="ficon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 1.4-2.2-.6-1.3.2-2.8 1.7-2.8H17a4 4 0 0 0 4-4c0-5-4-9-9-9z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="15" cy="7.5" r="1.2"/></svg><h3>Themes</h3><p>Pick a theme or your own colours, and give every challenge a colour and an icon.</p></div>
+            <div class="fcard reveal"><svg class="ficon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2z"/></svg><h3>Explore and advent</h3><p>Ready-made challenges to join, and in December an advent challenge with one small task a day.</p></div>
+            <div class="fcard reveal"><svg class="ficon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></svg><h3>Reports</h3><p>Tracked time by day, week, month, year or a custom range, by challenge or by task.</p></div>
+            <div class="fcard reveal"><svg class="ficon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg><h3>Backup</h3><p>Export everything to one file and import it on another phone, or in the browser.</p></div>
         </div>
     </div>
 </section>
@@ -452,6 +384,10 @@
             <details>
                 <summary>Is there a web version?</summary>
                 <p>Yes, you can <a href="app/">use Challengor in your browser</a>, without ads: challenges and repeating tasks, Today, the tracker, the calendar (with .ics export), Explore, stats and the focus timer all work there. On a large screen you can switch to the Dashboard view in Settings. Your data is stored in that browser only, so export a backup now and then. Progress photos, timelapse videos, reminders and going ad-free need the phone app.</p>
+            </details>
+            <details>
+                <summary>What is the live demo?</summary>
+                <p>The <a href="#try">live demo</a> is the real web app, filled with the demo data of Mia, a made-up user. Try anything you like: nothing is saved, and your own web-app data is never touched. It loads about 16 MB, so it only starts when you click.</p>
             </details>
         </div>
     </div>

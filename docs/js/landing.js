@@ -1,16 +1,19 @@
-// Landing page: reveal on scroll, demo tabs, and the 3D hero on wide screens.
-// Three.js is only loaded (dynamic import) on wide screens with motion allowed and WebGL available.
-import { initDemos } from "./demos.js";
+// Landing page: background dots, the 3D C in the hero, the scroll story, reveal on scroll and the live demo.
+import { initParticles } from "./particles.js";
+import { initHeroC } from "./heroc.js";
+import { initStory } from "./story.js";
 
 const root = document.documentElement;
-const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const wide = matchMedia("(min-width: 760px)");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+if (!reduced) root.classList.add("motion");
 
-if (!reducedMotion.matches) root.classList.add("motion");
+initParticles(reduced);
+initHeroC(reduced);
+initStory(reduced);
 
 // Reveal elements as they scroll into view.
 const reveals = document.querySelectorAll(".reveal");
-if ("IntersectionObserver" in window && root.classList.contains("motion")) {
+if ("IntersectionObserver" in window && !reduced) {
     const io = new IntersectionObserver((entries) => {
         for (const e of entries) {
             if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
@@ -21,85 +24,32 @@ if ("IntersectionObserver" in window && root.classList.contains("motion")) {
     reveals.forEach((el) => el.classList.add("in"));
 }
 
-// Demo tabs (WAI-ARIA tabs pattern: arrow keys move between tabs).
-const tabs = [...document.querySelectorAll('.try-tabs [role="tab"]')];
-function selectTab(tab, focus) {
-    for (const t of tabs) {
-        const on = t === tab;
-        t.setAttribute("aria-selected", String(on));
-        t.tabIndex = on ? 0 : -1;
-        document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
-    }
-    if (focus) tab.focus();
+// Live demo: the real web app (about 16 MB) loads only after a click. It renders at 390 x 844 CSS px,
+// so it uses its phone layout, and is scaled down to fit the frame. Narrow screens open it full screen.
+const DEMO_URL = "app/?demo";
+const startBtn = document.getElementById("demo-start");
+const demoScreen = document.getElementById("demo-screen");
+const loading = document.getElementById("demo-loading");
+const narrow = matchMedia("(max-width: 759.98px)");
+
+function fitDemo() {
+    const frame = demoScreen.querySelector("iframe");
+    if (frame) frame.style.transform = "scale(" + demoScreen.clientWidth / 390 + ")";
 }
-tabs.forEach((t, i) => {
-    t.addEventListener("click", () => selectTab(t, false));
-    t.addEventListener("keydown", (e) => {
-        let j = null;
-        if (e.key === "ArrowRight") j = (i + 1) % tabs.length;
-        else if (e.key === "ArrowLeft") j = (i - 1 + tabs.length) % tabs.length;
-        else if (e.key === "Home") j = 0;
-        else if (e.key === "End") j = tabs.length - 1;
-        if (j !== null) { e.preventDefault(); selectTab(tabs[j], true); }
-    });
+
+startBtn.addEventListener("click", () => {
+    if (narrow.matches) { location.href = DEMO_URL; return; }
+    if (demoScreen.querySelector("iframe")) return;
+    const frame = document.createElement("iframe");
+    frame.src = DEMO_URL;
+    frame.title = "Challengor live demo";
+    frame.width = "390";
+    frame.height = "844";
+    loading.hidden = false;
+    frame.addEventListener("load", () => { loading.hidden = true; demoScreen.classList.add("live"); }, { once: true });
+    demoScreen.appendChild(frame);
+    fitDemo();
+    startBtn.disabled = true;
+    startBtn.querySelector("span").textContent = "Demo running";
 });
-
-initDemos({ reducedMotion: reducedMotion.matches });
-
-// 3D hero.
-function webglAvailable() {
-    try {
-        const c = document.createElement("canvas");
-        return !!(window.WebGLRenderingContext && (c.getContext("webgl2") || c.getContext("webgl")));
-    } catch (e) {
-        return false;
-    }
-}
-
-let hero = null;
-let loading = false;
-
-async function maybeStart3d() {
-    const ok = wide.matches && !reducedMotion.matches;
-    if (!ok) {
-        if (hero) hero.setActive(false);
-        root.classList.remove("has-3d");
-        root.classList.add("no-3d");
-        return;
-    }
-    if (hero) {
-        hero.setActive(true);
-        root.classList.remove("no-3d");
-        root.classList.add("has-3d");
-        return;
-    }
-    if (loading) return;
-    if (!webglAvailable()) { root.classList.add("no-3d"); return; }
-    loading = true;
-    try {
-        const mod = await import("./hero3d.js");
-        hero = await mod.createHero({
-            canvas: document.getElementById("stage-canvas"),
-            stage: document.getElementById("stage"),
-            steps: [...document.querySelectorAll(".step[data-shot]")],
-            firstShot: "img/01-today.jpg",
-        });
-        root.classList.remove("no-3d");
-        root.classList.add("has-3d");
-    } catch (err) {
-        console.warn("3D hero not available:", err);
-        root.classList.add("no-3d");
-    } finally {
-        loading = false;
-    }
-}
-
-wide.addEventListener("change", maybeStart3d);
-reducedMotion.addEventListener("change", () => {
-    root.classList.toggle("motion", !reducedMotion.matches);
-    maybeStart3d();
-});
-
-// Start after the page has painted, so the 3D code never delays the first view.
-if ("requestIdleCallback" in window) requestIdleCallback(maybeStart3d, { timeout: 1500 });
-else setTimeout(maybeStart3d, 300);
+new ResizeObserver(fitDemo).observe(demoScreen);
