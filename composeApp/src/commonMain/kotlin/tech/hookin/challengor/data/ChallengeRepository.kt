@@ -5,6 +5,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import tech.hookin.challengor.domain.ChallengeDraft
 import tech.hookin.challengor.domain.DateWindow
+import tech.hookin.challengor.domain.Earnings
 import tech.hookin.challengor.domain.ONGOING_END
 import tech.hookin.challengor.domain.canEditDay
 import tech.hookin.challengor.domain.windowFor
@@ -218,6 +219,58 @@ class ChallengeRepository(
             state.copy(
                 participations = state.participations.map {
                     if (it.userId == userId && it.challengeId == challengeId) it.copy(colorIndex = colorIndex, updatedAt = clock.nowMillis()) else it
+                },
+            )
+        }
+    }
+
+    /** Switches billing of [userId]'s time on a challenge on or off; the rates are kept either way. */
+    fun setBillable(userId: String, challengeId: String, billable: Boolean) =
+        updateOwnParticipations(userId, challengeId) { it.copy(billable = billable) }
+
+    /**
+     * Sets [userId]'s hourly rate for a challenge to [centsPerHour]. It applies from [from] on (`null` =
+     * since always), so time before keeps its earlier rate: that's a raise. With [replaceAll] it becomes
+     * the only rate, for all time. Setting a rate switches billing on. Returns `false` for a negative rate.
+     */
+    fun setRate(userId: String, challengeId: String, centsPerHour: Long, from: LocalDate?, replaceAll: Boolean = false): Boolean {
+        if (centsPerHour < 0) return false
+        updateOwnParticipations(userId, challengeId) {
+            it.copy(billable = true, rates = Earnings.withRate(it.rates, centsPerHour, from, replaceAll))
+        }
+        return true
+    }
+
+    /** Removes [userId]'s rate of a challenge that starts on [from]. */
+    fun removeRate(userId: String, challengeId: String, from: LocalDate?) =
+        updateOwnParticipations(userId, challengeId) { it.copy(rates = Earnings.withoutRate(it.rates, from)) }
+
+    /**
+     * Bills a single time entry or not. Matching its challenge's setting, it follows that again.
+     * Returns `false` if the entry doesn't exist or isn't [userId]'s.
+     */
+    fun setEntryBillable(userId: String, entryId: String, billable: Boolean): Boolean {
+        val state = store.current
+        val entry = state.timeEntries.find { it.id == entryId && !it.deleted && it.userId == userId } ?: return false
+        val follows = state.participations.find { it.id == entry.participationId }?.billable ?: false
+        val now = clock.nowMillis()
+        store.update { current ->
+            current.copy(
+                timeEntries = current.timeEntries.map {
+                    if (it.id == entryId) it.copy(billable = billable.takeIf { b -> b != follows }, updatedAt = now) else it
+                },
+            )
+        }
+        return true
+    }
+
+    /** Changes all of [userId]'s runs of a challenge, like their colour: billing belongs to the person, not one run. */
+    private fun updateOwnParticipations(userId: String, challengeId: String, change: (Participation) -> Participation) {
+        val now = clock.nowMillis()
+        store.update { state ->
+            state.copy(
+                participations = state.participations.map {
+                    if (it.userId == userId && it.challengeId == challengeId) change(it).copy(updatedAt = now) else it
                 },
             )
         }
@@ -601,6 +654,8 @@ class ChallengeRepository(
             // Typed-in minutes get their place in the calendar once a real start or end is given;
             // only reassigning them keeps them without a time of day.
             untimed = !old.hasTimeOfDay && startedAt == old.startedAt && durationMillis == old.durationMillis,
+            // Moved to another challenge, it follows that one's billing.
+            billable = old.billable.takeIf { target?.first?.id == old.participationId },
         )
         store.update { current ->
             current.copy(timeEntries = current.timeEntries.map { if (it.id == entryId) updated else it })

@@ -29,6 +29,20 @@ data class Participation(
      * task's id: the participant's own other challenges and tasks whose tracked time also fills it.
      */
     val countedFrom: Map<String, CountedSources> = emptyMap(),
+    /** The participant bills their time on this challenge: its entries are billable unless switched off one by one. */
+    val billable: Boolean = false,
+    /** The participant's hourly rates, each valid from its day on; see `Earnings`. Kept when billing is switched off. */
+    val rates: List<HourlyRate> = emptyList(),
+)
+
+/**
+ * An hourly rate in cents of the app's currency, valid from [from] until the next rate starts.
+ * `null` [from] = since always. A raise is a new rate from a later day, so past time keeps its old rate.
+ */
+@Serializable
+data class HourlyRate(
+    val from: LocalDate? = null,
+    val centsPerHour: Long,
 )
 
 /**

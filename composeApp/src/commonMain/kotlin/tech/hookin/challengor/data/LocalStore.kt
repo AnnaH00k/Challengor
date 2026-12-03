@@ -85,6 +85,7 @@ class LocalStore(
             if (upgraded.schemaVersion < 6) upgraded = upgraded.withTimeOwners().withoutPersonalChallenges(now)
             if (upgraded.schemaVersion < 7) upgraded = upgraded.withTrackingOnlyClockify(today)
             if (upgraded.schemaVersion < 8) upgraded = upgraded.withDescriptionsAsTasks(now)
+            // 9: billing only adds fields with defaults.
             return upgraded.copy(schemaVersion = LocalState.SCHEMA_VERSION)
         }
 

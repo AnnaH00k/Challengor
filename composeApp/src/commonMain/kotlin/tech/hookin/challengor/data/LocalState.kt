@@ -92,7 +92,8 @@ data class LocalState(
          * 6: time entries and timers have a user and may belong to no challenge; no personal challenge.
          * 7: tracking-only challenges and the tracker switches of participations; old Clockify imports converted.
          * 8: an entry of a project has no description apart from its task.
+         * 9: billing: participations have a billable switch and hourly rates, entries their own billable switch.
          */
-        const val SCHEMA_VERSION = 8
+        const val SCHEMA_VERSION = 9
     }
 }

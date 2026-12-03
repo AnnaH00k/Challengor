@@ -34,6 +34,11 @@ data class TimeEntry(
      * the moment it was logged. Such time counts in the statistics but gets no slot in the calendar.
      */
     val untimed: Boolean = false,
+    /**
+     * Whether this time is billed: `null` follows the challenge's [Participation.billable],
+     * `false` = switched off for just this entry, `true` = billable on its own (e.g. imported so).
+     */
+    val billable: Boolean? = null,
 ) {
     /** Counts for a task of a challenge, not just for the user. */
     val isAssigned: Boolean get() = participationId != null && taskTemplateId != null
