@@ -115,6 +115,22 @@ fun TimeStatsScreen(
     onOpenChallengeStats: (String) -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    Scaffold(
+        topBar = { BackTopBar(title = "Time · ${state.title}", onBack = onBack) },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { padding ->
+        TimeStatsContent(viewModel, onOpenChallengeStats, Modifier.padding(padding))
+    }
+}
+
+/** The statistics themselves, without a top bar: period, totals, charts, breakdown and entries. */
+@Composable
+fun TimeStatsContent(
+    viewModel: TimeStatsViewModel,
+    onOpenChallengeStats: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
     val stats = state.stats
     val currency = rememberCurrency()
     // With "Billable" chosen, the money is what matters: it leads the totals.
@@ -123,105 +139,100 @@ fun TimeStatsScreen(
     // The challenge whose colour is being picked from its dot in the breakdown.
     var coloring by remember { mutableStateOf<StatsGroup?>(null) }
 
-    Scaffold(
-        topBar = { BackTopBar(title = "Time · ${state.title}", onBack = onBack) },
-        containerColor = MaterialTheme.colorScheme.background,
-    ) { padding ->
-        ContentList(Modifier.padding(padding)) {
-            item { PeriodSelector(stats.period, viewModel::setPeriod, onCustom = { rangeOpen = true }) }
-            if (state.hasBilling || state.billableFilter != BillableFilter.ALL) {
-                item(key = "billable-filter") { BillableFilterRow(state.billableFilter, viewModel::setBillableFilter) }
-            }
-            item {
-                PeriodNavigator(
-                    stats = stats,
-                    showToday = state.today !in stats.range,
-                    onShift = viewModel::shift,
-                    onToday = viewModel::goToToday,
-                )
-            }
-            item {
-                StatsCard {
-                    if (moneyFirst) {
-                        // Billable only: what was earned with all billable challenges together comes first.
-                        Text("Total earned", style = MaterialTheme.typography.labelLarge)
+    ContentList(modifier) {
+        item { PeriodSelector(stats.period, viewModel::setPeriod, onCustom = { rangeOpen = true }) }
+        if (state.hasBilling || state.billableFilter != BillableFilter.ALL) {
+            item(key = "billable-filter") { BillableFilterRow(state.billableFilter, viewModel::setBillableFilter) }
+        }
+        item {
+            PeriodNavigator(
+                stats = stats,
+                showToday = state.today !in stats.range,
+                onShift = viewModel::shift,
+                onToday = viewModel::goToToday,
+            )
+        }
+        item {
+            StatsCard {
+                if (moneyFirst) {
+                    // Billable only: what was earned with all billable challenges together comes first.
+                    Text("Total earned", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        currency.format(state.earnedCents ?: 0),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text("${formatDuration(stats.total)} billable", style = MaterialTheme.typography.titleMedium)
+                } else {
+                    Text("Total", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        formatDuration(stats.total),
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    state.earnedCents?.let { cents ->
                         Text(
-                            currency.format(state.earnedCents ?: 0),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
+                            "Earned ${currency.format(cents)}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
                         )
-                        Text("${formatDuration(stats.total)} billable", style = MaterialTheme.typography.titleMedium)
-                    } else {
-                        Text("Total", style = MaterialTheme.typography.labelLarge)
-                        Text(
-                            formatDuration(stats.total),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        state.earnedCents?.let { cents ->
-                            Text(
-                                "Earned ${currency.format(cents)}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
                     }
-                    if (state.isRunning) {
-                        Text("Includes the running timer", style = MaterialTheme.typography.labelSmall)
-                    }
-                    if (stats.bars.isNotEmpty()) {
-                        BarChart(
-                            stats = stats,
-                            onSelect = viewModel::drillDown,
-                            modifier = Modifier.padding(top = 12.dp),
+                }
+                if (state.isRunning) {
+                    Text("Includes the running timer", style = MaterialTheme.typography.labelSmall)
+                }
+                if (stats.bars.isNotEmpty()) {
+                    BarChart(
+                        stats = stats,
+                        onSelect = viewModel::drillDown,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                }
+            }
+        }
+
+        item { AdSlot(AdPlacement.TIME_STATS, AdFormat.BANNER) }
+
+        if (stats.groups.isEmpty()) {
+            item { EmptyState("No time tracked in this ${stats.period?.label?.lowercase() ?: "range"}.") }
+        } else {
+            item { SectionTitle(if (state.isAllChallenges) "By challenge" else "By task") }
+            item {
+                StatsCard {
+                    DonutChart(
+                        stats,
+                        centerText = if (moneyFirst) currency.format(state.earnedCents ?: 0) else formatDuration(stats.total),
+                        centerLabel = if (moneyFirst) "earned" else "total",
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
+                    stats.groups.forEach { group ->
+                        val isChallenge = state.isAllChallenges && group.id != NO_CHALLENGE_GROUP_ID
+                        GroupRow(
+                            group = group,
+                            earned = state.earnedByGroup[group.id]?.let(currency::format),
+                            onClick = if (isChallenge) ({ onOpenChallengeStats(group.id) }) else null,
+                            onPickColor = if (isChallenge) ({ coloring = group }) else null,
                         )
                     }
                 }
             }
+        }
 
-            item { AdSlot(AdPlacement.TIME_STATS, AdFormat.BANNER) }
-
-            if (stats.groups.isEmpty()) {
-                item { EmptyState("No time tracked in this ${stats.period?.label?.lowercase() ?: "range"}.") }
-            } else {
-                item { SectionTitle(if (state.isAllChallenges) "By challenge" else "By task") }
-                item {
-                    StatsCard {
-                        DonutChart(
-                            stats,
-                            centerText = if (moneyFirst) currency.format(state.earnedCents ?: 0) else formatDuration(stats.total),
-                            centerLabel = if (moneyFirst) "earned" else "total",
-                            modifier = Modifier.padding(bottom = 12.dp),
+        if (stats.bucket == StatsBucket.NONE && stats.entries.isNotEmpty()) {
+            item { SectionTitle("Entries") }
+            item {
+                StatsCard {
+                    stats.entries.forEach { entry ->
+                        val label = state.entryLabels[entry.id]
+                            ?.let { if (entry.id in state.billableEntryIds) "$it · ${currency.short}" else it }
+                        TimeEntryRow(
+                            entry = entry,
+                            enabled = entry.id in state.deletableEntryIds,
+                            onDelete = { viewModel.deleteEntry(entry.id) },
+                            label = if (entry.id == RUNNING_ENTRY_ID) "$label · running" else label,
                         )
-                        stats.groups.forEach { group ->
-                            val isChallenge = state.isAllChallenges && group.id != NO_CHALLENGE_GROUP_ID
-                            GroupRow(
-                                group = group,
-                                earned = state.earnedByGroup[group.id]?.let(currency::format),
-                                onClick = if (isChallenge) ({ onOpenChallengeStats(group.id) }) else null,
-                                onPickColor = if (isChallenge) ({ coloring = group }) else null,
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (stats.bucket == StatsBucket.NONE && stats.entries.isNotEmpty()) {
-                item { SectionTitle("Entries") }
-                item {
-                    StatsCard {
-                        stats.entries.forEach { entry ->
-                            val label = state.entryLabels[entry.id]
-                                ?.let { if (entry.id in state.billableEntryIds) "$it · ${currency.short}" else it }
-                            TimeEntryRow(
-                                entry = entry,
-                                enabled = entry.id in state.deletableEntryIds,
-                                onDelete = { viewModel.deleteEntry(entry.id) },
-                                label = if (entry.id == RUNNING_ENTRY_ID) "$label · running" else label,
-                            )
-                        }
                     }
                 }
             }

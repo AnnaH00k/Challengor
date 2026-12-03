@@ -132,11 +132,13 @@ private fun TabModeRow(selected: CalendarTabMode, onSelect: (CalendarTabMode) ->
  * by dragging an edge; holding an event (or right-clicking it) offers to copy it, recolour or edit it.
  * A short message says when something can't change.
  * Focus mode opens through [LocalFocusLauncher], like on Today.
+ * Used by the Calendar tab and the one-page dashboard; [viewModelKey] lets the dashboard keep its own
+ * day/week/month choice. It doesn't call `PlainBackdrop()`: the screen around it decides that.
  */
 @Composable
-private fun CalendarView(userId: String, modifier: Modifier = Modifier) {
+internal fun CalendarView(userId: String, modifier: Modifier = Modifier, viewModelKey: String = "calendar-$userId") {
     val container = LocalAppContainer.current
-    val viewModel = viewModel(key = "calendar-$userId") { CalendarViewModel(container, userId) }
+    val viewModel = viewModel(key = viewModelKey) { CalendarViewModel(container, userId) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val export = rememberDeviceCalendarExport()
     val focus = LocalFocusLauncher.current

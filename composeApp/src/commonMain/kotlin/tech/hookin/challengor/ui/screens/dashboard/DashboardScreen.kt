@@ -53,6 +53,7 @@ import com.adamglin.phosphoricons.regular.Compass
 import com.adamglin.phosphoricons.regular.FileArrowDown
 import com.adamglin.phosphoricons.regular.GearSix
 import com.adamglin.phosphoricons.regular.ShieldCheck
+import com.adamglin.phosphoricons.regular.SquaresFour
 import com.adamglin.phosphoricons.regular.Trophy
 import com.adamglin.phosphoricons.regular.UserCircle
 import kotlinx.coroutines.launch
@@ -71,6 +72,9 @@ import tech.hookin.challengor.ui.navigation.ScreenshotRoute
 import tech.hookin.challengor.ui.screens.calendar.CalendarScreen
 import tech.hookin.challengor.ui.screens.explore.ExploreHub
 import tech.hookin.challengor.ui.screens.explore.ExploreSegment
+import tech.hookin.challengor.ui.screens.overview.HomeLayout
+import tech.hookin.challengor.ui.screens.overview.OverviewScreen
+import tech.hookin.challengor.ui.screens.overview.resolveHomeLayout
 import tech.hookin.challengor.ui.screens.profile.ProfileScreen
 import tech.hookin.challengor.ui.screens.profile.ProfileViewModel
 import tech.hookin.challengor.ui.screens.today.DayNavigator
@@ -79,7 +83,9 @@ import tech.hookin.challengor.ui.screens.today.TodayViewModel
 import tech.hookin.challengor.ui.theme.bottomBarShadow
 import tech.hookin.challengor.ui.utils.OpenedFile
 import tech.hookin.challengor.ui.utils.WrongFileKindDialog
+import tech.hookin.challengor.ui.utils.isDesktopOrWeb
 import tech.hookin.challengor.ui.utils.isWideScreen
+import tech.hookin.challengor.ui.utils.windowWidth
 import tech.hookin.challengor.ui.utils.message
 import tech.hookin.challengor.ui.utils.problem
 import tech.hookin.challengor.ui.utils.rememberFileOpener
@@ -126,6 +132,10 @@ fun DashboardScreen(
     var exploreSegment by rememberSaveable { mutableStateOf(ExploreSegment.Default) }
     val wide = isWideScreen()
     val container = LocalAppContainer.current
+    // On desktop and web, a wide window can show the one-page dashboard instead of the Today and Calendar tabs.
+    val mainView by container.preferences.mainView.collectAsStateWithLifecycle()
+    val overviewLayout = resolveHomeLayout(mainView, isDesktopOrWeb, windowWidth().value) == HomeLayout.OVERVIEW
+    val onOverview = overviewLayout && (section == DashboardSection.TODAY || section == DashboardSection.CALENDAR)
     // Shared by the top bar's day navigation and the Today tab.
     val todayViewModel = viewModel { TodayViewModel(container, user.id) }
     // A tapped notification brings the user to today's tasks.
@@ -193,9 +203,10 @@ fun DashboardScreen(
     Scaffold(
         topBar = {
             val todayState by todayViewModel.uiState.collectAsStateWithLifecycle()
-            val todayTab = section == DashboardSection.TODAY
+            // On the dashboard the day navigation sits above Today's column instead.
+            val todayTab = section == DashboardSection.TODAY && !onOverview
             DashboardTopBar(
-                title = section.label,
+                title = if (onOverview) OVERVIEW_LABEL else section.label,
                 onLogoClick = {
                     section = DashboardSection.TODAY
                     todayViewModel.goToToday()
@@ -240,7 +251,7 @@ fun DashboardScreen(
             }
         },
         floatingActionButton = {
-            if (section == DashboardSection.TODAY || (section == DashboardSection.EXPLORE && exploreSegment == ExploreSegment.MINE)) {
+            if (section == DashboardSection.TODAY || onOverview || (section == DashboardSection.EXPLORE && exploreSegment == ExploreSegment.MINE)) {
                 ExtendedFloatingActionButton(
                     onClick = { choosingNew = true },
                     icon = { Icon(NewChallengeIcon, contentDescription = null) },
@@ -256,17 +267,18 @@ fun DashboardScreen(
         Row(modifier = Modifier.fillMaxSize().padding(padding)) {
             if (wide) {
                 NavigationRail(containerColor = MaterialTheme.colorScheme.background) {
-                    DashboardSection.entries.forEach { entry ->
-                        NavigationRailItem(
-                            selected = entry == section,
-                            onClick = { section = entry },
-                            icon = { Icon(entry.icon, contentDescription = entry.label) },
-                            label = { Text(entry.label) },
-                            colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                                indicatorColor = MaterialTheme.colorScheme.primary,
-                            ),
-                        )
+                    if (overviewLayout) {
+                        // Today and Calendar are both on the dashboard.
+                        RailItem(OVERVIEW_LABEL, PhosphorIcons.Regular.SquaresFour, selected = onOverview) {
+                            section = DashboardSection.TODAY
+                        }
+                        listOf(DashboardSection.EXPLORE, DashboardSection.PROFILE).forEach { entry ->
+                            RailItem(entry.label, entry.icon, selected = entry == section) { section = entry }
+                        }
+                    } else {
+                        DashboardSection.entries.forEach { entry ->
+                            RailItem(entry.label, entry.icon, selected = entry == section) { section = entry }
+                        }
                     }
                 }
             }
@@ -275,7 +287,17 @@ fun DashboardScreen(
                     exploreSegment = target
                     section = DashboardSection.EXPLORE
                 }
-                when (section) {
+                if (onOverview) {
+                    OverviewScreen(
+                        userId = user.id,
+                        todayViewModel = todayViewModel,
+                        onOpenChallenge = onOpenChallenge,
+                        onCreate = onCreate,
+                        onExplore = { openExplore(ExploreSegment.CHALLENGES) },
+                        onOpenTimeStats = onOpenTimeStats,
+                        onShareDay = onShareDay,
+                    )
+                } else when (section) {
                     DashboardSection.TODAY -> TodayScreen(
                         viewModel = todayViewModel,
                         onOpenChallenge = onOpenChallenge,
@@ -308,6 +330,23 @@ fun DashboardScreen(
     // Over everything, from the very top of the screen; draw-only, so taps go through.
     if (snowAlpha > 0f) Snowfall(snow, Modifier.fillMaxSize().alpha(snowAlpha))
     } }
+}
+
+/** The one-page dashboard's name in the rail and the top bar (`OverviewScreen` in code). */
+private const val OVERVIEW_LABEL = "Dashboard"
+
+@Composable
+private fun RailItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+    NavigationRailItem(
+        selected = selected,
+        onClick = onClick,
+        icon = { Icon(icon, contentDescription = label) },
+        label = { Text(label) },
+        colors = NavigationRailItemDefaults.colors(
+            selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+            indicatorColor = MaterialTheme.colorScheme.primary,
+        ),
+    )
 }
 
 /** "New challenge": build one yourself or import one that someone sent as a file. */

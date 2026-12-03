@@ -50,6 +50,13 @@ fun relativeLuminance(argb: Int): Float {
     return (0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)).toFloat()
 }
 
+/**
+ * What the logged-in home shows on desktop and web: the usual [TABS] (Today, Calendar, Explore, Profile)
+ * or the one-page [DASHBOARD] (Today, calendar week, tracker and report side by side) on wide windows.
+ * Stored by name, so never rename entries; an unknown one falls back to TABS.
+ */
+enum class MainView { TABS, DASHBOARD }
+
 /** Device-wide app settings, independent of who is logged in. */
 class AppPreferences(private val settings: Settings) {
 
@@ -63,6 +70,20 @@ class AppPreferences(private val settings: Settings) {
     fun setTheme(theme: AppTheme) {
         settings.putString(KEY_THEME, theme.name)
         _theme.value = theme
+    }
+
+    private val _mainView = MutableStateFlow(
+        settings.getStringOrNull(KEY_MAIN_VIEW)
+            ?.let { stored -> MainView.entries.find { it.name == stored } }
+            ?: MainView.TABS,
+    )
+
+    /** The home layout picked in Settings > Appearance; only used on desktop and web. */
+    val mainView: StateFlow<MainView> = _mainView.asStateFlow()
+
+    fun setMainView(view: MainView) {
+        settings.putString(KEY_MAIN_VIEW, view.name)
+        _mainView.value = view
     }
 
     private val _customTheme = MutableStateFlow(
@@ -180,6 +201,7 @@ class AppPreferences(private val settings: Settings) {
     private companion object {
         const val KEY_THEME = "theme"
         const val KEY_CUSTOM_THEME = "custom_theme"
+        const val KEY_MAIN_VIEW = "main_view"
         const val KEY_TODAY_AD_FREE_ON = "today_ad_free_on"
         const val KEY_SEEN_BADGES_PREFIX = "seen_badges_"
         const val KEY_NOTIFICATIONS = "notifications"

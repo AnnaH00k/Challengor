@@ -55,6 +55,7 @@ import tech.hookin.challengor.ui.screens.support.AdFreeSetting
 import tech.hookin.challengor.ui.utils.ClearFocusOnTapOutside
 import tech.hookin.challengor.ui.utils.OpenedFile
 import tech.hookin.challengor.ui.utils.WrongFileKindDialog
+import tech.hookin.challengor.ui.utils.isDesktopOrWeb
 import tech.hookin.challengor.ui.utils.message
 import tech.hookin.challengor.ui.utils.problem
 import tech.hookin.challengor.ui.utils.rememberFileOpener
@@ -173,8 +174,11 @@ fun SettingsScreen(
                     }
                 }
 
-                SettingsSection.APPEARANCE -> item(key = "theme") {
-                    ThemeSetting(theme, customTheme, actions.onThemeChange, actions.onCustomThemeChange)
+                SettingsSection.APPEARANCE -> {
+                    item(key = "theme") {
+                        ThemeSetting(theme, customTheme, actions.onThemeChange, actions.onCustomThemeChange)
+                    }
+                    if (showsMainViewSetting(isDesktopOrWeb)) item(key = "main-view") { MainViewSetting() }
                 }
 
                 SettingsSection.NOTIFICATIONS -> item(key = "notifications") { NotificationSettingsSection() }
