@@ -175,6 +175,8 @@ fun TrackerScreen(viewModel: TrackerViewModel, onOpenTimeStats: () -> Unit) {
                 onColor = { viewModel.setColor(settings.challengeId, it) },
                 onEditTimes = if (target.row.editable) ({ sheet = SheetTarget.Edit(target.row) }) else null,
                 onDismiss = { sheet = null },
+                billable = viewModel.entryBillable(target.row.entry.id),
+                onBillable = { viewModel.setEntryBillable(target.row.entry.id, it) },
             )
         }
         is SheetTarget.Edit -> EntrySheet(
@@ -189,6 +191,8 @@ fun TrackerScreen(viewModel: TrackerViewModel, onOpenTimeStats: () -> Unit) {
             onDismiss = { sheet = null },
             projectsOn = viewModel::projectsOn,
             projectTask = viewModel::projectTask,
+            billable = viewModel.entryBillable(target.row.entry.id),
+            onBillable = { viewModel.setEntryBillable(target.row.entry.id, it) },
         )
     }
 }

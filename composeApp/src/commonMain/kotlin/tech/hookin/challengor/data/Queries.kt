@@ -4,6 +4,7 @@ import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.domain.CatchUpPlan
 import tech.hookin.challengor.domain.CatchUpPlanner
 import tech.hookin.challengor.domain.ChallengeProgress
+import tech.hookin.challengor.domain.Earnings
 import tech.hookin.challengor.domain.ProgressCalculator
 import tech.hookin.challengor.domain.canEditDay
 import tech.hookin.challengor.domain.isActiveFrom
@@ -293,3 +294,14 @@ fun LocalState.photosOf(participationId: String, date: LocalDate): List<Progress
 
 /** The newest photo of a participation, used as its cover on the profile. */
 fun LocalState.coverPhotoOf(participationId: String): ProgressPhoto? = photosOf(participationId).lastOrNull()
+
+/**
+ * Whether a time entry is billed, for its "Billable" switch; `null` if there's nothing to switch: the
+ * entry is gone or its challenge isn't billed (and the entry isn't billable on its own either).
+ */
+fun LocalState.entryBillable(entryId: String): Boolean? {
+    val entry = timeEntries.find { it.id == entryId && !it.deleted } ?: return null
+    val participation = participations.find { it.id == entry.participationId } ?: return null
+    if (!participation.billable && entry.billable != true) return null
+    return Earnings.isBillable(entry, participation)
+}

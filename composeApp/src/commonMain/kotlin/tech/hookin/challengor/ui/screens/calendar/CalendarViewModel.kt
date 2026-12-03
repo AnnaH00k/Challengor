@@ -16,6 +16,7 @@ import tech.hookin.challengor.ui.navigation.DemoLaunch
 import tech.hookin.challengor.ui.navigation.ScreenshotRoute
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.EventInput
+import tech.hookin.challengor.data.entryBillable
 import tech.hookin.challengor.data.LocalState
 import tech.hookin.challengor.data.timeEntryProblem
 import tech.hookin.challengor.ui.screens.today.tracker.TrackerTask
@@ -166,6 +167,13 @@ class CalendarViewModel(
 
     fun deleteEntry(entryId: String) {
         container.challenges.deleteTimeEntry(entryId)
+    }
+
+    /** Whether an entry is billed; `null` hides the switch (its project isn't billed). */
+    fun entryBillable(entryId: String): Boolean? = container.store.current.entryBillable(entryId)
+
+    fun setEntryBillable(entryId: String, billable: Boolean) {
+        container.challenges.setEntryBillable(userId, entryId, billable)
     }
 
     fun stopTimer() {

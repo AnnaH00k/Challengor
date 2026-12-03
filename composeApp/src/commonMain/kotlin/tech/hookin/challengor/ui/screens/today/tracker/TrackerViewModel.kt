@@ -9,6 +9,7 @@ import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.challenge
 import tech.hookin.challengor.data.challengeColorsOf
+import tech.hookin.challengor.data.entryBillable
 import tech.hookin.challengor.data.timeEntryProblem
 import tech.hookin.challengor.ui.WhileShown
 import tech.hookin.challengor.ui.uiStateOf
@@ -82,6 +83,13 @@ class TrackerViewModel(
 
     fun deleteEntry(entryId: String) {
         container.challenges.deleteTimeEntry(entryId)
+    }
+
+    /** Whether an entry is billed; `null` hides the switch (its project isn't billed). */
+    fun entryBillable(entryId: String): Boolean? = container.store.current.entryBillable(entryId)
+
+    fun setEntryBillable(entryId: String, billable: Boolean) {
+        container.challenges.setEntryBillable(userId, entryId, billable)
     }
 
     /** The projects an entry of [date] can be put in by its description. */

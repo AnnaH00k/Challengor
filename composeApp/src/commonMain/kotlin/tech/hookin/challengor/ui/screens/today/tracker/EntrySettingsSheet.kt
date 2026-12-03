@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import tech.hookin.challengor.ui.components.ChallengeColorSetting
+import tech.hookin.challengor.ui.components.EntryBillableRow
 import tech.hookin.challengor.ui.theme.SheetSystemBarsEffect
 
 /** What the settings sheet of a tracker entry shows about its challenge and task. */
@@ -61,6 +62,9 @@ internal fun EntrySettingsSheet(
     onColor: (Int?) -> Unit,
     onEditTimes: (() -> Unit)?,
     onDismiss: () -> Unit,
+    /** The tapped entry's "Billable" switch, saved right away; `null` hides it (its project isn't billed). */
+    billable: Boolean? = null,
+    onBillable: (Boolean) -> Unit = {},
 ) {
     var challengeName by remember { mutableStateOf(settings.challengeTitle) }
     var taskName by remember { mutableStateOf(settings.taskTitle.orEmpty()) }
@@ -114,6 +118,8 @@ internal fun EntrySettingsSheet(
             }
 
             ChallengeColorSetting(picked = settings.pickedColor, current = settings.colorIndex, onPick = onColor)
+
+            if (billable != null) EntryBillableRow(billable, onBillable)
 
             failure?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error) }
 

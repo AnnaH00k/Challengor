@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import tech.hookin.challengor.ui.components.EntryBillableRow
 import tech.hookin.challengor.ui.screens.stats.NO_CHALLENGE_TITLE
 import tech.hookin.challengor.ui.theme.NoChallengeColor
 import tech.hookin.challengor.ui.theme.SheetSystemBarsEffect
@@ -49,6 +50,9 @@ internal fun TrackedEntrySheet(
     onDismiss: () -> Unit,
     /** Deletes the entry; offered for locked days too. */
     onDelete: (() -> Unit)? = null,
+    /** The entry's "Billable" switch, also on locked days; `null` hides it (its project isn't billed). */
+    billable: Boolean? = null,
+    onBillable: (Boolean) -> Unit = {},
 ) {
     val end = block.endMillis(nowMillis)
     val from = Instant.fromEpochMilliseconds(block.startMillis).toLocalDateTime(timeZone)
@@ -79,6 +83,7 @@ internal fun TrackedEntrySheet(
                 block.entry.manual -> Text("Added by hand · this day can't be changed anymore.", style = MaterialTheme.typography.labelMedium)
                 else -> Text("This day can't be changed anymore.", style = MaterialTheme.typography.labelMedium)
             }
+            if (billable != null && !block.running) EntryBillableRow(billable, onBillable)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 if (onDelete != null) {
                     TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }

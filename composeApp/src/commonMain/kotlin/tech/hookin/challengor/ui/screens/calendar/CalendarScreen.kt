@@ -282,6 +282,8 @@ private fun CalendarView(userId: String, modifier: Modifier = Modifier) {
                 onDelete = { viewModel.deleteEntry(block.entry.id) },
                 projectsOn = viewModel::projectsOn,
                 projectTask = viewModel::projectTask,
+                billable = viewModel.entryBillable(block.entry.id),
+                onBillable = { viewModel.setEntryBillable(block.entry.id, it) },
             )
         } else {
             TrackedEntrySheet(
@@ -291,6 +293,8 @@ private fun CalendarView(userId: String, modifier: Modifier = Modifier) {
                 onStop = if (block.running) ({ viewModel.stopTimer(); tracked = null }) else null,
                 onDismiss = { tracked = null },
                 onDelete = if (block.deletable && !block.running) ({ viewModel.deleteEntry(block.entry.id); tracked = null }) else null,
+                billable = viewModel.entryBillable(block.entry.id),
+                onBillable = { viewModel.setEntryBillable(block.entry.id, it) },
             )
         }
     }

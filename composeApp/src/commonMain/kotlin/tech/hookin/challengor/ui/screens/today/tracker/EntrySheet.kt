@@ -1,6 +1,7 @@
 package tech.hookin.challengor.ui.screens.today.tracker
 
 import tech.hookin.challengor.model.TimeEntry
+import tech.hookin.challengor.ui.components.EntryBillableRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -103,6 +104,9 @@ internal fun EntrySheet(
     projectsOn: (LocalDate) -> List<TrackerProject> = { emptyList() },
     /** The project's task for a description, made if needed; `null` if that's not possible. */
     projectTask: (TrackerProject, String) -> TrackerTask? = { _, _ -> null },
+    /** The entry's "Billable" switch, saved right away; `null` hides it (its project isn't billed). */
+    billable: Boolean? = null,
+    onBillable: (Boolean) -> Unit = {},
 ) {
     // Where the entry goes: a challenge, picked first, then a task of it. In a tracking-only challenge
     // (a "project") the task *is* the description (typed, found or made on saving); in a checklist
@@ -306,6 +310,8 @@ internal fun EntrySheet(
             if (message != null) {
                 Text(message, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error)
             }
+
+            if (billable != null) EntryBillableRow(billable, onBillable)
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                 if (onDelete != null) {
