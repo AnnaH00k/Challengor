@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,8 +33,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,6 +84,9 @@ import kotlin.math.ceil
 
 private const val MILLIS_PER_HOUR = 3_600_000L
 private const val MILLIS_PER_QUARTER_HOUR = 900_000L
+
+/** The narrowest a bar's slot gets, so its hours fit above it. */
+private val MIN_BAR_SLOT = 56.dp
 
 private val StatsPeriod.label: String
     get() = when (this) {
@@ -316,7 +322,10 @@ private fun PeriodNavigator(stats: TimeStats, showToday: Boolean, onShift: (Int)
     }
 }
 
-/** Stacked bars per day (week, month) or per month (year); tap a bar to open it. */
+/**
+ * Stacked bars per day (week, month) or per month (year), each with its hours above and its date
+ * below; tap a bar to open it. Bars keep a minimum width, so with many of them the chart scrolls sideways.
+ */
 @Composable
 private fun BarChart(stats: TimeStats, onSelect: (StatsBar) -> Unit, modifier: Modifier = Modifier) {
     val bars = stats.bars
@@ -329,93 +338,88 @@ private fun BarChart(stats: TimeStats, onSelect: (StatsBar) -> Unit, modifier: M
     val grid = MaterialTheme.colorScheme.outlineVariant
     val track = grid.copy(alpha = 0.3f)
 
-    // Per month (a year, or a custom range up to a year), each bar's total is written above it.
-    val showTotals = stats.bucket == StatsBucket.MONTH && bars.size <= 12
-
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (showTotals) {
-            Text("Hours per month", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(modifier = Modifier.fillMaxWidth()) {
-                bars.forEach { bar ->
-                    Text(
-                        compactHours(bar.total),
-                        modifier = Modifier.weight(1f).wrapContentWidth(unbounded = true),
-                        textAlign = TextAlign.Center,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
-            }
-        } else {
-            Text(formatDuration(scale), style = MaterialTheme.typography.labelSmall)
-        }
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(160.dp)
-                .pointerInput(bars) {
-                    detectTapGestures { offset ->
-                        val index = (offset.x / (size.width.toFloat() / bars.size)).toInt().coerceIn(0, bars.lastIndex)
-                        onSelect(bars[index])
+        Text(formatDuration(scale), style = MaterialTheme.typography.labelSmall)
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val slot = maxOf(MIN_BAR_SLOT, maxWidth / bars.size)
+            val chartWidth = slot * bars.size
+            Column(
+                modifier = Modifier.horizontalScroll(rememberScrollState()).width(chartWidth),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Row {
+                    bars.forEach { bar ->
+                        Text(
+                            hoursMinutes(bar.total),
+                            modifier = Modifier.width(slot),
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
-                },
-        ) {
-            val slot = size.width / bars.size
-            val barWidth = slot * if (bars.size > 12) 0.7f else 0.55f
-            val radius = CornerRadius(minOf(barWidth / 4, 6.dp.toPx()))
-            val dash = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))
-            drawLine(grid, Offset(0f, 0f), Offset(size.width, 0f), pathEffect = dash)
-            drawLine(grid, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), pathEffect = dash)
-            bars.forEachIndexed { i, bar ->
-                val left = i * slot + (slot - barWidth) / 2
-                drawRoundRect(track, Offset(left, 0f), Size(barWidth, size.height), radius)
-                var bottom = size.height
-                order.forEach { id ->
-                    val millis = bar.segments[id] ?: return@forEach
-                    val height = size.height * millis / scale
-                    drawRoundRect(
-                        color = colorById.getValue(id),
-                        topLeft = Offset(left, bottom - height),
-                        size = Size(barWidth, height),
-                        cornerRadius = radius,
-                    )
-                    bottom -= height
                 }
-            }
-        }
-        Row(modifier = Modifier.fillMaxWidth()) {
-            bars.forEachIndexed { i, bar ->
-                val date = bar.range.start
-                val text = when {
-                    stats.bucket == StatsBucket.MONTH -> monthShort(date.month.ordinal + 1).take(if (bars.size > 6) 1 else 3)
-                    bars.size <= 7 -> date.weekdayShort()
-                    else -> if (date.day == 1 || date.day % 5 == 0) "${date.day}" else ""
+                Canvas(
+                    modifier = Modifier
+                        .width(chartWidth)
+                        .height(160.dp)
+                        .pointerInput(bars) {
+                            detectTapGestures { offset ->
+                                val index = (offset.x / (size.width.toFloat() / bars.size)).toInt().coerceIn(0, bars.lastIndex)
+                                onSelect(bars[index])
+                            }
+                        },
+                ) {
+                    val slotPx = size.width / bars.size
+                    val barWidth = slotPx * 0.6f
+                    val radius = CornerRadius(minOf(barWidth / 4, 6.dp.toPx()))
+                    val dash = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))
+                    drawLine(grid, Offset(0f, 0f), Offset(size.width, 0f), pathEffect = dash)
+                    drawLine(grid, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), pathEffect = dash)
+                    bars.forEachIndexed { i, bar ->
+                        val left = i * slotPx + (slotPx - barWidth) / 2
+                        drawRoundRect(track, Offset(left, 0f), Size(barWidth, size.height), radius)
+                        var bottom = size.height
+                        order.forEach { id ->
+                            val millis = bar.segments[id] ?: return@forEach
+                            val height = size.height * millis / scale
+                            drawRoundRect(
+                                color = colorById.getValue(id),
+                                topLeft = Offset(left, bottom - height),
+                                size = Size(barWidth, height),
+                                cornerRadius = radius,
+                            )
+                            bottom -= height
+                        }
+                    }
                 }
-                Text(
-                    text,
-                    modifier = Modifier.weight(1f).wrapContentWidth(unbounded = true),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    softWrap = false,
-                )
+                Row {
+                    bars.forEach { bar ->
+                        val date = bar.range.start
+                        val text = if (stats.bucket == StatsBucket.MONTH) {
+                            monthShort(date.month.ordinal + 1)
+                        } else {
+                            "${date.weekdayShort()}, ${date.short()}"
+                        }
+                        Text(
+                            text,
+                            modifier = Modifier.width(slot),
+                            textAlign = TextAlign.Center,
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 2,
+                        )
+                    }
+                }
             }
         }
     }
 }
 
-/** A bar's total in hours, short enough to fit above a month bar: "156", "7.5", "0.3"; empty without time. */
-private fun compactHours(millis: Long): String {
-    if (millis <= 0) return ""
-    val tenths = (millis * 10 + MILLIS_PER_HOUR / 2) / MILLIS_PER_HOUR
-    return when {
-        tenths >= 100 -> ((millis + MILLIS_PER_HOUR / 2) / MILLIS_PER_HOUR).toString()
-        tenths == 0L -> "<0.1"
-        tenths % 10 == 0L -> (tenths / 10).toString()
-        else -> "${tenths / 10}.${tenths % 10}"
-    }
+/** A bar's total as hours and minutes: "6:43", "11:05", "0:00". */
+private fun hoursMinutes(millis: Long): String {
+    val minutes = millis.coerceAtLeast(0) / 60_000
+    return "${minutes / 60}:${(minutes % 60).toString().padStart(2, '0')}"
 }
 
 @Composable
