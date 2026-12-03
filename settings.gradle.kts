@@ -35,3 +35,6 @@ plugins {
 include(":composeApp")
 include(":server")
 include(":shared")
+
+// Generates documentation/generated/* and the developer portal docs/dev/index.html (see tools/docgen).
+include(":tools:docgen")
