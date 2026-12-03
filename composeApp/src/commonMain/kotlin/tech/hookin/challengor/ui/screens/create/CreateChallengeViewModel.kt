@@ -22,6 +22,7 @@ import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.Timing
 import tech.hookin.challengor.model.Visibility
 import tech.hookin.challengor.ui.navigation.DemoLaunch
+import tech.hookin.challengor.ui.utils.searchGroups
 
 enum class TimingKind { RELATIVE, FIXED, ONGOING }
 
@@ -35,14 +36,14 @@ data class ExistingTaskGroup(val challengeTitle: String, val tasks: List<Existin
  * The groups and tasks matching what was typed into the search, ignoring case and extra spaces:
  * a matching challenge shows all its tasks, otherwise only its tasks whose title matches.
  */
-fun List<ExistingTaskGroup>.matching(query: String): List<ExistingTaskGroup> {
-    val text = query.trim()
-    if (text.isEmpty()) return this
-    return mapNotNull { group ->
-        if (group.challengeTitle.contains(text, ignoreCase = true)) return@mapNotNull group
-        group.tasks.filter { it.title.contains(text, ignoreCase = true) }.takeIf { it.isNotEmpty() }?.let { group.copy(tasks = it) }
-    }
-}
+fun List<ExistingTaskGroup>.matching(query: String): List<ExistingTaskGroup> =
+    searchGroups(
+        query,
+        groupName = { it.challengeTitle },
+        items = { it.tasks },
+        itemName = { it.title },
+        withItems = { group, tasks -> group.copy(tasks = tasks) },
+    )
 
 data class CreateChallengeUiState(
     val draft: ChallengeDraft,

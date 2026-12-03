@@ -253,7 +253,10 @@ private fun CalendarView(userId: String, modifier: Modifier = Modifier) {
                 onExport = export,
                 onToggleTask = viewModel::setTaskDone,
                 onStartTimer = startTimer,
-                onDuplicate = ::duplicate,
+                // The copy lands beside the original, so a short "Copied" says enough.
+                onDuplicate = { id, start ->
+                    viewModel.duplicate(id, start).also { copied -> tell(if (copied) "Copied" else "This event can't be copied") }
+                },
             ),
             onTargetChange = { sheet = it },
         )

@@ -26,8 +26,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -79,10 +77,13 @@ import tech.hookin.challengor.model.Recurrence
 import tech.hookin.challengor.model.TaskLink
 import tech.hookin.challengor.ui.components.ErrorText
 import tech.hookin.challengor.ui.components.RepeatPicker
+import tech.hookin.challengor.ui.components.SearchField
 import tech.hookin.challengor.ui.components.TaskCheckRow
 import tech.hookin.challengor.ui.components.chipColors
+import tech.hookin.challengor.ui.utils.formatDuration
 import tech.hookin.challengor.ui.utils.fromEpochMillis
 import tech.hookin.challengor.ui.utils.keepsFocusOnTap
+import tech.hookin.challengor.ui.utils.searchGroups
 import tech.hookin.challengor.ui.utils.toEpochMillis
 
 /** What the event sheet shows: a new event's form, or an existing event (on one of its days). */
@@ -101,7 +102,7 @@ internal class SheetActions(
     val onToggleTask: (CalendarTask, Boolean) -> Unit,
     /** Starts the linked timed task's timer and opens focus mode; `null` where focus isn't offered. */
     val onStartTimer: ((TaskLink, LocalDate) -> Unit)?,
-    /** Copies an event, once, to start at a local time; `false` if it couldn't. */
+    /** Copies an event, once, to start at a local time (beside the original); `false` if it couldn't. */
     val onDuplicate: (eventId: String, start: LocalDateTime) -> Boolean = { _, _ -> false },
 )
 
@@ -203,10 +204,17 @@ private fun EventDetails(
 
     event.link?.let { link -> LinkedTaskPanel(link, date, state, actions) }
 
+    // One tap recolours the event and saves it.
+    ColorRow(selected = event.colorIndex) { index -> actions.onSave(event.id, stored.copy(colorIndex = index)) }
+
     HorizontalDivider()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = onEdit) { Text("Edit") }
-        DuplicateButton(from = shown) { start -> if (actions.onDuplicate(event.id, start)) onClose() }
+        // The copy starts with the occurrence shown, so it sits beside the original in the grid.
+        OutlinedButton(onClick = { if (actions.onDuplicate(event.id, LocalDateTime(shown.date, shown.startTime))) onClose() }) {
+            Icon(PhosphorIcons.Regular.Copy, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text("Duplicate", modifier = Modifier.padding(start = 6.dp))
+        }
         OutlinedButton(onClick = { actions.onExport(event) }) {
             Icon(PhosphorIcons.Regular.CalendarBlank, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(if (isWebPlatform) "Download .ics file" else "Add to device calendar", modifier = Modifier.padding(start = 6.dp))
@@ -222,45 +230,6 @@ private fun EventDetails(
                 onClose()
             },
             onDismiss = { confirmingDelete = false },
-        )
-    }
-}
-
-/**
- * "Duplicate": copies the event shown as [from] to tomorrow, next week or a picked day, at the same time.
- * [onDuplicate] gets the copy's local start.
- */
-@Composable
-private fun DuplicateButton(from: EventInput, onDuplicate: (LocalDateTime) -> Unit) {
-    var menuOpen by remember { mutableStateOf(false) }
-    var picking by remember { mutableStateOf(false) }
-    fun copyTo(date: LocalDate) = onDuplicate(LocalDateTime(date, from.startTime))
-
-    Box {
-        OutlinedButton(onClick = { menuOpen = true }) {
-            Icon(PhosphorIcons.Regular.Copy, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text("Duplicate", modifier = Modifier.padding(start = 6.dp))
-        }
-        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            DropdownMenuItem(text = { Text("Tomorrow") }, onClick = {
-                menuOpen = false
-                copyTo(from.date.plus(1, DateTimeUnit.DAY))
-            })
-            DropdownMenuItem(text = { Text("Next week") }, onClick = {
-                menuOpen = false
-                copyTo(from.date.plus(7, DateTimeUnit.DAY))
-            })
-            DropdownMenuItem(text = { Text("Pick a day…") }, onClick = {
-                menuOpen = false
-                picking = true
-            })
-        }
-    }
-    if (picking) {
-        DatePickDialog(
-            initial = from.date,
-            onPick = { picking = false; copyTo(it) },
-            onDismiss = { picking = false },
         )
     }
 }
@@ -330,6 +299,10 @@ private fun EventInput.durationMinutes(): Int =
     date.daysUntil(endDate) * MINUTES_PER_DAY + (endTime.toSecondOfDay() - startTime.toSecondOfDay()) / 60
 
 private const val MINUTES_PER_DAY = 24 * 60
+
+/** "Lasts 1 h 30 min", or `null` while it doesn't end after it starts. */
+internal fun EventInput.lengthText(): String? =
+    durationMinutes().takeIf { it > 0 }?.let { "Lasts ${formatDuration(it * 60_000L)}" }
 
 /** Same length, starting at [time]. */
 private fun EventInput.withStart(time: LocalTime): EventInput {
@@ -415,6 +388,7 @@ private fun EventForm(
                 input = input.withEnd(it)
             }
         }
+        input.lengthText()?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 
     SwitchRow("Repeat", repeats) { repeats = it }
@@ -577,28 +551,53 @@ private fun TaskPickerDialog(
     onPick: (TaskLink?) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var query by remember { mutableStateOf("") }
+    val shown = tasks.matching(query)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Link to a task") },
         text = {
-            Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                PickRow("No task", selected == null) { onPick(null) }
-                if (tasks.isEmpty()) {
-                    Text(
-                        "Join a challenge to plan its tasks here.",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    )
+            // The search stays on top while the list scrolls.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (tasks.isNotEmpty()) {
+                    SearchField(query = query, onQueryChange = { query = it }, placeholder = "Search tasks or challenges")
                 }
-                tasks.groupBy { it.group }.forEach { (group, items) ->
-                    Text(group, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-                    items.forEach { task -> PickRow(task.title, task.link == selected) { onPick(task.link) } }
+                Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    PickRow("No task", selected == null) { onPick(null) }
+                    when {
+                        tasks.isEmpty() -> PickerNote("Join a challenge to plan its tasks here.")
+                        shown.isEmpty() -> PickerNote("No task matches \"${query.trim()}\".")
+                    }
+                    shown.forEach { (group, items) ->
+                        Text(group, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+                        items.forEach { task -> PickRow(task.title, task.link == selected) { onPick(task.link) } }
+                    }
                 }
             }
         },
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/**
+ * [this] tasks grouped by challenge, keeping those matching what was typed into the search: a matching
+ * challenge shows all its tasks, otherwise only its tasks whose title matches. Ignores case and extra spaces.
+ */
+internal fun List<LinkableTask>.matching(query: String): Map<String, List<LinkableTask>> =
+    groupBy { it.group }.toList()
+        .searchGroups(
+            query,
+            groupName = { (group, _) -> group },
+            items = { (_, tasks) -> tasks },
+            itemName = { it.title },
+            withItems = { (group, _), tasks -> group to tasks },
+        )
+        .toMap()
+
+@Composable
+private fun PickerNote(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(vertical = 8.dp))
 }
 
 @Composable
