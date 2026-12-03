@@ -355,7 +355,10 @@ private fun BarChart(stats: TimeStats, onSelect: (StatsBar) -> Unit, modifier: M
             val slot = if (compact) maxWidth / bars.size else maxOf(MIN_BAR_SLOT, maxWidth / bars.size)
             val chartWidth = slot * bars.size
             Column(
-                modifier = Modifier.horizontalScroll(rememberScrollState()).width(chartWidth),
+                // Squeezed bars always fit, and scrolling would clip the first slanted date.
+                modifier = Modifier
+                    .then(if (compact) Modifier else Modifier.horizontalScroll(rememberScrollState()))
+                    .width(chartWidth),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 if (!compact) Row {
