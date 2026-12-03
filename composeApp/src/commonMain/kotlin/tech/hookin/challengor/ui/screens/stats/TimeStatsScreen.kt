@@ -237,6 +237,11 @@ fun TimeStatsContent(
                 }
             }
         }
+
+        // A second banner at the end, only when there is a list to scroll past.
+        if (stats.groups.isNotEmpty()) {
+            item { AdSlot(AdPlacement.TIME_STATS, AdFormat.BANNER) }
+        }
     }
 
     if (rangeOpen) {

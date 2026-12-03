@@ -63,6 +63,10 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import tech.hookin.challengor.domain.TimeLogDay
+import tech.hookin.challengor.ui.components.AdFormat
+import tech.hookin.challengor.ui.components.AdPlacement
+import tech.hookin.challengor.ui.components.AdSlot
+import tech.hookin.challengor.ui.components.AdsConfig
 import tech.hookin.challengor.ui.components.ContentList
 import tech.hookin.challengor.ui.components.EmptyState
 import tech.hookin.challengor.ui.screens.stats.NO_CHALLENGE_TITLE
@@ -113,6 +117,7 @@ fun TrackerScreen(viewModel: TrackerViewModel, onOpenTimeStats: () -> Unit) {
                 onAddManual = { sheet = SheetTarget.New },
             )
         }
+        item(key = "ad-week") { AdSlot(AdPlacement.TRACKER, AdFormat.BANNER) }
         if (state.days.isEmpty()) {
             item(key = "empty") {
                 EmptyState(
@@ -121,7 +126,7 @@ fun TrackerScreen(viewModel: TrackerViewModel, onOpenTimeStats: () -> Unit) {
                 )
             }
         }
-        state.days.forEach { day ->
+        state.days.forEachIndexed { index, day ->
             item(key = "day-${day.date}") {
                 DayCard(
                     day = day,
@@ -141,6 +146,9 @@ fun TrackerScreen(viewModel: TrackerViewModel, onOpenTimeStats: () -> Unit) {
                     onEdit = { sheet = SheetTarget.Edit(it) },
                     onDelete = { viewModel.deleteEntry(it.entry.id) },
                 )
+            }
+            if ((index + 1) % AdsConfig.FEED_INTERVAL == 0 && index < state.days.lastIndex) {
+                item(key = "ad-${day.date}") { AdSlot(AdPlacement.TRACKER, AdFormat.BANNER) }
             }
         }
         if (state.hasMore) {

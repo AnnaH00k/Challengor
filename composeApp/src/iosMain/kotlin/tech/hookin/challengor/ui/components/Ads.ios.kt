@@ -41,14 +41,37 @@ internal actual fun PlatformAdsStartup() {
 
 @Composable
 internal actual fun PlatformBanner(unitId: String, format: AdFormat, onFailed: () -> Unit, modifier: Modifier) {
-    val ads = iosAdsBridge ?: return
     val failed by rememberUpdatedState(onFailed)
+    val ads = iosAdsBridge
+    if (ads == null) {
+        // No Swift bridge: report it, so the slot collapses instead of keeping an empty gap.
+        LaunchedEffect(Unit) { failed() }
+        return
+    }
     UIKitView(
         factory = {
             ads.makeBanner(unitId, format.width.value.toDouble(), format.height.value.toDouble()) { failed() }
         },
         modifier = modifier,
         properties = UIKitInteropProperties(isInteractive = true, isNativeAccessibilityEnabled = true),
+    )
+}
+
+/**
+ * The unit whose ad the Swift bridge holds right now. The bridge keeps only one rewarded ad, so a
+ * later load (of another unit) replaces it; then the show below loads again.
+ */
+private var heldRewardedUnit: String? = null
+
+internal actual fun platformPreloadRewarded(unitId: String, onDone: (loaded: Boolean) -> Unit) {
+    val ads = iosAdsBridge ?: return onDone(false)
+    ads.loadRewarded(
+        unitId = unitId,
+        onLoaded = {
+            heldRewardedUnit = unitId
+            onDone(true)
+        },
+        onFailed = { onDone(false) },
     )
 }
 
@@ -65,21 +88,27 @@ internal actual fun PlatformRewardedAd(unitId: String, onShowing: () -> Unit, on
             }
         }
         val ads = iosAdsBridge
-        if (ads == null) {
-            finish(RewardedOutcome.UNAVAILABLE)
-        } else {
-            ads.loadRewarded(
+        fun present() {
+            heldRewardedUnit = null
+            showing()
+            ads?.presentRewarded(
+                onRewarded = { finish(RewardedOutcome.REWARDED) },
+                onDismissed = { finish(RewardedOutcome.DISMISSED) },
+                onFailed = { finish(RewardedOutcome.UNAVAILABLE) },
+            )
+        }
+        when {
+            ads == null -> finish(RewardedOutcome.UNAVAILABLE)
+            // Preloaded: show it right away.
+            heldRewardedUnit == unitId -> present()
+            else -> ads.loadRewarded(
                 unitId = unitId,
                 onLoaded = {
                     if (!active) {
+                        heldRewardedUnit = null
                         ads.discardRewarded()
                     } else {
-                        showing()
-                        ads.presentRewarded(
-                            onRewarded = { finish(RewardedOutcome.REWARDED) },
-                            onDismissed = { finish(RewardedOutcome.DISMISSED) },
-                            onFailed = { finish(RewardedOutcome.UNAVAILABLE) },
-                        )
+                        present()
                     }
                 },
                 onFailed = { finish(RewardedOutcome.UNAVAILABLE) },

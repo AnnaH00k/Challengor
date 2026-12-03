@@ -43,6 +43,10 @@ enum class AdPlacement(val id: String) {
     CHALLENGE_JOIN("challenge_join"),
     MY_CHALLENGES("my_challenges"),
     TIME_STATS("time_stats"),
+    /** Under the week total and between the day groups on the Tracker. */
+    TRACKER("tracker"),
+    /** Under the month grid, or fixed under the day/week grid, on the Calendar. */
+    CALENDAR("calendar"),
 }
 
 enum class AdMode {
@@ -100,7 +104,7 @@ object AdsConfig {
     /** What ad spots really show: [mode], or [AdMode.OFF] for ad-free users. Read this, not [mode]. */
     val activeMode: AdMode get() = if (adFree) AdMode.OFF else mode
 
-    /** In the Explore list, one ad after every this many challenges. */
+    /** In the Explore list (and the Tracker's day groups), one ad after every this many items. */
     const val FEED_INTERVAL = 5
 }
 

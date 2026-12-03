@@ -112,9 +112,10 @@ A new repository? → Add it to `AppContainer` as a `val` and wire it up.
 | What | Where |
 |---|---|
 | Ads on/off globally, mode per platform | `ui/components/AdSlot.kt` → `AdsConfig` (`mode`, `adFree`, `activeMode`) |
-| Ad unit ids | `ui/components/AdUnits.kt` |
-| Space for a banner | `AdSlot(placement, format)` in the screen |
-| Rewarded ads (streak freeze, ad-free day, file import) | `ui/components/RewardedAd.kt` (`rememberAdGate`) |
+| Ad unit ids (one per kind of spot; Tracker and Calendar have their own banner units) | `ui/components/AdUnits.kt` (`AdUnit`, `AdUnits.forPlacement`) |
+| Space for a banner | `AdSlot(placement, format)` in the screen; a new spot = an `AdPlacement` entry + a line in `AdUnits.forPlacement` |
+| Banner spots | Today (between challenges), Explore (medium rectangle every `FEED_INTERVAL` cards + bottom banner), My challenges, challenge page, Time stats (after the totals and at the end), Tracker (under the week total + every `FEED_INTERVAL` day groups), Calendar (under the month grid, or fixed under the day/week grid) |
+| Rewarded ads (file export, file import, save video, streak freeze, ad-free day) | `ui/components/RewardedAd.kt` (`rememberAdGate`); the gate preloads the video (`RewardedPreloader` in `Ads.kt`), and a failed load lets the action through at once |
 | Products, prices | `data/billing/BillingClient.kt` (`SupportProduct`) |
 | Ad-free status | `EntitlementRepository` → `syncAdFree` → `AdsConfig.setAdFree` |
 | Store connection | `androidMain/.../GooglePlayBilling.kt`, `iosMain/.../StoreKitBridge.kt` + `iosApp/iosApp/Store.swift` |

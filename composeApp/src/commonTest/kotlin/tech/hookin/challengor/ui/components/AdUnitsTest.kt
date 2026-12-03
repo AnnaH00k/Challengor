@@ -32,6 +32,39 @@ class AdUnitsTest {
     }
 
     @Test
+    fun trackerAndCalendarHaveTheirOwnBanners() {
+        assertEquals(AdUnit.TRACKER_BANNER, AdUnits.forPlacement(AdPlacement.TRACKER))
+        assertEquals(AdUnit.CALENDAR_BANNER, AdUnits.forPlacement(AdPlacement.CALENDAR))
+        assertEquals("ca-app-pub-8710642569603774/4285734409", AdUnit.TRACKER_BANNER.id(AdPlatform.ANDROID, debug = false))
+        assertEquals("ca-app-pub-8710642569603774/8684144410", AdUnit.TRACKER_BANNER.id(AdPlatform.IOS, debug = false))
+        assertEquals("ca-app-pub-8710642569603774/8579755523", AdUnit.CALENDAR_BANNER.id(AdPlatform.ANDROID, debug = false))
+        assertEquals("ca-app-pub-8710642569603774/1164747046", AdUnit.CALENDAR_BANNER.id(AdPlatform.IOS, debug = false))
+        assertFalse(AdUnit.TRACKER_BANNER.rewarded)
+        assertFalse(AdUnit.CALENDAR_BANNER.rewarded)
+    }
+
+    @Test
+    fun everyPlacementHasABannerUnitAndEveryRewardedOneAVideoUnit() {
+        for (placement in AdPlacement.entries) {
+            assertFalse(AdUnits.forPlacement(placement).rewarded, "$placement")
+        }
+        for (placement in RewardedPlacement.entries) {
+            assertTrue(AdUnits.forRewarded(placement).rewarded, "$placement")
+        }
+        // Every unit is used by some spot, and no two units share a number.
+        val used = AdPlacement.entries.map(AdUnits::forPlacement) + RewardedPlacement.entries.map(AdUnits::forRewarded)
+        assertEquals(AdUnit.entries.toSet(), used.toSet())
+        val numbers = AdUnit.entries.flatMap { listOf(it.android, it.ios) }
+        assertEquals(numbers.size, numbers.toSet().size)
+    }
+
+    @Test
+    fun appIdsAreUnchanged() {
+        assertEquals("ca-app-pub-8710642569603774~6431136730", AdUnits.ANDROID_APP_ID)
+        assertEquals("ca-app-pub-8710642569603774~3912784605", AdUnits.IOS_APP_ID)
+    }
+
+    @Test
     fun debugBuildsOnlyEverUseGoogleTestUnits() {
         for (unit in AdUnit.entries) {
             for (platform in AdPlatform.entries) {
@@ -41,6 +74,9 @@ class AdUnitsTest {
         }
         assertEquals(AdUnits.TEST_REWARDED_ANDROID, AdUnit.EXPORT_IMPORT_VIDEO.id(AdPlatform.ANDROID, debug = true))
         assertEquals(AdUnits.TEST_BANNER_IOS, AdUnit.EXPLORE_FEED.id(AdPlatform.IOS, debug = true))
+        assertEquals(AdUnits.TEST_BANNER_ANDROID, AdUnit.TRACKER_BANNER.id(AdPlatform.ANDROID, debug = true))
+        assertEquals(AdUnits.TEST_BANNER_IOS, AdUnit.CALENDAR_BANNER.id(AdPlatform.IOS, debug = true))
+        assertEquals(AdUnits.TEST_REWARDED_IOS, AdUnit.TODAY_AD_FREE.id(AdPlatform.IOS, debug = true))
     }
 
     @Test

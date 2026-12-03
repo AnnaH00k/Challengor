@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -53,8 +54,15 @@ internal expect fun PlatformAdsStartup()
 internal expect fun PlatformBanner(unitId: String, format: AdFormat, onFailed: () -> Unit, modifier: Modifier)
 
 /**
- * Loads a rewarded ad and shows it full screen. [onShowing] once it's on screen, then [onResult]
- * exactly once, unless this leaves the composition first (then nothing more happens).
+ * Starts loading a rewarded ad and keeps it for [PlatformRewardedAd]. [onDone] tells, on the main
+ * thread, whether an ad is ready. Called from the main thread.
+ */
+internal expect fun platformPreloadRewarded(unitId: String, onDone: (loaded: Boolean) -> Unit)
+
+/**
+ * Shows the preloaded rewarded ad full screen, or loads one first if none is kept. [onShowing] once
+ * it's on screen, then [onResult] exactly once, unless this leaves the composition first (then
+ * nothing more happens).
  */
 @Composable
 internal expect fun PlatformRewardedAd(unitId: String, onShowing: () -> Unit, onResult: (RewardedOutcome) -> Unit)
@@ -100,7 +108,10 @@ fun AdsStartup() {
 
 private fun AdUnit.platformId(): String? = adPlatform?.let { id(it, isDebugAdBuild) }
 
-/** A real banner in the size of [format]; nothing at all until consent is there or if it fails to load. */
+/**
+ * A real banner in the size of [format]; nothing at all (zero height) until consent is there, or once
+ * it fails to load or can't be shown on this device.
+ */
 @Composable
 internal fun RealBanner(placement: AdPlacement, format: AdFormat, modifier: Modifier) {
     val canRequestAds by AdsConsent.canRequestAds.collectAsState()
@@ -118,11 +129,51 @@ internal fun RealBanner(placement: AdPlacement, format: AdFormat, modifier: Modi
     )
 }
 
+internal enum class RewardedLoad { LOADING, READY, FAILED }
+
 /**
- * Loads and plays a real rewarded ad, with a small "loading" dialog until it's on screen.
+ * Rewarded ads loaded ahead, by unit ID, so the video starts right after "Watch ad", and a load
+ * that failed (offline, no fill) is known before the user taps. Main thread only.
+ */
+internal object RewardedPreloader {
+    private val states = mutableStateMapOf<String, RewardedLoad>()
+
+    /** `null` before the first load and after the last ad was used. Compose state. */
+    fun state(unitId: String): RewardedLoad? = states[unitId]
+
+    /** Starts a load unless one is running or ready. A failed one is tried again. */
+    fun preload(unitId: String) {
+        val now = states[unitId]
+        if (now == RewardedLoad.LOADING || now == RewardedLoad.READY) return
+        states[unitId] = RewardedLoad.LOADING
+        platformPreloadRewarded(unitId) { loaded ->
+            states[unitId] = if (loaded) RewardedLoad.READY else RewardedLoad.FAILED
+        }
+    }
+
+    /** The ad was shown, or its failed load let the user through: the next gate loads anew. */
+    fun used(unitId: String) {
+        states.remove(unitId)
+    }
+}
+
+/** Loads the placement's video ahead while its gate is on screen; again after each use. */
+@Composable
+internal fun PreloadRewardedAd(placement: RewardedPlacement) {
+    val canRequestAds by AdsConsent.canRequestAds.collectAsState()
+    val unitId = AdUnits.forRewarded(placement).platformId()
+    if (!canRequestAds || unitId == null) return
+    val used = RewardedPreloader.state(unitId) == null
+    // First time here (a failed load is tried again), and each time the last ad was used up.
+    LaunchedEffect(unitId, used) { RewardedPreloader.preload(unitId) }
+}
+
+/**
+ * Plays a real rewarded ad, with a small "loading" dialog until it's on screen. The ad is
+ * usually preloaded by the gate ([PreloadRewardedAd]), so it starts at once.
  *
- * If no ad can be shown (offline, no fill, no consent, a load taking longer than
- * [REWARDED_LOAD_TIMEOUT_MILLIS]), the user gets the reward anyway: the ad only pays for the
+ * If no ad can be shown (offline, no fill, no consent, a load that already failed or takes longer
+ * than [REWARDED_LOAD_TIMEOUT_MILLIS]), the user gets the reward anyway: the ad only pays for the
  * feature, and export, import or joining must keep working offline. Only closing a playing ad
  * early withholds the reward.
  */
@@ -132,34 +183,49 @@ internal fun RealRewardedAd(placement: RewardedPlacement, onRewarded: () -> Unit
     val unitId = AdUnits.forRewarded(placement).platformId()
     val onRewardedNow by rememberUpdatedState(onRewarded)
     val onDismissNow by rememberUpdatedState(onDismiss)
+
+    if (!canRequestAds || unitId == null) {
+        LaunchedEffect(Unit) { onRewardedNow() }
+        return
+    }
     var showing by remember { mutableStateOf(false) }
     // The timeout and a late SDK callback may both fire; only the first one counts.
     var finished by remember { mutableStateOf(false) }
-    fun rewarded() {
-        if (!finished) { finished = true; onRewardedNow() }
+    fun finish(then: () -> Unit) {
+        if (finished) return
+        finished = true
+        // A ready ad is used up now (shown or not), a failed load too: the gate loads the next one.
+        val load = RewardedPreloader.state(unitId)
+        if (load == RewardedLoad.READY || load == RewardedLoad.FAILED) RewardedPreloader.used(unitId)
+        then()
     }
-    fun dismissed() {
-        if (!finished) { finished = true; onDismissNow() }
-    }
+    fun rewarded() = finish { onRewardedNow() }
+    fun dismissed() = finish { onDismissNow() }
 
-    if (!canRequestAds || unitId == null) {
+    val load = RewardedPreloader.state(unitId)
+    if (load == RewardedLoad.FAILED) {
+        // No ad came last time: don't make the user wait, just let them through.
         LaunchedEffect(Unit) { rewarded() }
         return
     }
     LaunchedEffect(unitId) {
+        RewardedPreloader.preload(unitId) // nothing to do when the gate already started it
         delay(REWARDED_LOAD_TIMEOUT_MILLIS)
         if (!showing) rewarded()
     }
-    PlatformRewardedAd(
-        unitId = unitId,
-        onShowing = { showing = true },
-        onResult = { outcome ->
-            when (outcome) {
-                RewardedOutcome.REWARDED, RewardedOutcome.UNAVAILABLE -> rewarded()
-                RewardedOutcome.DISMISSED -> dismissed()
-            }
-        },
-    )
+    // READY stays until [RewardedPreloader.used], so this stays composed while the ad plays.
+    if (load == RewardedLoad.READY) {
+        PlatformRewardedAd(
+            unitId = unitId,
+            onShowing = { showing = true },
+            onResult = { outcome ->
+                when (outcome) {
+                    RewardedOutcome.REWARDED, RewardedOutcome.UNAVAILABLE -> rewarded()
+                    RewardedOutcome.DISMISSED -> dismissed()
+                }
+            },
+        )
+    }
     if (!showing) {
         AlertDialog(
             onDismissRequest = {},

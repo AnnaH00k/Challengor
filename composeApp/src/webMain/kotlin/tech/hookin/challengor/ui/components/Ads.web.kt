@@ -19,6 +19,8 @@ internal actual fun PlatformAdsStartup() = Unit
 @Composable
 internal actual fun PlatformBanner(unitId: String, format: AdFormat, onFailed: () -> Unit, modifier: Modifier) = Unit
 
+internal actual fun platformPreloadRewarded(unitId: String, onDone: (loaded: Boolean) -> Unit) = onDone(false)
+
 @Composable
 internal actual fun PlatformRewardedAd(unitId: String, onShowing: () -> Unit, onResult: (RewardedOutcome) -> Unit) {
     LaunchedEffect(unitId) { onResult(RewardedOutcome.UNAVAILABLE) }

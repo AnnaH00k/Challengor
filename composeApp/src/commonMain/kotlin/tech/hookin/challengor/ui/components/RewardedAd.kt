@@ -116,6 +116,8 @@ private fun PlaceholderRewardedAd(
 fun rememberAdGate(placement: RewardedPlacement): (action: () -> Unit) -> Unit {
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
     var playing by remember { mutableStateOf(false) }
+    // Real ads: load the video now, so it plays right after "Watch ad".
+    if (AdsConfig.activeMode == AdMode.REAL) PreloadRewardedAd(placement)
 
     pending?.let { action ->
         fun close() {

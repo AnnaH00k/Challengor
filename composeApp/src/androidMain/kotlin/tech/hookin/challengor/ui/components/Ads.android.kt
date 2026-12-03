@@ -161,6 +161,28 @@ internal actual fun PlatformBanner(unitId: String, format: AdFormat, onFailed: (
     )
 }
 
+/** Preloaded rewarded ads by unit ID, until shown. Only touched on the main thread. */
+private val preloadedRewarded = mutableMapOf<String, RewardedAd>()
+
+internal actual fun platformPreloadRewarded(unitId: String, onDone: (loaded: Boolean) -> Unit) {
+    RewardedAd.load(
+        appContext(),
+        unitId,
+        AdRequest.Builder().build(),
+        object : RewardedAdLoadCallback() {
+            override fun onAdLoaded(ad: RewardedAd) {
+                preloadedRewarded[unitId] = ad
+                onDone(true)
+            }
+
+            override fun onAdFailedToLoad(error: LoadAdError) {
+                Log.i(TAG, "Rewarded $unitId preload: no ad (${error.code}: ${error.message})")
+                onDone(false)
+            }
+        },
+    )
+}
+
 @Composable
 internal actual fun PlatformRewardedAd(unitId: String, onShowing: () -> Unit, onResult: (RewardedOutcome) -> Unit) {
     val activity = LocalContext.current.findActivity()
@@ -175,8 +197,26 @@ internal actual fun PlatformRewardedAd(unitId: String, onShowing: () -> Unit, on
                 result(outcome)
             }
         }
+        fun show(host: Activity, ad: RewardedAd) {
+            var earned = false
+            ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+                override fun onAdDismissedFullScreenContent() {
+                    finish(if (earned) RewardedOutcome.REWARDED else RewardedOutcome.DISMISSED)
+                }
+
+                override fun onAdFailedToShowFullScreenContent(error: AdError) {
+                    Log.i(TAG, "Rewarded $unitId failed to show: ${error.message}")
+                    finish(RewardedOutcome.UNAVAILABLE)
+                }
+            }
+            showing()
+            ad.show(host) { earned = true }
+        }
+        val preloaded = preloadedRewarded.remove(unitId)
         if (activity == null) {
             finish(RewardedOutcome.UNAVAILABLE)
+        } else if (preloaded != null) {
+            show(activity, preloaded)
         } else {
             RewardedAd.load(
                 activity,
@@ -184,20 +224,7 @@ internal actual fun PlatformRewardedAd(unitId: String, onShowing: () -> Unit, on
                 AdRequest.Builder().build(),
                 object : RewardedAdLoadCallback() {
                     override fun onAdLoaded(ad: RewardedAd) {
-                        if (!active) return
-                        var earned = false
-                        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-                            override fun onAdDismissedFullScreenContent() {
-                                finish(if (earned) RewardedOutcome.REWARDED else RewardedOutcome.DISMISSED)
-                            }
-
-                            override fun onAdFailedToShowFullScreenContent(error: AdError) {
-                                Log.i(TAG, "Rewarded $unitId failed to show: ${error.message}")
-                                finish(RewardedOutcome.UNAVAILABLE)
-                            }
-                        }
-                        showing()
-                        ad.show(activity) { earned = true }
+                        if (active) show(activity, ad)
                     }
 
                     override fun onAdFailedToLoad(error: LoadAdError) {

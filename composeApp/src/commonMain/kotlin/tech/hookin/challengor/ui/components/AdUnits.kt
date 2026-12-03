@@ -21,6 +21,12 @@ enum class AdUnit(val android: String, val ios: String, val rewarded: Boolean = 
     /** Inline banners on Today, My challenges, the challenge page (and its join page) and the time stats. */
     DASHBOARD_INLINE(android = "3565988604", ios = "4687498582"),
 
+    /** Banners on the Tracker: under the week total and between the day groups. */
+    TRACKER_BANNER(android = "4285734409", ios = "8684144410"),
+
+    /** Banner on the Calendar, under the month grid or under the day/week grid. */
+    CALENDAR_BANNER(android = "8579755523", ios = "1164747046"),
+
     /** Video before exporting, importing or saving a video to the gallery, and for earning a streak freeze. */
     EXPORT_IMPORT_VIDEO(android = "5260158313", ios = "2230670294", rewarded = true),
 
@@ -63,6 +69,8 @@ object AdUnits {
     fun forPlacement(placement: AdPlacement): AdUnit = when (placement) {
         AdPlacement.EXPLORE_BOTTOM -> AdUnit.EXPLORE_BANNER
         AdPlacement.EXPLORE_FEED -> AdUnit.EXPLORE_FEED
+        AdPlacement.TRACKER -> AdUnit.TRACKER_BANNER
+        AdPlacement.CALENDAR -> AdUnit.CALENDAR_BANNER
         AdPlacement.TODAY_FEED,
         AdPlacement.MY_CHALLENGES,
         AdPlacement.CHALLENGE_DETAIL,

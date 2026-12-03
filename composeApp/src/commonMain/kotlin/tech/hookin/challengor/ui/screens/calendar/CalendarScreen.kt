@@ -50,6 +50,9 @@ import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import tech.hookin.challengor.model.TaskLink
 import tech.hookin.challengor.ui.LocalAppContainer
+import tech.hookin.challengor.ui.components.AdFormat
+import tech.hookin.challengor.ui.components.AdPlacement
+import tech.hookin.challengor.ui.components.AdSlot
 import tech.hookin.challengor.ui.components.MaxContentWidth
 import tech.hookin.challengor.ui.screens.today.LocalFocusLauncher
 import tech.hookin.challengor.ui.navigation.DemoLaunch
@@ -93,7 +96,7 @@ fun CalendarScreen(userId: String, onOpenTimeStats: () -> Unit, modifier: Modifi
         }
         Box(modifier = Modifier.weight(1f)) {
             when (mode) {
-                CalendarTabMode.CALENDAR -> CalendarView(userId)
+                CalendarTabMode.CALENDAR -> CalendarView(userId, showAd = true)
                 CalendarTabMode.TRACKER -> TrackerScreen(
                     viewModel = viewModel(key = "tracker-$userId") { TrackerViewModel(container, userId) },
                     onOpenTimeStats = onOpenTimeStats,
@@ -134,9 +137,15 @@ private fun TabModeRow(selected: CalendarTabMode, onSelect: (CalendarTabMode) ->
  * Focus mode opens through [LocalFocusLauncher], like on Today.
  * Used by the Calendar tab and the one-page dashboard; [viewModelKey] lets the dashboard keep its own
  * day/week/month choice. It doesn't call `PlainBackdrop()`: the screen around it decides that.
+ * [showAd] puts one banner under the grid, outside its scroll and drag area (only the Calendar tab).
  */
 @Composable
-internal fun CalendarView(userId: String, modifier: Modifier = Modifier, viewModelKey: String = "calendar-$userId") {
+internal fun CalendarView(
+    userId: String,
+    modifier: Modifier = Modifier,
+    viewModelKey: String = "calendar-$userId",
+    showAd: Boolean = false,
+) {
     val container = LocalAppContainer.current
     val viewModel = viewModel(key = viewModelKey) { CalendarViewModel(container, userId) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -236,6 +245,8 @@ internal fun CalendarView(userId: String, modifier: Modifier = Modifier, viewMod
                     modifier = Modifier.weight(1f),
                 )
             }
+            // Below the grid, never over it: dragging and resizing events stays free.
+            if (showAd) AdSlot(AdPlacement.CALENDAR, AdFormat.BANNER, Modifier.padding(vertical = 4.dp))
         }
         SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
     }
