@@ -17,7 +17,7 @@ fun LocalState.challengeColorsOf(userId: String): Map<String, Int> {
         .filter { it.colorIndex != null }
         .groupBy { it.challengeId }
         // A negative value is a custom colour (ARGB) and is kept as it is.
-        .mapValues { (_, list) -> list.maxBy { it.joinedAt }.colorIndex!!.let { if (it < 0) it else it.mod(CHALLENGE_COLOR_COUNT) } }
+        .mapValues { (_, list) -> (list.maxBy { it.joinedAt }.colorIndex ?: 0).let { if (it < 0) it else it.mod(CHALLENGE_COLOR_COUNT) } }
     val colors = picked.toMutableMap()
     val used = picked.values.toMutableSet()
     var next = 0

@@ -175,7 +175,7 @@ object CatchUpPlanner {
             .filter { (task, _) -> task.isMeasurable }
             .groupBy { (task, _) -> normalizeUnit(task.unit) }
             .mapValues { (_, days) ->
-                val targets = days.groupBy({ it.second.date }, { it.first.target!!.toLong() })
+                val targets = days.groupBy({ it.second.date }, { it.first.goal.toLong() })
                     .map { (date, list) -> date to list.sum() }
                     .sortedBy { it.first }
                 val scheduled = targets.map { it.first }

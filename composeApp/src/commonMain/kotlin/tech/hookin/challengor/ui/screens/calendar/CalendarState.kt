@@ -229,7 +229,7 @@ fun LocalState.linkableTasksOf(userId: String, today: LocalDate): List<LinkableT
         .groupBy { it.challengeId }
         .map { (_, entries) -> entries.maxBy { it.joinedAt } }
     return mine.flatMap { participation ->
-        val challenge = challenge(participation.challengeId)!!
+        val challenge = challenge(participation.challengeId) ?: return@flatMap emptyList()
         tasksOf(challenge.id).filter { it.id !in participation.hiddenTaskIds }
             .sortedWith(compareBy({ it.dayIndex ?: -1 }, { it.position })).map { task ->
             LinkableTask(

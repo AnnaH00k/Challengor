@@ -35,8 +35,8 @@ object Earnings {
 
     /** What [entry] earned; 0 if it isn't billable or no rate was set for its day. */
     fun earnedCents(entry: TimeEntry, participation: Participation?): Long {
-        if (!isBillable(entry, participation)) return 0
-        val rate = rateOn(participation!!.rates, entry.date) ?: return 0
+        if (participation == null || !isBillable(entry, participation)) return 0
+        val rate = rateOn(participation.rates, entry.date) ?: return 0
         return cents(entry.durationMillis, rate)
     }
 

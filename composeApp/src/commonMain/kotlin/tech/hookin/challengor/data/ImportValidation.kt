@@ -207,7 +207,7 @@ internal fun sanitizeBackupState(
         .distinctBy { it.id }
         .map { entry ->
             entry.copy(
-                userId = ownerOf(entry.participationId, entry.taskTemplateId, entry.userId)!!,
+                userId = ownerOf(entry.participationId, entry.taskTemplateId, entry.userId) ?: entry.userId,
                 description = cleanText(entry.description, MAX_ENTRY_DESCRIPTION_LENGTH),
             )
         }
@@ -235,7 +235,7 @@ internal fun sanitizeBackupState(
         .keep { ownerOf(it.participationId, it.taskTemplateId, it.userId) != null }
         .map { timer ->
             timer.copy(
-                userId = ownerOf(timer.participationId, timer.taskTemplateId, timer.userId)!!,
+                userId = ownerOf(timer.participationId, timer.taskTemplateId, timer.userId) ?: timer.userId,
                 description = cleanText(timer.description, MAX_ENTRY_DESCRIPTION_LENGTH),
             )
         }

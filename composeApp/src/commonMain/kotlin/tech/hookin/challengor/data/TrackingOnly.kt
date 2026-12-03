@@ -116,7 +116,7 @@ internal fun LocalState.withDescriptionsAsTasks(now: Long): LocalState {
         val participation = projectOf(entry.participationId) ?: continue
         val sameName = projectTaskName(entry.description).equals(projectTaskName(taskTitle(entry.taskTemplateId).orEmpty()), ignoreCase = true)
         val (moved, taskId) = if (sameName) {
-            state to entry.taskTemplateId!!
+            state to (entry.taskTemplateId ?: continue)
         } else {
             state.withProjectTask(participation.challengeId, participation.userId, entry.description, now) ?: continue
         }
@@ -126,7 +126,7 @@ internal fun LocalState.withDescriptionsAsTasks(now: Long): LocalState {
         val participation = projectOf(timer.participationId) ?: continue
         val sameName = projectTaskName(timer.description).equals(projectTaskName(taskTitle(timer.taskTemplateId).orEmpty()), ignoreCase = true)
         val (moved, taskId) = if (sameName) {
-            state to timer.taskTemplateId!!
+            state to (timer.taskTemplateId ?: continue)
         } else {
             state.withProjectTask(participation.challengeId, participation.userId, timer.description, now) ?: continue
         }

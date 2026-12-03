@@ -284,7 +284,7 @@ internal fun importedRates(entries: List<ClockifyEntry>): List<HourlyRate> {
     val byDay = entries.filter { it.rateCents != null && it.billable != false }
         .groupBy { it.date }
         .entries.sortedBy { it.key }
-        .map { (day, ofDay) -> day to mostCommon(ofDay.map { it.rateCents!! }) }
+        .map { (day, ofDay) -> day to mostCommon(ofDay.mapNotNull { it.rateCents }) }
     val rates = mutableListOf<HourlyRate>()
     for ((day, cents) in byDay) {
         if (rates.lastOrNull()?.centsPerHour != cents) rates += HourlyRate(if (rates.isEmpty()) null else day, cents)
