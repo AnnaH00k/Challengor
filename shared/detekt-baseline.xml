@@ -1,0 +1,153 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:ChallengeDraft.kt$ChallengeDraft$fun validate(keptTiming: Timing? = null): String?</ID>
+    <ID>CyclomaticComplexMethod:Progress.kt$ProgressCalculator$fun calculate( challenge: Challenge, templates: List&lt;TaskTemplate&gt;, participation: Participation, completions: List&lt;TaskCompletion&gt;, today: LocalDate, ): ChallengeProgress</ID>
+    <ID>CyclomaticComplexMethod:Progress.kt$ProgressCalculator$private fun outcomes( taskDays: List&lt;TaskDay&gt;, byUnit: Map&lt;String, List&lt;TaskDay&gt;&gt;, checkbox: List&lt;TaskDay&gt;, entries: Map&lt;Pair&lt;String, LocalDate&gt;, TaskCompletion&gt;, today: LocalDate, ): Outcomes</ID>
+    <ID>CyclomaticComplexMethod:Recurrence.kt$fun occurrencesOf( challenge: Challenge, templates: List&lt;TaskTemplate&gt;, participation: Participation, completions: List&lt;TaskCompletion&gt;, dates: DateWindow, ): List&lt;Occurrence&gt;</ID>
+    <ID>CyclomaticComplexMethod:Streaks.kt$StreakCalculator$fun calculate( progresses: List&lt;ChallengeProgress&gt;, today: LocalDate, earnedFreezes: List&lt;LocalDate&gt; = emptyList(), weeklyFreezesUntil: LocalDate? = null, ): StreakInfo</ID>
+    <ID>CyclomaticComplexMethod:TimeStats.kt$TimeStatsCalculator$private fun calculate( entries: List&lt;TimeEntry&gt;, range: DateWindow, bucket: StatsBucket, keyOf: (TimeEntry) -&gt; StatsKey?, colorOrder: List&lt;String&gt;, colorIndex: Map&lt;String, Int&gt;, ): TimeStats</ID>
+    <ID>LongMethod:Progress.kt$ProgressCalculator$fun calculate( challenge: Challenge, templates: List&lt;TaskTemplate&gt;, participation: Participation, completions: List&lt;TaskCompletion&gt;, today: LocalDate, ): ChallengeProgress</ID>
+    <ID>LongParameterList:CalendarDrag.kt$( startMinute: Int, lengthMinutes: Int, dayIndex: Int, dayCount: Int, dxPx: Float, dyPx: Float, hourHeightPx: Float, columnWidthPx: Float, )</ID>
+    <ID>LongParameterList:CalendarDragTest.kt$CalendarDragTest$( startMinute: Int = 9 * 60, lengthMinutes: Int = 60, dayIndex: Int = 2, dayCount: Int = 7, dx: Float = 0f, dy: Float = 0f, )</ID>
+    <ID>LongParameterList:CatchUpTest.kt$CatchUpTest$( mode: CatchUpMode, completions: List&lt;TaskCompletion&gt;, today: Int, days: Int = 10, templates: List&lt;TaskTemplate&gt; = listOf(write), challenge: Challenge = challenge(days), )</ID>
+    <ID>LongParameterList:IcsWriterTest.kt$IcsWriterTest$( start: Instant, end: Instant, allDay: Boolean = false, recurrence: Recurrence? = null, title: String = "Run", notes: String = "", reminder: Int? = null, )</ID>
+    <ID>LongParameterList:TimeStats.kt$TimeStatsCalculator$( entries: List&lt;TimeEntry&gt;, period: StatsPeriod, anchor: LocalDate, keyOf: (TimeEntry) -&gt; StatsKey?, colorOrder: List&lt;String&gt; = emptyList(), colorIndex: Map&lt;String, Int&gt; = emptyMap(), )</ID>
+    <ID>LongParameterList:TimeStats.kt$TimeStatsCalculator$( entries: List&lt;TimeEntry&gt;, range: DateWindow, bucket: StatsBucket, keyOf: (TimeEntry) -&gt; StatsKey?, colorOrder: List&lt;String&gt;, colorIndex: Map&lt;String, Int&gt;, )</ID>
+    <ID>LoopWithTooManyJumpStatements:Recurrence.kt$for</ID>
+    <ID>MagicNumber:Badges.kt$Badge.DIARIST_10$10</ID>
+    <ID>MagicNumber:Badges.kt$Badge.DIARIST_50$50</ID>
+    <ID>MagicNumber:Badges.kt$Badge.FINISHER_10$10</ID>
+    <ID>MagicNumber:Badges.kt$Badge.FINISHER_5$5</ID>
+    <ID>MagicNumber:Badges.kt$Badge.SHUTTERBUG_10$10</ID>
+    <ID>MagicNumber:Badges.kt$Badge.SHUTTERBUG_50$50</ID>
+    <ID>MagicNumber:Badges.kt$Badge.STREAK_100$100</ID>
+    <ID>MagicNumber:Badges.kt$Badge.STREAK_30$30</ID>
+    <ID>MagicNumber:Badges.kt$Badge.STREAK_7$7</ID>
+    <ID>MagicNumber:CalendarCoverage.kt$Coverage$100</ID>
+    <ID>MagicNumber:CalendarDrag.kt$60f</ID>
+    <ID>MagicNumber:CatchUp.kt$7</ID>
+    <ID>MagicNumber:ChallengeDraft.kt$2024</ID>
+    <ID>MagicNumber:ChallengeDraft.kt$ChallengeDraft$30</ID>
+    <ID>MagicNumber:ChallengeDraft.kt$ChallengeDraft.Companion$60</ID>
+    <ID>MagicNumber:ChallengeDraft.kt$TaskDraft$60</ID>
+    <ID>MagicNumber:IcsWriter.kt$IcsWriter$4</ID>
+    <ID>MagicNumber:Participation.kt$ReminderSettings$7</ID>
+    <ID>MagicNumber:Progress.kt$ChallengeProgress$100</ID>
+    <ID>MagicNumber:Progress.kt$GoalProgress$100</ID>
+    <ID>MagicNumber:RecurrenceDraft.kt$7</ID>
+    <ID>MagicNumber:Schedule.kt$12</ID>
+    <ID>MagicNumber:Schedule.kt$31</ID>
+    <ID>MagicNumber:Schedule.kt$9999</ID>
+    <ID>MagicNumber:Streaks.kt$StreakInfo$7</ID>
+    <ID>MagicNumber:TimeStats.kt$12</ID>
+    <ID>MagicNumber:TimeStats.kt$31</ID>
+    <ID>MagicNumber:TimeStats.kt$6</ID>
+    <ID>MagicNumber:TimeStats.kt$7</ID>
+    <ID>MagicNumber:TimeStats.kt$RangePreset$29</ID>
+    <ID>MagicNumber:TimeStats.kt$RangePreset$7</ID>
+    <ID>MatchingDeclarationName:TimeLog.kt$TimeLogDay&lt;T&gt;</ID>
+    <ID>MaxLineLength:Badges.kt$Badge$FINISHER_10 : Badge</ID>
+    <ID>MaxLineLength:Badges.kt$Badge$FINISHER_5 : Badge</ID>
+    <ID>MaxLineLength:CalendarDrag.kt$// Dragging a block in the day and week grids, or one of its edges: where it lands. Pure, so the grid only deals in pixels.</ID>
+    <ID>MaxLineLength:CalendarDragTest.kt$CalendarDragTest$assertEquals(DragTarget(0, 22 * 60 + 45), drag(lengthMinutes = 70, dy = 1000f), "the latest quarter it still fits in")</ID>
+    <ID>MaxLineLength:CalendarDragTest.kt$CalendarDragTest$assertEquals(DragTarget(0, 9 * 60 + 15), drag(startMinute = 9 * 60 + 10), "an odd start lands on the nearest quarter")</ID>
+    <ID>MaxLineLength:CalendarDragTest.kt$CalendarDragTest$assertEquals(MinuteSpan(23 * 60 + 50, 24 * 60), resize(Edge.BOTTOM, dy = -100f, start = 23 * 60 + 50, end = 24 * 60), "a block late at night still ends at midnight")</ID>
+    <ID>MaxLineLength:CalendarDragTest.kt$CalendarDragTest$assertEquals(MinuteSpan(9 * 60 + 10, 9 * 60 + 30), resize(Edge.BOTTOM, dy = -1000f, start = 9 * 60 + 10), "the first quarter a quarter hour after the start")</ID>
+    <ID>MaxLineLength:CalendarDragTest.kt$CalendarDragTest$assertEquals(MinuteSpan(9 * 60 + 15, 10 * 60 + 7), resize(Edge.TOP, dy = 0f, start = 9 * 60 + 10, end = 10 * 60 + 7), "only the dragged edge snaps")</ID>
+    <ID>MaxLineLength:CalendarDragTest.kt$CalendarDragTest$assertEquals(MinuteSpan(9 * 60 + 30, 9 * 60 + 50), resize(Edge.TOP, dy = 1000f, end = 9 * 60 + 50), "the latest quarter a quarter hour before the end")</ID>
+    <ID>MaxLineLength:CalendarDragTest.kt$CalendarDragTest$assertEquals(MinuteSpan(9 * 60, 10 * 60 + 15), resize(Edge.BOTTOM, dy = 15f), "a little past a quarter rounds back to it")</ID>
+    <ID>MaxLineLength:CalendarEvents.kt$return if (single.lastDay &gt;= range.start &amp;&amp; single.firstDay &lt;= range.end) listOf(single).asSequence() else emptySequence()</ID>
+    <ID>MaxLineLength:CalendarEventsTest.kt$CalendarEventsTest$assertEquals(listOf("a1", "e1"), occurrencesIn(listOf(meeting, holiday), window(monday, monday), utc).map { it.event.id })</ID>
+    <ID>MaxLineLength:CalendarEventsTest.kt$CalendarEventsTest$assertEquals(listOf(LocalDate(2026, 1, 31), LocalDate(2026, 3, 31), LocalDate(2026, 5, 31)), months.map { it.firstDay })</ID>
+    <ID>MaxLineLength:CalendarEventsTest.kt$CalendarEventsTest$private fun at(date: LocalDate, hour: Int, minute: Int = 0)</ID>
+    <ID>MaxLineLength:CalendarEventsTest.kt$CalendarEventsTest$val event = timed(at(monday, 18), at(monday, 19), utc, Recurrence.Weekdays(setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY)))</ID>
+    <ID>MaxLineLength:CalendarEventsTest.kt$CalendarEventsTest$val monthly = timed(at(LocalDate(2026, 1, 31), 8), at(LocalDate(2026, 1, 31), 9), utc, Recurrence.TimesPerMonth(1), id = "m")</ID>
+    <ID>MaxLineLength:CalendarEventsTest.kt$CalendarEventsTest$val single = occurrencesIn(listOf(event), window(LocalDate(2026, 12, 1), LocalDate(2026, 12, 31)), zone).single()</ID>
+    <ID>MaxLineLength:CatchUp.kt$CatchUpPlanner$val</ID>
+    <ID>MaxLineLength:CatchUpTest.kt$CatchUpTest$CatchUpMode.REST_OF_CHALLENGE</ID>
+    <ID>MaxLineLength:CatchUpTest.kt$CatchUpTest$assertEquals(100, plan(CatchUpMode.NEXT_WEEK, listOf(log(0, 300), log(1, 1100)), today = 2).extraByUnit["words"])</ID>
+    <ID>MaxLineLength:CatchUpTest.kt$CatchUpTest$assertTrue(plan(CatchUpMode.NEXT_DAY, listOf(log(0, 1500), log(1, 500)), today = 2).isEmpty, "buffer from day 1")</ID>
+    <ID>MaxLineLength:CatchUpTest.kt$CatchUpTest$visibility = Visibility.PUBLIC</ID>
+    <ID>MaxLineLength:ChallengeDraft.kt$ChallengeDraft$measured.any { it.isTimed &amp;&amp; (it.targetValue ?: 0) &gt; MAX_TIMED_TARGET_MINUTES } -&gt; "A day only has 24 hours"</ID>
+    <ID>MaxLineLength:ChallengeDraftTest.kt$ChallengeDraftTest$0 to listOf(TaskDraft("Stretch long", measured = true, timed = true, target = "30", repeat = RecurrenceDraft(RepeatKind.WEEKDAYS)))</ID>
+    <ID>MaxLineLength:ChallengeDraftTest.kt$ChallengeDraftTest$TaskDraft("Read", true, "20", "pages", "r2", repeat = RecurrenceDraft(RepeatKind.EVERY_N_DAYS, count = "2", anchor = mon))</ID>
+    <ID>MaxLineLength:ChallengeDraftTest.kt$ChallengeDraftTest$TaskDraft("Run", measured = true, target = "5", unit = "km", repeat = RecurrenceDraft(RepeatKind.TIMES_PER_WEEK, count = "3"))</ID>
+    <ID>MaxLineLength:ChallengeDraftTest.kt$ChallengeDraftTest$TaskTemplate("r2", "c1", null, "Read", 1, 0, target = 20, unit = "pages", recurrence = Recurrence.EveryNDays(2, mon))</ID>
+    <ID>MaxLineLength:ChallengeDraftTest.kt$ChallengeDraftTest$assertEquals("Pick 1 to 7 times per week", with(RecurrenceDraft(RepeatKind.TIMES_PER_WEEK, count = "")).validate())</ID>
+    <ID>MaxLineLength:ChallengeDraftTest.kt$ChallengeDraftTest$assertEquals("Please enter a unit, e.g. words or km", with(TaskDraft("Write", measured = true, target = "1000", unit = " ")))</ID>
+    <ID>MaxLineLength:ChallengeDraftTest.kt$ChallengeDraftTest$assertEquals("The daily target must be a positive number", with(TaskDraft("Write", measured = true, target = "", unit = "words")))</ID>
+    <ID>MaxLineLength:ChallengeDraftTest.kt$ChallengeDraftTest$assertEquals("The daily target must be a positive number", with(TaskDraft("Write", measured = true, target = "0", unit = "words")))</ID>
+    <ID>MaxLineLength:ChallengeDraftTest.kt$ChallengeDraftTest$assertEquals(Recurrence.EveryNDays(2, mon), draft.cleanTasks.getValue(null)[1].repeat.toRecurrence(LocalDate(2030, 1, 1)))</ID>
+    <ID>MaxLineLength:ChallengeDraftTest.kt$ChallengeDraftTest$assertEquals(listOf(TaskDraft("Kick-off", true, "30", TIME_UNIT, "d0", timed = true, hours = "1")), draft.tasks.getValue(0))</ID>
+    <ID>MaxLineLength:ChallengeDraftTest.kt$ChallengeDraftTest$assertEquals(mapOf&lt;Int?, List&lt;TaskDraft&gt;&gt;(null to listOf(TaskDraft("daily")), 0 to listOf(TaskDraft("a"))), draft.cleanTasks)</ID>
+    <ID>MaxLineLength:ChallengeDraftTest.kt$ChallengeDraftTest$fun timed(hours: String, minutes: String)</ID>
+    <ID>MaxLineLength:ChallengeDraftTest.kt$ChallengeDraftTest$val broken = draft.copy(tasks = mapOf(null to listOf(TaskDraft("Stretch", repeat = RecurrenceDraft(RepeatKind.WEEKDAYS)))))</ID>
+    <ID>MaxLineLength:Earnings.kt$Earnings$fun</ID>
+    <ID>MaxLineLength:EarningsTest.kt$EarningsTest$assertEquals(listOf(HourlyRate(null, 1700), HourlyRate(raiseDay, 2000)), Earnings.withRate(raised, 2000, raiseDay))</ID>
+    <ID>MaxLineLength:IcsWriter.kt$IcsWriter$private fun date(date: LocalDate)</ID>
+    <ID>MaxLineLength:IcsWriter.kt$IcsWriter$private fun local(time: LocalDateTime)</ID>
+    <ID>MaxLineLength:IcsWriter.kt$is Recurrence.Weekdays -&gt; "FREQ=WEEKLY;BYDAY=" + DayOfWeek.entries.filter { it in days }.joinToString(",") { it.icsName }</ID>
+    <ID>MaxLineLength:Participation.kt$Participation$/** The participant switched the challenge off in the tracker: its tasks aren't offered there. Its time still counts. */</ID>
+    <ID>MaxLineLength:Participation.kt$Participation$/** The participant's hourly rates, each valid from its day on; see `Earnings`. Kept when billing is switched off. */</ID>
+    <ID>MaxLineLength:Participation.kt$Participation$/** The participant's own colour for this challenge, an index into the app's challenge palette; `null` = automatic. */</ID>
+    <ID>MaxLineLength:Participation.kt$Participation$/** The participant's own reminders for this challenge. Off by default; the morning overview covers all challenges. */</ID>
+    <ID>MaxLineLength:Participation.kt$ReminderSettings$minutesOfDay = minutesOfDay.filter { it in 0 until MINUTES_PER_DAY }.distinct().sorted().take(MAX_REMINDERS_PER_DAY)</ID>
+    <ID>MaxLineLength:Progress.kt$ProgressCalculator$if (moved == 0L) null else byUnit.getValue(unit).first().task.unit?.trim().orEmpty().ifEmpty { unit } to moved</ID>
+    <ID>MaxLineLength:ProgressCalculatorTest.kt$ProgressCalculatorTest$val progress = calc(listOf(done("d0a", jan1), done("d2", day(2))), today = day(2), challenge = plan, templates = templates)</ID>
+    <ID>MaxLineLength:Recurrence.kt$is Recurrence.TimesPerMonth -&gt; if (n !in 1..MAX_TIMES_PER_MONTH) "Pick 1 to $MAX_TIMES_PER_MONTH times per month" else null</ID>
+    <ID>MaxLineLength:Recurrence.kt$is Recurrence.TimesPerWeek -&gt; if (n !in 1..MAX_TIMES_PER_WEEK) "Pick 1 to $MAX_TIMES_PER_WEEK times per week" else null</ID>
+    <ID>MaxLineLength:Recurrence.kt$repeat(required - counted.size) { result += Occurrence(task, to, planStart.daysUntil(to), missed = true) }</ID>
+    <ID>MaxLineLength:Recurrence.kt$val everyDay = if (challenge.scheduleMode == ScheduleMode.DAILY_REPEAT) tasksForDay(challenge.scheduleMode, fixed, 0) else null</ID>
+    <ID>MaxLineLength:RecurrenceDraft.kt$RecurrenceDraft.Companion$is Recurrence.EveryNDays -&gt; RecurrenceDraft(RepeatKind.EVERY_N_DAYS, count = recurrence.n.toString(), anchor = recurrence.anchor)</ID>
+    <ID>MaxLineLength:RecurrenceDraft.kt$is Recurrence.Weekdays -&gt; if (days.size == 7) "Every day" else DayOfWeek.entries.filter { it in days }.joinToString(", ") { it.shortName }</ID>
+    <ID>MaxLineLength:RecurrenceTest.kt$RecurrenceTest$TaskTemplate(id, "c1", null, id, 0, updatedAt = 0, recurrence = recurrence, target = target, unit = target?.let { "min" })</ID>
+    <ID>MaxLineLength:RecurrenceTest.kt$RecurrenceTest$assertEquals(3, plannedOccurrences(Recurrence.TimesPerMonth(3), DateWindow(LocalDate(2026, 2, 1), LocalDate(2026, 2, 28))))</ID>
+    <ID>MaxLineLength:RecurrenceTest.kt$RecurrenceTest$assertEquals(LocalDate(2028, 2, 29), assertNotNull(periodProgress(rule, LocalDate(2028, 2, 1), emptySet())).range.end)</ID>
+    <ID>MaxLineLength:RecurrenceTest.kt$RecurrenceTest$assertEquals(listOf("daily"), tasksForDay(ScheduleMode.DAILY_REPEAT, templates, 1, day(1), emptyList()).map { it.id })</ID>
+    <ID>MaxLineLength:RecurrenceTest.kt$RecurrenceTest$assertEquals(listOf("daily", "mondays"), tasksForDay(ScheduleMode.DAILY_REPEAT, templates, 0, mon, emptyList()).map { it.id })</ID>
+    <ID>MaxLineLength:RecurrenceTest.kt$RecurrenceTest$assertTrue(CatchUpPlanner.plan(plan, listOf(task), p, listOf(done("write", day(0), amount = 30)), today = day(2)).isEmpty)</ID>
+    <ID>MaxLineLength:RecurrenceTest.kt$RecurrenceTest$challenge()</ID>
+    <ID>MaxLineLength:RecurrenceTest.kt$RecurrenceTest$challenge(Timing.Fixed(day(5), day(6)))</ID>
+    <ID>MaxLineLength:RecurrenceTest.kt$RecurrenceTest$ongoing</ID>
+    <ID>MaxLineLength:RecurrenceTest.kt$RecurrenceTest$private</ID>
+    <ID>MaxLineLength:RecurrenceTest.kt$RecurrenceTest$val completions = listOf(done("gym", day(0)), done("run", day(1)), done("d2", day(2)), done("gym", day(3)), done("run", day(4)))</ID>
+    <ID>MaxLineLength:RecurrenceTest.kt$RecurrenceTest$val plan = CatchUpPlanner.plan(challenge(), listOf(task), p, listOf(done("write", day(0), amount = 30)), today = day(2))</ID>
+    <ID>MaxLineLength:RecurrenceTest.kt$RecurrenceTest$val progress = ProgressCalculator.calculate(challenge(), listOf(task), participation(mon, day(13)), completions, today = day(5))</ID>
+    <ID>MaxLineLength:RecurrenceTest.kt$RecurrenceTest$val progress = ProgressCalculator.calculate(challenge(), listOf(task), participation(mon, day(13)), completions, today = day(9))</ID>
+    <ID>MaxLineLength:Schedule.kt$DateWindow(startDate, endDate).dayCount &gt; MAX_CHALLENGE_DAYS -&gt; "A challenge must last between 1 and $MAX_CHALLENGE_DAYS days"</ID>
+    <ID>MaxLineLength:Schedule.kt$if (durationDays !in 1..MAX_CHALLENGE_DAYS) "A challenge must last between 1 and $MAX_CHALLENGE_DAYS days" else null</ID>
+    <ID>MaxLineLength:ScheduleTest.kt$ScheduleTest$assertEquals(listOf("every-a", "every-b", "day1"), tasksForDay(ScheduleMode.DAY_PLAN, templates, 1).map { it.id })</ID>
+    <ID>MaxLineLength:SerializationTest.kt$SerializationTest$""""scheduleMode":"DAILY_REPEAT","timing":{"type":"fixed","startDate":"2026-01-01","endDate":"2026-01-31"},"""</ID>
+    <ID>MaxLineLength:SerializationTest.kt$SerializationTest$"""{"id":"t1","challengeId":"c1","dayIndex":null,"title":"Run","position":0,"updatedAt":0,"target":5,"unit":"km"}"""</ID>
+    <ID>MaxLineLength:SerializationTest.kt$SerializationTest$val task = TaskTemplate("t1", "c1", null, "Run", 0, updatedAt = 0, recurrence = rule, activeFrom = LocalDate(2026, 1, 2))</ID>
+    <ID>MaxLineLength:SpreadStatsTest.kt$SpreadStatsTest$TaskCompletion("p1", "write", day(n), done = amount &gt; 0, updatedAt = day(n).toEpochDays() * dayMillis, amount = amount)</ID>
+    <ID>MaxLineLength:SpreadStatsTest.kt$SpreadStatsTest$assertEquals(listOf(DayOutcome.PARTLY_DONE, DayOutcome.MISSED, DayOutcome.OPEN), progress.days.map { it.outcome })</ID>
+    <ID>MaxLineLength:StreakTest.kt$StreakTest$DayProgress(date = day(start + i), dayIndex = i, total = if (outcome == REST) 0 else 1, done = 0, outcome = outcome)</ID>
+    <ID>MaxLineLength:StreakTest.kt$StreakTest$val info = calc(challenge(0, MISSED, MISSED, ON_TIME, MISSED, OPEN), today = 4, earned = listOf(0, 0), weeklyUntil = 0)</ID>
+    <ID>MaxLineLength:StreakTest.kt$StreakTest$val info = calc(challenge(0, ON_TIME, MISSED, MISSED, ON_TIME), today = 3, earned = listOf(0, 0), weeklyUntil = 0)</ID>
+    <ID>MaxLineLength:TimeStatsTest.kt$TimeStatsTest$TimeEntry(id, "p1", task, date, startedAt = 0, durationMillis = minutes * minute, updatedAt = 0, deleted = deleted)</ID>
+    <ID>MaxLineLength:TimeStatsTest.kt$TimeStatsTest$assertEquals(DateWindow(LocalDate(2026, 11, 1), LocalDate(2026, 11, 30)), StatsPeriod.MONTH.rangeContaining(fri))</ID>
+    <ID>MaxLineLength:TimeStatsTest.kt$TimeStatsTest$assertEquals(DateWindow(LocalDate(2026, 11, 23), LocalDate(2026, 11, 29)), StatsPeriod.WEEK.rangeContaining(fri))</ID>
+    <ID>MaxLineLength:TimeStatsTest.kt$TimeStatsTest$assertEquals(listOf(LocalDate(2026, 10, 15), LocalDate(2026, 11, 1), LocalDate(2026, 12, 1)), long.bars.map { it.range.start })</ID>
+    <ID>MaxLineLength:TimeStatsTest.kt$TimeStatsTest$val day = TimeStatsCalculator.calculateRange(entries, DateWindow(LocalDate(2026, 11, 3), LocalDate(2026, 11, 3)), byTask)</ID>
+    <ID>MaxLineLength:TimeStatsTest.kt$TimeStatsTest$val entries = listOf(entry("a", LocalDate(2026, 11, 23), 30), entry("b", LocalDate(2026, 11, 23), 45, task = "read"))</ID>
+    <ID>MaxLineLength:TimeStatsTest.kt$TimeStatsTest$val entries = listOf(entry("a", LocalDate(2026, 11, 23), 30), entry("b", LocalDate(2026, 11, 29), 45, task = "read"))</ID>
+    <ID>MaxLineLength:TimeStatsTest.kt$TimeStatsTest$val long = TimeStatsCalculator.calculateRange(entries, DateWindow(LocalDate(2026, 10, 15), LocalDate(2026, 12, 31)), byTask)</ID>
+    <ID>MaxLineLength:TimeStatsTest.kt$TimeStatsTest$val month = TimeStatsCalculator.calculateRange(entries, DateWindow(LocalDate(2026, 11, 3), LocalDate(2026, 12, 2)), byTask)</ID>
+    <ID>MaxLineLength:TimeStatsTest.kt$TimeStatsTest$val stats = TimeStatsCalculator.calculate(entries, StatsPeriod.DAY, LocalDate(2026, 11, 23), byTask, colorIndex = mapOf("read" to 0))</ID>
+    <ID>MaxLineLength:TimeStatsTest.kt$TimeStatsTest$val timer = TimeEntry("t", "p1", "journal", day, startedAt = 1_000, durationMillis = 600_000, updatedAt = 601_000)</ID>
+    <ID>NestedBlockDepth:Recurrence.kt$fun occurrencesOf( challenge: Challenge, templates: List&lt;TaskTemplate&gt;, participation: Participation, completions: List&lt;TaskCompletion&gt;, dates: DateWindow, ): List&lt;Occurrence&gt;</ID>
+    <ID>NewLineAtEndOfFile:Constants.kt$tech.hookin.challengor.Constants.kt</ID>
+    <ID>NewLineAtEndOfFile:SharedCommonTest.kt$tech.hookin.challengor.SharedCommonTest.kt</ID>
+    <ID>ReturnCount:CalendarEvents.kt$private fun occurrencesOf(event: CalendarEvent, range: DateWindow, timeZone: TimeZone): Sequence&lt;EventOccurrence&gt;</ID>
+    <ID>ReturnCount:ChallengeDraft.kt$ChallengeDraft$private fun repeatsOf(task: TaskDraft, day: Int?): Int</ID>
+    <ID>ReturnCount:Earnings.kt$Earnings$fun earnedCents(entry: TimeEntry, participation: Participation?): Long</ID>
+    <ID>ReturnCount:Recurrence.kt$fun isDueOn(recurrence: Recurrence?, date: LocalDate, doneDates: Set&lt;LocalDate&gt;): Boolean</ID>
+    <ID>ReturnCount:Recurrence.kt$fun periodProgress(recurrence: Recurrence?, date: LocalDate, doneDates: Set&lt;LocalDate&gt;): PeriodProgress?</ID>
+    <ID>ReturnCount:Recurrence.kt$fun plannedOccurrences(recurrence: Recurrence?, window: DateWindow): Int</ID>
+    <ID>ReturnCount:Streaks.kt$StreakCalculator$fun freeze(date: LocalDate): Boolean</ID>
+    <ID>TooManyFunctions:Recurrence.kt$tech.hookin.challengor.domain.Recurrence.kt</ID>
+  </CurrentIssues>
+</SmellBaseline>
