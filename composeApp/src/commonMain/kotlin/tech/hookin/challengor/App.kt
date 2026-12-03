@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -34,6 +35,7 @@ import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.DemoData
 import tech.hookin.challengor.data.LocalStore
+import tech.hookin.challengor.data.StartupTiming
 import tech.hookin.challengor.ui.navigation.DemoLaunch
 import tech.hookin.challengor.ui.navigation.ScreenshotRoute
 import tech.hookin.challengor.ui.LocalAppContainer
@@ -110,6 +112,10 @@ private fun AppContent(initialChallengeId: String?, container: AppContainer) {
     val theme by container.preferences.theme.collectAsStateWithLifecycle()
     val customTheme by container.preferences.customTheme.collectAsStateWithLifecycle()
     PlatformThemeEffect(isLightPage(theme, customTheme))
+    LaunchedEffect(Unit) {
+        withFrameNanos { }
+        StartupTiming.firstFrame()
+    }
     AdsStartup() // consent form where needed, then the ads SDK
 
     CompositionLocalProvider(LocalAppContainer provides container) {

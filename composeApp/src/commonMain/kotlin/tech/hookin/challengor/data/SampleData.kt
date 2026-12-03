@@ -110,7 +110,7 @@ object SampleData {
      */
     private fun refreshSamples(state: LocalState, samples: List<Sample>, joinedByRealUser: Set<String>): LocalState {
         val existing = state.challenges.associateBy { it.id }
-        val tasksByChallenge = state.tasks.groupBy { it.challengeId }
+        val tasksByChallenge = state.tasks.filter { isSample(it.challengeId) }.groupBy { it.challengeId }
         val outdated = HashSet<String>()
         val newCreator = HashMap<String, String>()
         for (sample in samples) {
