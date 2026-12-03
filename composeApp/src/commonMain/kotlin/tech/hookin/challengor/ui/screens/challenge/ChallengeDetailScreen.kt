@@ -43,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
@@ -89,7 +88,6 @@ import tech.hookin.challengor.ui.components.diary.JourneyTitle
 import tech.hookin.challengor.ui.components.notifications.ChallengeRemindersSetting
 import tech.hookin.challengor.ui.components.ChallengeColorSetting
 import tech.hookin.challengor.ui.components.rememberAdGate
-import tech.hookin.challengor.ui.components.rewardedAdsAvailable
 import tech.hookin.challengor.ui.screens.today.DayChecklist
 import tech.hookin.challengor.ui.screens.today.DayTaskList
 import tech.hookin.challengor.ui.screens.today.TimerActions
@@ -132,7 +130,6 @@ fun ChallengeDetailScreen(
     val sendFile = rememberFileSender()
     val transfer = LocalAppContainer.current.transfer
     val exportGate = rememberAdGate(RewardedPlacement.FILE_EXPORT)
-    val joinGate = rememberAdGate(RewardedPlacement.JOIN_CHALLENGE)
     var confirmDelete by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
     var pendingCatchUp by remember { mutableStateOf<CatchUpMode?>(null) }
@@ -340,28 +337,22 @@ fun ChallengeDetailScreen(
             } else {
                 item {
                     if (state.canJoin) {
-                        val adBeforeJoin = state.isSample && rewardedAdsAvailable
                         Button(
-                            onClick = { if (adBeforeJoin) joinGate(viewModel::join) else viewModel.join() },
+                            onClick = viewModel::join,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
                         ) { Text("Join challenge") }
-                        if (adBeforeJoin) {
-                            Text(
-                                "Free – after a short video ad",
-                                style = MaterialTheme.typography.labelMedium,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                            )
-                        }
                     } else {
                         Text("This challenge has ended – it can't be joined anymore.", color = MaterialTheme.colorScheme.error)
                     }
                 }
+                // Joining is free; a page the viewer hasn't joined yet shows a few more ads instead.
+                item { AdSlot(AdPlacement.CHALLENGE_JOIN, AdFormat.BANNER) }
                 item { TaskPreview(state) }
+                item { AdSlot(AdPlacement.CHALLENGE_JOIN, AdFormat.MEDIUM_RECTANGLE) }
             }
 
             item { SectionTitle("Participants (${state.participants.size})") }

@@ -39,6 +39,8 @@ enum class AdPlacement(val id: String) {
     EXPLORE_FEED("explore_feed"),
     EXPLORE_BOTTOM("explore_bottom"),
     CHALLENGE_DETAIL("challenge_detail"),
+    /** The extra banners on a challenge the viewer hasn't joined yet. */
+    CHALLENGE_JOIN("challenge_join"),
     MY_CHALLENGES("my_challenges"),
     TIME_STATS("time_stats"),
 }

@@ -20,12 +20,11 @@ class AdUnitsTest {
             "ca-app-pub-8710642569603774/7283686422",
             AdUnits.forRewarded(RewardedPlacement.TODAY_AD_FREE).id(AdPlatform.IOS, debug = false),
         )
-        val inline = listOf(AdPlacement.TODAY_FEED, AdPlacement.MY_CHALLENGES, AdPlacement.CHALLENGE_DETAIL, AdPlacement.TIME_STATS)
+        val inline = listOf(AdPlacement.TODAY_FEED, AdPlacement.MY_CHALLENGES, AdPlacement.CHALLENGE_DETAIL, AdPlacement.CHALLENGE_JOIN, AdPlacement.TIME_STATS)
         for (placement in inline) assertEquals(AdUnit.DASHBOARD_INLINE, AdUnits.forPlacement(placement))
         val video = listOf(
             RewardedPlacement.FILE_EXPORT,
             RewardedPlacement.FILE_IMPORT,
-            RewardedPlacement.JOIN_CHALLENGE,
             RewardedPlacement.STREAK_FREEZE,
             RewardedPlacement.SAVE_VIDEO,
         )

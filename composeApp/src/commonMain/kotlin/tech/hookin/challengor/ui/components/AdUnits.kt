@@ -18,10 +18,10 @@ enum class AdUnit(val android: String, val ios: String, val rewarded: Boolean = 
     /** 300 × 250 medium rectangle between the challenges in Explore. */
     EXPLORE_FEED(android = "9863803646", ios = "3873110369"),
 
-    /** Inline banners on Today, My challenges, the challenge page and the time stats. */
+    /** Inline banners on Today, My challenges, the challenge page (and its join page) and the time stats. */
     DASHBOARD_INLINE(android = "3565988604", ios = "4687498582"),
 
-    /** Video before exporting, importing, joining or saving a video to the gallery, and for earning a streak freeze. */
+    /** Video before exporting, importing or saving a video to the gallery, and for earning a streak freeze. */
     EXPORT_IMPORT_VIDEO(android = "5260158313", ios = "2230670294", rewarded = true),
 
     /** Video that hides the ads on Today until midnight. */
@@ -66,6 +66,7 @@ object AdUnits {
         AdPlacement.TODAY_FEED,
         AdPlacement.MY_CHALLENGES,
         AdPlacement.CHALLENGE_DETAIL,
+        AdPlacement.CHALLENGE_JOIN,
         AdPlacement.TIME_STATS,
         -> AdUnit.DASHBOARD_INLINE
     }
@@ -73,7 +74,6 @@ object AdUnits {
     fun forRewarded(placement: RewardedPlacement): AdUnit = when (placement) {
         RewardedPlacement.FILE_EXPORT,
         RewardedPlacement.FILE_IMPORT,
-        RewardedPlacement.JOIN_CHALLENGE,
         RewardedPlacement.STREAK_FREEZE,
         RewardedPlacement.SAVE_VIDEO,
         -> AdUnit.EXPORT_IMPORT_VIDEO
