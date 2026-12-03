@@ -9,6 +9,7 @@ import tech.hookin.challengor.domain.StreakDay
 import tech.hookin.challengor.domain.ChallengeDraft
 import tech.hookin.challengor.domain.DateWindow
 import tech.hookin.challengor.domain.RangePreset
+import tech.hookin.challengor.model.HourlyRate
 import tech.hookin.challengor.model.Timing
 import tech.hookin.challengor.ui.screens.stats.timeStatsUiState
 import tech.hookin.challengor.ui.screens.today.todayUiState
@@ -303,5 +304,45 @@ class ClockifyImportTest {
         import(HEADER + row("Minijob", "x", "10/11/2026", "10:00:00", "00:45:00"))
         assertTrue(importer.splitProjects(anna.id).isEmpty())
         assertTrue(!importer.shouldOfferMerge(anna.id))
+    }
+
+    @Test
+    fun billableAndRatesComeAlongWithARaise() {
+        val header = "Project,Description,Billable,Start Date,Start Time,Duration (h),Billable Rate (EUR),Billable Amount (EUR)\n"
+        fun line(date: String, billable: String, rate: String) = "Bäder Aachen,Pools,$billable,$date,08:00:00,01:00:00,$rate,0\n"
+        val csv = header +
+            line("03/10/2026", "Yes", "17.00") +
+            line("04/10/2026", "No", "0.00") +
+            line("02/11/2026", "Yes", "19,00") +
+            line("01/10/2026", "Yes", "17.00")
+        val parsed = parseClockifyCsv(listOf(csv)).entries
+        assertEquals(listOf(true, false, true, true), parsed.map { it.billable })
+        assertEquals(1900L, parsed[2].rateCents)
+
+        assertIs<ClockifyImport.Imported>(import(csv))
+        val project = clockifyChallenges().single()
+        val participation = assertNotNull(state.activeParticipation(project.id, anna.id))
+        assertTrue(participation.billable)
+        assertEquals(
+            listOf(HourlyRate(null, 1700), HourlyRate(LocalDate(2026, 11, 2), 1900)),
+            participation.rates,
+        )
+        // Only the "No" entry carries its own switch.
+        val entries = state.timeEntries.filter { it.participationId == participation.id }
+        assertEquals(listOf(false), entries.mapNotNull { it.billable })
+
+        // A rate set in the app is kept on the next import.
+        container.challenges.setRate(anna.id, project.id, 2500, from = null, replaceAll = true)
+        import(header + line("05/11/2026", "Yes", "19.00"))
+        assertEquals(listOf(HourlyRate(null, 2500)), state.activeParticipation(project.id, anna.id)!!.rates)
+    }
+
+    @Test
+    fun ratesThatGoBackAreKept() {
+        fun entry(day: Int, cents: Long) =
+            ClockifyEntry("P", "", "", LocalDate(2026, 1, day), LocalTime(8, 0), 3_600_000L, billable = true, rateCents = cents)
+        val rates = importedRates(listOf(entry(1, 1700), entry(5, 1900), entry(9, 1700), entry(10, 1700)))
+        assertEquals(listOf(1700L, 1900L, 1700L), rates.map { it.centsPerHour })
+        assertEquals(listOf(null, LocalDate(2026, 1, 5), LocalDate(2026, 1, 9)), rates.map { it.from })
     }
 }

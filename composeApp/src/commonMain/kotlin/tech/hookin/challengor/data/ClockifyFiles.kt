@@ -20,6 +20,10 @@ data class ClockifyEntry(
     val date: LocalDate,
     val start: LocalTime,
     val durationMillis: Long,
+    /** Clockify's "Billable" yes/no; `null` if the export doesn't say (PDFs). */
+    val billable: Boolean? = null,
+    /** Clockify's hourly "Billable rate" in cents; `null` if the export doesn't have one. */
+    val rateCents: Long? = null,
 )
 
 /** What came out of the picked files: the usable entries and what couldn't be used. */
@@ -44,6 +48,8 @@ internal data class ClockifyRawRow(
     val endDayOffset: Int = 0,
     val durationHms: String = "",
     val durationDecimal: String = "",
+    val billable: String = "",
+    val rate: String = "",
 )
 
 private enum class DateOrder { DAY_FIRST, MONTH_FIRST }
@@ -83,7 +89,37 @@ private fun ClockifyRawRow.toEntry(order: DateOrder): ClockifyEntry? {
         ?: durationFromEnd(date, start, order)
         ?: return null
     if (duration < 0) return null
-    return ClockifyEntry(project.trim(), task.trim(), description.trim(), date, start, duration)
+    return ClockifyEntry(
+        project.trim(), task.trim(), description.trim(), date, start, duration,
+        billable = parseYesNo(billable),
+        rateCents = parseRateCents(rate),
+    )
+}
+
+/** "Yes"/"No" in English or German exports; `null` if empty or anything else. */
+private fun parseYesNo(text: String): Boolean? = when (text.trim().lowercase()) {
+    "yes", "ja", "true" -> true
+    "no", "nein", "false" -> false
+    else -> null
+}
+
+/**
+ * An hourly rate like "17.00", "17,00", "1,234.50" or "1.234,50" in cents; `null` if empty, zero or
+ * unreadable. The last `.` or `,` followed by one or two digits is the decimal point.
+ */
+internal fun parseRateCents(text: String): Long? {
+    val clean = text.filter { it.isDigit() || it == '.' || it == ',' }
+    if (clean.none { it.isDigit() }) return null
+    val point = clean.indexOfLast { it == '.' || it == ',' }
+    val decimals = if (point >= 0) clean.length - point - 1 else 0
+    val (whole, fraction) = if (point >= 0 && decimals in 1..2) {
+        clean.substring(0, point) to clean.substring(point + 1).padEnd(2, '0')
+    } else {
+        clean to "00"
+    }
+    val digits = whole.filter { it.isDigit() }.ifEmpty { "0" }
+    if (digits.length > 9) return null
+    return (digits.toLong() * 100 + fraction.toLong()).takeIf { it > 0 }
 }
 
 private fun ClockifyRawRow.durationFromEnd(date: LocalDate, start: LocalTime, order: DateOrder): Long? {
@@ -107,6 +143,9 @@ private object Columns {
     val endTime = listOf("end time", "endzeit")
     val durationHms = listOf("duration (h)", "dauer (h)")
     val durationDecimal = listOf("duration (decimal)", "dauer (dezimal)")
+    val billable = listOf("billable", "abrechenbar")
+    /** The rate column carries the currency, e.g. "Billable Rate (EUR)", so it's found by how it starts. */
+    val ratePrefixes = listOf("billable rate", "abrechenbarer stundensatz", "abrechenbarer satz", "stundensatz", "abrechnungssatz")
 }
 
 /** The rows of a CSV export, or `null` if its first row isn't a Clockify detailed-report header. */
@@ -116,6 +155,7 @@ private fun clockifyCsvRows(rows: List<List<String>>): List<ClockifyRawRow>? {
     fun has(names: List<String>) = names.any { it in header }
     val hasDuration = has(Columns.durationHms) || has(Columns.durationDecimal) || has(Columns.endTime)
     if (!has(Columns.project) || !has(Columns.startDate) || !has(Columns.startTime) || !hasDuration) return null
+    val rateColumn = header.entries.firstOrNull { (name, _) -> Columns.ratePrefixes.any { name.startsWith(it) } }?.value
     return rows.drop(1).filter { row -> row.any { it.isNotBlank() } }.map { row ->
         fun cell(names: List<String>) = names.firstNotNullOfOrNull { header[it] }?.let { row.getOrNull(it) }?.trim().orEmpty()
         ClockifyRawRow(
@@ -128,6 +168,8 @@ private fun clockifyCsvRows(rows: List<List<String>>): List<ClockifyRawRow>? {
             endTime = cell(Columns.endTime),
             durationHms = cell(Columns.durationHms),
             durationDecimal = cell(Columns.durationDecimal),
+            billable = cell(Columns.billable),
+            rate = rateColumn?.let { row.getOrNull(it) }?.trim().orEmpty(),
         )
     }
 }

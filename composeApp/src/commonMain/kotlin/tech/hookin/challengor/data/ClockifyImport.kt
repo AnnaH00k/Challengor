@@ -9,6 +9,7 @@ import kotlinx.datetime.toLocalDateTime
 import org.kotlincrypto.hash.sha2.SHA256
 import tech.hookin.challengor.domain.ONGOING_END
 import tech.hookin.challengor.model.Challenge
+import tech.hookin.challengor.model.HourlyRate
 import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.TaskLink
@@ -202,7 +203,7 @@ class ClockifyImporter(
             )).copy(timing = timing, deleted = false, updatedAt = now)
             if (old == null || old.deleted) created++ else updated++
 
-            participations[participationId] = (oldParticipation ?: Participation(
+            val joined = (oldParticipation ?: Participation(
                 id = participationId,
                 challengeId = challengeId,
                 userId = userId,
@@ -212,6 +213,15 @@ class ClockifyImporter(
                 updatedAt = now,
                 trackerHidden = last.daysUntil(today) > TRACKER_INACTIVE_DAYS,
             )).copy(startDate = start, endDate = end, left = false, updatedAt = now)
+            // Billing comes along only for a project without rates yet, so the user's own settings stay.
+            val participation = if (joined.rates.isNotEmpty()) joined else {
+                val rates = importedRates(all.map { it.entry })
+                joined.copy(
+                    billable = joined.billable || rates.isNotEmpty() || all.any { it.entry.billable == true },
+                    rates = rates,
+                )
+            }
+            participations[participationId] = participation
 
             val newIds = newOfProject.mapTo(HashSet()) { it.id }
             var position = tasks.values.count { it.challengeId == challengeId }
@@ -241,6 +251,8 @@ class ClockifyImporter(
                     durationMillis = entry.durationMillis,
                     updatedAt = now,
                     userId = userId,
+                    // Only set where Clockify differs from the project, so the entry follows it otherwise.
+                    billable = entry.billable?.takeIf { it != participation.billable },
                 )
             }
         }
@@ -261,6 +273,23 @@ class ClockifyImporter(
         const val MAX_ENTRIES = 100_000
         const val MAX_FILES = 200
     }
+}
+
+/**
+ * The hourly rates of a project's Clockify entries: each rate from the first day it was used, the
+ * first one since always. So a raise made in Clockify keeps the old rate for earlier time.
+ */
+internal fun importedRates(entries: List<ClockifyEntry>): List<HourlyRate> {
+    // One rate per day (the most used one), then a new period wherever it changes.
+    val byDay = entries.filter { it.rateCents != null && it.billable != false }
+        .groupBy { it.date }
+        .entries.sortedBy { it.key }
+        .map { (day, ofDay) -> day to mostCommon(ofDay.map { it.rateCents!! }) }
+    val rates = mutableListOf<HourlyRate>()
+    for ((day, cents) in byDay) {
+        if (rates.lastOrNull()?.centsPerHour != cents) rates += HourlyRate(if (rates.isEmpty()) null else day, cents)
+    }
+    return rates
 }
 
 private fun projectTitle(entry: ClockifyEntry): String = tidy(entry.project).ifEmpty { "No project" }
@@ -396,8 +425,8 @@ internal fun LocalState.withClockifySplitProjectsMerged(userId: String, now: Lon
 }
 
 /** The spelling used most often, the first one on a tie. */
-private fun mostCommon(names: List<String>): String =
-    names.groupingBy { it }.eachCount().maxBy { it.value }.key
+private fun <T> mostCommon(items: List<T>): T =
+    items.groupingBy { it }.eachCount().maxBy { it.value }.key
 
 /** A short id that is the same for the same parts, made only of characters [isSafeId] accepts. */
 private fun stableId(kind: String, vararg parts: String): String {
