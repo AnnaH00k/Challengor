@@ -1,0 +1,438 @@
+# 3. Data model
+
+All models live in `shared/src/commonMain/kotlin/tech/hookin/challengor/model/`, the whole state in
+`composeApp/.../data/LocalState.kt`. The complete class diagram with **every** field, generated from the code, is in
+[generated/models.md](generated/models.md). The diagrams below are hand-made and explain the meaning.
+
+## 3.1 Class diagram: core (challenges, participation, tasks)
+
+```mermaid
+classDiagram
+    direction LR
+    class Challenge {
+        id: String
+        creatorId: String
+        title: String
+        description: String
+        topics: List~String~
+        visibility: Visibility
+        scheduleMode: ScheduleMode
+        timing: Timing
+        notesEnabled: Boolean
+        photosEnabled: Boolean
+        personal: Boolean
+        trackingOnly: Boolean
+        createdAt, updatedAt: Long
+        deleted: Boolean
+    }
+    class Timing {
+        <<sealed interface>>
+    }
+    class Relative {
+        durationDays: Int
+    }
+    class Fixed {
+        startDate, endDate: LocalDate
+    }
+    class Ongoing {
+        startDate: LocalDate
+    }
+    Timing <|-- Relative
+    Timing <|-- Fixed
+    Timing <|-- Ongoing
+
+    class Visibility {
+        <<enum>>
+        PUBLIC
+        LINK_ONLY
+    }
+    class ScheduleMode {
+        <<enum>>
+        DAILY_REPEAT
+        DAY_PLAN
+    }
+
+    class TaskTemplate {
+        id: String
+        challengeId: String
+        dayIndex: Int? - null = repeating
+        title: String
+        position: Int
+        target: Int? - null = checkbox
+        unit: String?
+        timed: Boolean
+        recurrence: Recurrence?
+        activeFrom, activeUntil: LocalDate?
+        linkedTaskId: String?
+        ownSources: Boolean
+        updatedAt: Long
+        deleted: Boolean
+    }
+    class Recurrence {
+        <<sealed interface>>
+    }
+    class Daily
+    class Weekdays {
+        days: Set~DayOfWeek~
+    }
+    class TimesPerWeek {
+        n: Int
+    }
+    class TimesPerMonth {
+        n: Int
+    }
+    class EveryNDays {
+        n: Int
+        anchor: LocalDate
+    }
+    Recurrence <|-- Daily
+    Recurrence <|-- Weekdays
+    Recurrence <|-- TimesPerWeek
+    Recurrence <|-- TimesPerMonth
+    Recurrence <|-- EveryNDays
+
+    class Participation {
+        id: String
+        challengeId: String
+        userId: String
+        startDate, endDate: LocalDate
+        joinedAt, updatedAt: Long
+        left: Boolean
+        catchUp: CatchUpMode
+        reminders: ReminderSettings
+        colorIndex: Int?
+        trackerHidden: Boolean
+        hiddenTaskIds: Set~String~
+        countedFrom: Map~String, CountedSources~
+        billable: Boolean
+        rates: List~HourlyRate~
+    }
+    class CatchUpMode {
+        <<enum>>
+        OFF
+        NEXT_DAY
+        NEXT_WEEK
+        REST_OF_CHALLENGE
+    }
+    class ReminderSettings {
+        enabled: Boolean
+        minutesOfDay: List~Int~
+        weekdays: Set~Int~
+    }
+    class CountedSources {
+        challengeIds: Set~String~
+        taskIds: Set~String~
+    }
+    class HourlyRate {
+        from: LocalDate? - null = since always
+        centsPerHour: Long
+    }
+    class TaskCompletion {
+        participationId: String
+        taskTemplateId: String
+        date: LocalDate
+        done: Boolean
+        amount: Int?
+        updatedAt: Long
+        id = pid:taskId:date
+    }
+
+    Challenge "1" *-- "1" Timing
+    Challenge "1" --> "*" TaskTemplate : challengeId
+    TaskTemplate --> "0..1" Recurrence
+    Challenge "1" <-- "*" Participation : challengeId
+    Participation *-- ReminderSettings
+    Participation *-- "*" CountedSources
+    Participation *-- "*" HourlyRate
+    Participation --> CatchUpMode
+    Participation "1" <-- "*" TaskCompletion : participationId
+    TaskTemplate "1" <-- "*" TaskCompletion : taskTemplateId
+```
+
+**Remember**:
+
+- A **Challenge** is the template, a **Participation** is "I do this challenge from date A to B".
+  Restarting (`restart`) = the old participation gets `left = true`, a new one is created.
+- `ScheduleMode.DAILY_REPEAT`: all tasks have `dayIndex = null` and repeat (according to `recurrence`).
+  `ScheduleMode.DAY_PLAN`: tasks with `dayIndex = 0, 1, 2 …` belong to one day; tasks with `dayIndex = null` are the
+  "repeating tasks" on plan days.
+- Task kinds: **checkbox** (`target == null`), **measurable** (`target` + `unit`, e.g. 1000 words),
+  **timed** (`timed = true`, `target` in minutes, amount = sum of the day's `TimeEntry`s).
+- **Linked tasks** (`TaskTemplate.linkedTaskId`): the task counts the time tracked on a task of *another* challenge
+  (e.g. a long-term project task used in a 24-day challenge). The time stays on that task; this one's day result
+  follows it. Only for participants who are in the other challenge too.
+- **Counted time** (`TaskTemplate.ownSources` + `Participation.countedFrom`): for a timed, unlinked task the
+  participant picks their own challenges and tasks whose time also fills it (`CountedFromSheet.kt`). Nothing is
+  copied, so nothing counts twice.
+- **Billing** (`Participation.billable`, `Participation.rates`, `TimeEntry.billable`): a participation can bill its
+  time with hourly rates, each valid from a day on (a raise is a new rate, past time keeps the old one). Entries follow
+  the challenge's switch unless switched off one by one. Earnings are never stored: `domain/Earnings.kt` computes them
+  from duration and the rate valid on the entry's day. The currency is one app-wide setting (`AppPreferences.currency`).
+- `Participation.colorIndex`: `null` = automatic colour, `0…11` = colour from the palette, **negative** = own colour
+  as an ARGB value (e.g. `0xFF3F6C9E`; an opaque ARGB value is always negative as an `Int`).
+- Personal "everyday" tasks are a hidden challenge with `personal = true` and `Timing.Ongoing`
+  (runs until `ONGOING_END = 9999-12-31`).
+
+## 3.2 Class diagram: users, time, diary, media, calendar
+
+```mermaid
+classDiagram
+    direction LR
+    class LocalAccount {
+        id, name, email: String
+        role: Role
+        passwordHash, salt: String
+        avatar: ProfileImage?
+        imported: Boolean
+        +toProfile() UserProfile
+    }
+    class UserProfile {
+        id, name: String
+        role: Role
+        email: String?
+        avatar: ProfileImage?
+        +isAdmin: Boolean
+    }
+    class Role {
+        <<enum>>
+        USER
+        ADMIN
+    }
+    class ProfileImage {
+        id
+        localFile: String?
+        remoteKey: String?
+    }
+    LocalAccount ..> UserProfile : toProfile()
+    LocalAccount --> Role
+    LocalAccount --> ProfileImage
+
+    class TimeEntry {
+        id: String
+        userId: String
+        participationId: String?
+        taskTemplateId: String?
+        date: LocalDate
+        startedAt, durationMillis: Long
+        manual: Boolean
+        untimed: Boolean
+        billable: Boolean?
+        description: String
+        deleted: Boolean
+        +isAssigned: Boolean
+        +hasTimeOfDay: Boolean
+    }
+    class RunningTimer {
+        userId: String
+        participationId: String?
+        taskTemplateId: String?
+        date: LocalDate
+        startedAt: Long
+        description: String
+    }
+    class DayNote {
+        participationId; date: LocalDate
+        text: String - max 280
+        deleted: Boolean
+        id = pid:date
+    }
+    class ProgressPhoto {
+        id; participationId; date
+        localFile, thumbnailFile: String?
+        width, height: Int
+        remoteKey: String?
+        deleted: Boolean
+    }
+    class Timelapse {
+        id; participationId
+        photoIds: List~String~
+        fps: Float
+        videoFile, videoFormat: String?
+        attachedDate: LocalDate?
+        deleted: Boolean
+    }
+    class WorkTimelapse {
+        id; participationId; taskId; date
+        camera: CameraFacing
+        frameCount: Int
+        captureIntervalMs, recordedMs: Long
+        finished: Boolean
+        videoFile, videoFormat: String?
+        deleted: Boolean
+    }
+    class StreakFreeze {
+        id
+        userId
+        earnedOn: LocalDate
+    }
+    class CalendarEvent {
+        id; ownerId; title; notes
+        start, end: Instant
+        allDay: Boolean
+        recurrence: Recurrence?
+        link: TaskLink?
+        colorIndex, reminderMinutes: Int?
+        deleted: Boolean
+    }
+    class TaskLink {
+        participationId
+        taskTemplateId
+    }
+
+    Timelapse --> "2..2000" ProgressPhoto : photoIds
+    CalendarEvent --> "0..1" TaskLink
+```
+
+References by id (all strings, no enforced foreign keys):
+
+```mermaid
+erDiagram
+    LocalAccount ||--o{ Challenge : "creatorId"
+    LocalAccount ||--o{ Participation : "userId"
+    Challenge ||--o{ TaskTemplate : "challengeId"
+    Challenge ||--o{ Participation : "challengeId"
+    Participation ||--o{ TaskCompletion : "participationId"
+    TaskTemplate ||--o{ TaskCompletion : "taskTemplateId"
+    TaskTemplate }o--o| TaskTemplate : "linkedTaskId"
+    Participation ||--o{ TimeEntry : "participationId (optional)"
+    LocalAccount ||--o{ TimeEntry : "userId"
+    LocalAccount ||--o| RunningTimer : "userId (max 1)"
+    Participation ||--o{ DayNote : "max 1 per day"
+    Participation ||--o{ ProgressPhoto : "max 4 per day"
+    Participation ||--o{ Timelapse : "participationId"
+    Participation ||--o{ WorkTimelapse : "participationId"
+    LocalAccount ||--o{ StreakFreeze : "max 2 at once"
+    LocalAccount ||--o{ CalendarEvent : "ownerId"
+    CalendarEvent }o--o| TaskTemplate : "TaskLink"
+```
+
+**Time without a time of day** (`TimeEntry.untimed`): only a length was logged (e.g. "30 minutes" typed in). It counts
+in the statistics but gets no slot in the calendar (`hasTimeOfDay`). The calendar's "hit" check
+(`domain/CalendarCoverage.kt`) compares planned events with tracked time that has a time of day.
+
+**Profile pictures:** a `ProfileImage` normally points to a file in the photo folder (`localFile`). The sample
+creators have a bundled picture instead: their `id` starts with `SampleData.BUNDLED_AVATAR_PREFIX` (`"bundled:"`),
+followed by the resource path (e.g. `bundled:files/avatars/hookbook.jpg`). `SampleData.bundledAvatarPath()`
+recognises that and `ProfilePictureRepository.imageOf()` then reads from the resources instead of the photo folder.
+
+**Tracking-only challenges** (`Challenge.trackingOnly`, logic in `TrackingOnly.kt`): long-term projects only for
+time tracking, e.g. from the Clockify import. No daily checklist: not on Today, not in Moments, they don't count for
+the streak (`LocalState.hasChecklist`). Their tasks are picked in the tracker; there, whole challenges
+(`Participation.trackerHidden`) or single tasks (`hiddenTaskIds`) can be switched off.
+
+**Clockify import** (`ClockifyFiles.kt`, `ClockifyImport.kt`, PDF text in `data/pdf/`): reads any number of
+Detailed Report exports as CSV (English/German, `,` or `;`) or PDF together. Every Clockify project becomes a
+tracking-only challenge (id prefix `clockify-c-`), every task (without a task: every description) a task, every
+entry a `TimeEntry`. Billable entries and hourly rates are taken over (`TimeEntry.billable`, `Participation.rates`).
+The ids are derived from user and names, so you can import month by month: entries already imported are skipped,
+nothing saved is replaced. In the PDF, "Project - Task" is under the description; it is split at the first ` - `.
+
+Older imports had taken this line as the project name and so created a challenge per project and task (e.g.
+"Uni - OOP2"). The app asks once at start whether to merge them (`LocalState.clockifyMergeAsked`); a button in
+Settings stays for it. Merging (`withClockifySplitProjectsMerged`) moves the time into the project's challenge, as a
+task; the entries get the ids today's import would give, so a new import recognises them as already there.
+
+**Advent:** challenges with the topic `#advent` get a fairy-light frame on their card
+(`ui/components/AdventFrame.kt`), plus snowfall (`Snowfall.kt`). The sample advent challenges run from 1 to
+24 December of the next Advent (`SampleData.adventTiming`).
+
+## 3.3 `LocalState` – the whole app state
+
+```mermaid
+classDiagram
+    class LocalState {
+        accounts: List~LocalAccount~
+        challenges: List~Challenge~
+        tasks: List~TaskTemplate~
+        participations: List~Participation~
+        completions: List~TaskCompletion~
+        timeEntries: List~TimeEntry~
+        runningTimers: List~RunningTimer~
+        notes: List~DayNote~
+        photos: List~ProgressPhoto~
+        timelapses: List~Timelapse~
+        workTimelapses: List~WorkTimelapse~
+        streakFreezes: List~StreakFreeze~
+        adFreezesSince: LocalDate?
+        calendarEvents: List~CalendarEvent~
+        currentUserId: String?
+        clockifyMergeAsked: Boolean
+        schemaVersion: Int
+        SCHEMA_VERSION = 9
+    }
+```
+
+What is **not** in `LocalState` but separately in `Settings` (`AppPreferences.kt`, `FocusPreferences.kt`):
+theme and custom theme colours, notification settings, "ad-free today", badges seen, cached purchases, the currency of
+earnings, focus options. These belong to the device and are **not** part of `LocalState` (the theme does go into the
+backup, see `BackupFile`).
+
+Image, video and frame **files** are not in the JSON either, only their file names (`PhotoStorage`,
+`WorkLapseStorage`). That is why backups contain **no photos**.
+
+### Reading: `Queries.kt`
+
+Instead of filtering lists in every screen, there are extension functions on `LocalState`
+(`data/Queries.kt`, `Gamification.kt`, `CalendarRepository.kt`, `TimelapseRepository.kt` …), for example:
+
+| Function | Returns |
+|---|---|
+| `challenge(id)` | a challenge that is not deleted |
+| `tasksOf(challengeId)` | tasks that are not deleted, sorted |
+| `activeParticipation(challengeId, userId)` | the running participation |
+| `progressOf(participation, today)` | `ChallengeProgress` (through `ProgressCalculator`) |
+| `catchUpPlanOf(participation, today)` | the catch-up plan |
+| `searchChallenges(query, topic, sort)` | Explore search |
+| `streakOf(...)`, `badgesOf(...)` | gamification |
+| `runningTimerOf(userId)`, `timeEntriesOfUser(userId)` | tracker |
+| `photosOf(pid, date)`, `noteOf(pid, date)` | diary |
+
+## 3.4 Persistence and migration
+
+```mermaid
+stateDiagram-v2
+    [*] --> Load: LocalStore init
+    Load --> MigrateLegacy: no key "state_v2"
+    MigrateLegacy --> Upgrade: LegacyMigration.migrate()
+    Load --> Decode: key present
+    Decode --> Upgrade: JSON ok
+    Decode --> Broken: JSON not readable
+    Broken --> Fresh: keep the raw text under state_v2_corrupt_TIME
+    Fresh --> Save: empty LocalState(SCHEMA_VERSION)
+    Upgrade --> Save: LocalStore.migrate(state, today, now)
+    Save --> [*]
+```
+
+`LocalStore.migrate` (in `data/LocalStore.kt`) upgrades old schemas step by step:
+
+| Version | Change |
+|---|---|
+| < 3 | `adFreezesSince = today` (freezes come from ads from now on) |
+| 4, 5 | nothing to do – only new fields with default values |
+| < 6 | `TimeEntry`/`RunningTimer` get a `userId`; the personal everyday challenge is removed, its time stays as unassigned entries |
+| < 7 | `withTrackingOnlyClockify` (`TrackingOnly.kt`): old Clockify imports become tracking-only challenges (open from their first day); projects without time in the last 60 days (`TRACKER_INACTIVE_DAYS`) start switched off in the tracker |
+| < 8 | `withDescriptionsAsTasks`: entries of a project have no description apart from their task any more |
+| 9 | nothing to do – billing fields (`Participation.billable`, `rates`, `TimeEntry.billable`) have defaults |
+
+JSON settings (`AppJson` in `JsonSettingsStore.kt`): `encodeDefaults = true`, `ignoreUnknownKeys = true`.
+That is why **a new field with a default value can be added without a migration**.
+
+> ⚠️ **Renaming or removing** fields destroys saved data and backups – for that, always raise `SCHEMA_VERSION`
+> and write a step in `migrate()`. See the [change guide](07-change-guide.md#73-add-a-field-to-a-model).
+
+## 3.5 Important limits (constants)
+
+| Constant | Value | File |
+|---|---|---|
+| `MAX_CHALLENGE_DAYS` | 366 | `domain/Schedule.kt` |
+| `MAX_NOTE_LENGTH` | 280 | `model/DayNote.kt` |
+| `MAX_PHOTOS_PER_DAY` | 4 | `model/ProgressPhoto.kt` |
+| `MAX_STREAK_FREEZES` | 2 | `model/StreakFreeze.kt` |
+| `MAX_TIMELAPSE_FRAMES` / `MIN_…` | 2000 / 2 | `model/Timelapse.kt` |
+| Timelapse FPS | 1 … 60, default 8 | `model/Timelapse.kt` |
+| `MAX_REMINDERS_PER_DAY` | 4 | `model/Participation.kt` |
+| `MAX_EVENT_TITLE_LENGTH` / `NOTES` | 120 / 4000 | `model/CalendarEvent.kt` |
+| `MAX_EVENT_REMINDER_MINUTES` | 7 days | `model/CalendarEvent.kt` |
+| `MAX_ENTRY_DESCRIPTION_LENGTH` | 80 | `model/TimeEntry.kt` |
+| `MAX_TIMED_TARGET_MINUTES` | 1440 | `domain/ChallengeDraft.kt` |
+| `MIN_PASSWORD_LENGTH` | 6 | `domain/Validation.kt` |

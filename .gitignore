@@ -29,3 +29,6 @@ iosApp/Configuration/Secrets.xcconfig
 keystore.properties
 *.jks
 *.keystore
+
+# Password of the encrypted developer portal docs/dev/index.html (tools/docgen); never commit it
+docs.password

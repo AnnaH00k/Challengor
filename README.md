@@ -11,7 +11,15 @@ Android, iOS, Desktop (Windows/macOS/Linux) and Web (JS + Wasm). Live web versio
 
 ### Project structure
 
-Architecture, data model, UML diagrams and a guide to making changes (in German): [`documentation/`](documentation/README.md).
+Architecture, data model, flows, pages, UML diagrams and a guide to making changes: [`documentation/`](documentation/README.md).
+
+- `documentation/generated/` (class diagram, navigation graph, pages, platform seams, repositories, structure, mind map,
+  A4 wall map) is **generated** from the code by `tools/docgen` – don't edit it, run `./gradlew :tools:docgen:run`.
+- Install the git hook once per clone (`sh scripts/install-hooks.sh` or `powershell -File scripts/install-hooks.ps1`):
+  commits with Kotlin changes then regenerate the docs automatically.
+- The developer portal `docs/dev/` (mind map, diagrams, pages, printable wall map) is encrypted with the password in the
+  git-ignored file `docs.password`; see [`docs/dev/README.md`](docs/dev/README.md).
+- Notes for AI assistants and a short command reference: [`CLAUDE.md`](CLAUDE.md).
 
 | Where | Purpose |
 |---|---|
@@ -20,10 +28,12 @@ Architecture, data model, UML diagrams and a guide to making changes (in German)
 | `composeApp/…/data` | `AppContainer`, `LocalStore` (all app data as one JSON document), repositories |
 | `composeApp/…/ui` | Screens, ViewModels, reusable `components`, `theme`, `navigation` (typed routes) |
 | `composeApp/…/notifications`, `focus`, `worklapse` | Reminders, focus mode, work timelapse recording |
+| `tools/docgen` | Documentation generator (`documentation/generated/`, `docs/dev/`) |
 
 Colours: `#C5CDB6` sage · `#1F2C13` forest green · `#000702` near black · `#A94802` errors.
 
-Run tests on all available targets: `./gradlew :composeApp:allTests :server:test`
+Run tests on all available targets: `./gradlew :composeApp:allTests :shared:allTests :server:test`
+(fastest: `./gradlew :composeApp:jvmTest :shared:jvmTest`)
 
 ### Website (GitHub Pages, served from `docs/` on `master`)
 

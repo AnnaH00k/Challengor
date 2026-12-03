@@ -1,0 +1,269 @@
+# 9. Pages
+
+One entry per screen: its route (`ui/navigation/Routes.kt`), the composable and ViewModel (`ui/screens/*`), what it
+shows, where it leads, on which platforms it exists, and store screenshots where there are some. The generated
+counterpart with exact line numbers and every navigation callback is [generated/pages.md](generated/pages.md); the
+graph is [generated/navigation.md](generated/navigation.md).
+
+All screens are shared code (`commonMain`) and exist on Android, iOS, desktop and web unless a platform note says
+otherwise. Screenshots show the demo user "Mia" (`store-screenshots/README.md`); "web" shots are taken on a phone
+emulator for the website, the iPad and iPhone shots in the simulators.
+
+| Route | Composable | ViewModel | Screenshot |
+|---|---|---|---|
+| [`WelcomeRoute`](#welcomeroute) | `WelcomeScreen` | – | – |
+| [`DashboardRoute`](#dashboardroute) | `DashboardScreen` | `TodayViewModel`, `ProfileViewModel` | 01 |
+| ↳ [Today tab](#today-tab) | `TodayScreen` | `TodayViewModel` | 01, 05, 14 |
+| ↳ [Calendar tab](#calendar-tab-and-tracker) | `CalendarScreen` / `TrackerScreen` | `CalendarViewModel`, `TrackerViewModel` | 09, 10 |
+| ↳ [Explore tab](#explore-tab) | `ExploreHub` | `ExploreViewModel`, `MyChallengesViewModel`, `PeopleViewModel` | 11 |
+| ↳ [Profile tab](#profile-tab) | `ProfileScreen` | `ProfileViewModel` | 07 |
+| [`ChallengeRoute`](#challengeroute) | `ChallengeDetailScreen` | `ChallengeDetailViewModel` | 02 |
+| [`CreateChallengeRoute`](#createchallengeroute-and-editchallengeroute) | `CreateChallengeScreen` | `CreateChallengeViewModel` | 12 |
+| [`EditChallengeRoute`](#createchallengeroute-and-editchallengeroute) | `CreateChallengeScreen` | `CreateChallengeViewModel` | – |
+| [`FocusRoute`](#focusroute) | `FocusScreen` | `FocusViewModel` | 03 |
+| [`WorkLapseRoute`](#worklapseroute) | `WorkLapseScreen` | `WorkLapseViewModel` | 04 |
+| [`TimelapseRoute`](#timelapseroute) | `TimelapseEditorScreen` | `TimelapseEditorViewModel` | – |
+| [`ShareRoute`](#shareroute) | `ShareScreen` | `ShareViewModel` | 06 |
+| [`TimeStatsRoute`](#timestatsroute) | `TimeStatsScreen` | `TimeStatsViewModel` | 13 |
+| [`UserRoute`](#userroute) | `ProfileScreen` | `ProfileViewModel` | – |
+| [`SettingsRoute`](#settingsroute) | `SettingsScreen` | `ProfileViewModel` | – |
+| [`SupportRoute`](#supportroute) | `SupportScreen` | `SupportViewModel` | 08 |
+| [`ContactRoute`](#contactroute) | `ContactScreen` | – | – |
+| [`AdminRoute`](#adminroute) | `AdminBoardScreen` | `AdminViewModel` | – |
+| *(planned)* [Dashboard view](#dashboard-view-overviewscreen) | `OverviewScreen` | – | – |
+
+## WelcomeRoute
+
+- **Composable**: `ui/screens/WelcomeScreen.kt` – no ViewModel; `App.kt` passes lambdas (`auth.isNameTaken`,
+  `auth.createLocalProfile`, `container.importBackup`).
+- **Shows**: the first start without a profile: asks only for a name, which creates a profile on this device, or
+  restores a backup from another device.
+- **Leads to**: the dashboard, by itself – when the user changes, `App.kt` replaces the back stack (`resetTo`).
+- **Start destination** when no profile exists.
+
+## DashboardRoute
+
+- **Composable**: `ui/screens/dashboard/DashboardScreen.kt`. It creates `TodayViewModel` (shared by the top bar's
+  day navigation and the Today tab) and the own `ProfileViewModel`.
+- **Shows**: the logged-in home with four tabs (`DashboardSection`): Today, Calendar, Explore, Profile. A bottom bar on
+  phones, a navigation rail on wide screens, a "new challenge" action everywhere (create or import a file), the badge
+  celebration and the Advent snowfall.
+- **Leads to**: `ChallengeRoute`, `CreateChallengeRoute`, `UserRoute`, `TimeStatsRoute`, `ShareRoute`,
+  `SettingsRoute` (gear on the Profile tab), `SupportRoute`, `AdminRoute`.
+- **Start destination** when a profile exists.
+- **Screenshots**: see the Today tab.
+
+### Today tab
+
+- **Composable**: `ui/screens/today/TodayScreen.kt` (+ `DayTaskList.kt`, `DayNavigator.kt`, `DiaryShortcut.kt`).
+  **ViewModel**: `TodayViewModel` (`challenges`, `diary`, `gamification`).
+- **Shows**: the day's checklist of every running challenge (checkbox, amount and timed tasks), personal everyday
+  tasks, upcoming challenges, the streak (sheet with freezes), the diary shortcut and a collapsible "done" section with
+  the day-complete celebration. Days can be switched in the top bar.
+- **Leads to**: `ChallengeRoute`, `CreateChallengeRoute`, the Explore tab, `ShareRoute` (share the day), `FocusRoute`
+  (from any timed task).
+- **Screenshots**: today –
+  [web](../store-screenshots/web/premium/01-today.png) ·
+  [Android](../store-screenshots/android/premium/01-today.png) ·
+  [iPhone](../store-screenshots/ios/premium/01-today.png) ·
+  [iPad](../store-screenshots/ios-ipad/premium/01-today.png) ·
+  [with ads](../store-screenshots/android/free/01-today.png);
+  streak freezes – [web](../store-screenshots/web/premium/05-streak-freezes.png) ·
+  [iPhone](../store-screenshots/ios/premium/05-streak-freezes.png);
+  all done – [web](../store-screenshots/web/premium/14-done.png) ·
+  [Android](../store-screenshots/android/premium/14-done.png) ·
+  [iPhone](../store-screenshots/ios/premium/14-done.png).
+
+### Calendar tab and tracker
+
+- **Composable**: `ui/screens/calendar/CalendarScreen.kt` with a segmented row that switches between the calendar and
+  the tracker `ui/screens/today/tracker/TrackerScreen.kt`. **ViewModels**: `CalendarViewModel` (`calendar`,
+  `challenges`), `TrackerViewModel` (`challenges`).
+- **Shows**: *calendar* – month grid and day/week time grid with events, task badges and tracked time; drag events
+  and tracked time to new times, resize by the edges, duplicate, colours, "hit" checks (how much of a plan was
+  tracked), event sheet with recurrence, reminders and a link to a task, export to the device calendar or `.ics`.
+  *Tracker* – Clockify-style time tracking: timer bar, this week's total, entries grouped by day, manual entries,
+  billable switch per entry, switching challenges and tasks off for the tracker.
+- **Leads to**: `TimeStatsRoute` (reports).
+- **Platforms**: everywhere; dragging works with touch and mouse; the resize cursor differs per platform.
+- **Screenshots**: calendar –
+  [web](../store-screenshots/web/premium/09-calendar.png) ·
+  [Android](../store-screenshots/android/premium/09-calendar.png) ·
+  [iPhone](../store-screenshots/ios/premium/09-calendar.png) ·
+  [iPad](../store-screenshots/ios-ipad/premium/09-calendar.png);
+  tracker – [web](../store-screenshots/web/premium/10-tracker.png) ·
+  [Android](../store-screenshots/android/premium/10-tracker.png) ·
+  [iPhone](../store-screenshots/ios/premium/10-tracker.png).
+
+### Explore tab
+
+- **Composable**: `ui/screens/explore/ExploreHub.kt` with three segments (`ExploreSegment`): Challenges
+  (`ExploreScreen`, `ExploreViewModel`), Mine (`mychallenges/MyChallengesScreen`, `MyChallengesViewModel`), People
+  (`people/PeopleScreen`, `PeopleViewModel`). All read `Queries.kt` (`searchChallenges`, `topicCounts`).
+- **Shows**: public challenges with search, topics and sorting; your own challenges (running, upcoming, done,
+  created); the people on this device and the sample creators.
+- **Leads to**: `ChallengeRoute`, `UserRoute`, `CreateChallengeRoute`, `SupportRoute` (why there is no social part yet),
+  `TimeStatsRoute`.
+- **Screenshots**: [web](../store-screenshots/web/premium/11-explore.png).
+
+### Profile tab
+
+- **Composable**: `ui/screens/profile/ProfileScreen.kt` (+ `EditableAvatar.kt`, `ProfileMosaic.kt`, `MosaicGrid.kt`).
+  **ViewModel**: `ProfileViewModel` (`profilePictures`, gamification queries).
+- **Shows**: the own public profile: picture, numbers, moments (photo mosaic of challenges with photos), badges and
+  challenges; the gear opens Settings.
+- **Leads to**: `ChallengeRoute`, `SettingsRoute`.
+- **Screenshots**: moments – [web](../store-screenshots/web/premium/07-moments.png).
+
+## ChallengeRoute
+
+- **Parameters**: `id` (challenge id). Also opened by shared links (`#/challenge/<id>` on the web, `challengor://` in
+  the apps).
+- **Composable**: `ui/screens/challenge/ChallengeDetailScreen.kt` (+ `BillingCard.kt`, `CountedFromSheet.kt`).
+  **ViewModel**: `ChallengeDetailViewModel`.
+- **Shows**: the challenge page: description, tasks, join/leave/restart, progress and the journey (diary lines,
+  photos, timelapses, work timelapses per day), catch-up, reminders, colour, "choose what counts" (counted time),
+  billing (billable switch, hourly rates and their history), export as a file.
+- **Leads to**: `EditChallengeRoute` (creator), `UserRoute` (creator), `TimeStatsRoute` (this challenge),
+  `ShareRoute` (day or journey), `TimelapseRoute`, `WorkLapseRoute`, `FocusRoute` (timed tasks).
+- **Platforms**: photos and timelapses not on the web; work timelapses on Android and iOS only.
+- **Screenshots**: journey –
+  [web](../store-screenshots/web/premium/02-challenge-journey.png) ·
+  [Android](../store-screenshots/android/premium/02-challenge-journey.png) ·
+  [iPhone](../store-screenshots/ios/premium/02-challenge-journey.png) ·
+  [iPad](../store-screenshots/ios-ipad/premium/02-challenge-journey.png) ·
+  [with ads](../store-screenshots/web/free/02-challenge-journey.png).
+
+## CreateChallengeRoute and EditChallengeRoute
+
+- **Parameters**: none / `id` of the challenge to edit.
+- **Composable**: `ui/screens/create/CreateChallengeScreen.kt`. **ViewModel**: `CreateChallengeViewModel`
+  (`editChallengeId` for editing); rules in `domain/ChallengeDraft.kt` and `domain/RecurrenceDraft.kt`.
+- **Shows**: the challenge form: title, description, topics, visibility, timing (relative / fixed / ongoing), daily
+  repeat or day plan, tasks (checkbox, amount, timed, recurrence, linked task, "may count own time"), diary and photo
+  switches, tracking-only.
+- **Leads to**: after creating, `ChallengeRoute` (with `popUpTo(DashboardRoute)`); after editing, back.
+- **Screenshots**: day plan with repeating tasks –
+  [web](../store-screenshots/web/premium/12-create.png) ·
+  [Android](../store-screenshots/android/premium/12-create.png) ·
+  [iPhone](../store-screenshots/ios/premium/12-create.png) ·
+  [iPad](../store-screenshots/ios-ipad/premium/12-create.png).
+
+## FocusRoute
+
+- **Parameters**: `participationId`, `taskId`, `date` (ISO). Opened from any timed task through `LocalFocusLauncher`.
+- **Composable**: `ui/screens/focus/FocusScreen.kt`. **ViewModel**: `FocusViewModel` (`challenges`, `focusPreferences`).
+- **Shows**: a distraction-free split-flap clock counting down to the daily target (then the time beyond it); the
+  timer keeps running when leaving. Work timelapse recording can run on top (`RecordingBubble`).
+- **Leads to**: back only.
+- **Platforms**: everywhere; muting and pinning on Android only (`FocusController`), a hint on iOS.
+- **Screenshots**: with the recording bubble –
+  [web](../store-screenshots/web/premium/03-focus-recording.png) ·
+  [Android](../store-screenshots/android/premium/03-focus-recording.png) ·
+  [iPhone](../store-screenshots/ios/premium/03-focus-recording.png) ·
+  [iPad](../store-screenshots/ios-ipad/premium/03-focus-recording.png).
+
+## WorkLapseRoute
+
+- **Parameters**: `id` of the work timelapse. Also opened by `RecordingBubble` (stop) and `WorkLapseLeftovers`
+  (finishing a recording that was cut off), which float above every screen.
+- **Composable**: `ui/screens/worklapse/WorkLapseScreen.kt`. **ViewModel**: `WorkLapseViewModel` (`workLapses`).
+- **Shows**: plays the video (made after stopping), saves it to the gallery (after a short ad unless ad-free; free
+  version watermarked), shares or deletes it.
+- **Platforms**: Android and iOS (recording needs the camera).
+- **Screenshots**: [web](../store-screenshots/web/premium/04-work-timelapse.png) ·
+  [iPhone](../store-screenshots/ios/premium/04-work-timelapse.png) ·
+  [iPad](../store-screenshots/ios-ipad/premium/04-work-timelapse.png) ·
+  [iPhone with ads](../store-screenshots/ios/free/04-work-timelapse.png).
+
+## TimelapseRoute
+
+- **Parameters**: `participationId`, optional `timelapseId` (edit an existing one).
+- **Composable**: `ui/screens/timelapse/TimelapseEditorScreen.kt`. **ViewModel**: `TimelapseEditorViewModel`
+  (`timelapses`, `entitlements`).
+- **Shows**: makes a timelapse from the journey's photos: pick the frames, set the speed while watching the preview,
+  save it, show it on a diary day, share it as a video.
+- **Platforms**: Android, iOS, desktop (no photos on the web); video export on Android and iOS only.
+
+## ShareRoute
+
+- **Parameters**: `participationId`, `date` (ISO), `journey` (day or whole journey; switchable on the screen).
+- **Composable**: `ui/share/ShareScreen.kt`. **ViewModel**: `ShareViewModel` (`ShareCardData`, `JourneyCardData`).
+- **Shows**: a preview of the share image with format (Story / Square) and colour choice; the button hands the PNG to
+  the share sheet (save dialog on desktop, download on the web).
+- **Screenshots**: journey card – [web](../store-screenshots/web/premium/06-share-card.png).
+
+## TimeStatsRoute
+
+- **Parameters**: optional `challengeId` (`null` = all challenges together).
+- **Composable**: `ui/screens/stats/TimeStatsScreen.kt` (+ `RangeSheet.kt`). **ViewModel**: `TimeStatsViewModel`;
+  rules in `domain/TimeStats.kt`, `domain/Earnings.kt`.
+- **Shows**: tracked time by day, week, month, year or a custom range: total, bar chart by challenge or task,
+  breakdown, a day's entries; with the Billable filter the total earned leads.
+- **Leads to**: `TimeStatsRoute` of a single challenge.
+- **Screenshots**: custom range –
+  [web](../store-screenshots/web/premium/13-stats.png) ·
+  [Android](../store-screenshots/android/premium/13-stats.png) ·
+  [iPhone](../store-screenshots/ios/premium/13-stats.png) ·
+  [iPad](../store-screenshots/ios-ipad/premium/13-stats.png).
+
+## UserRoute
+
+- **Parameters**: `id` of the user.
+- **Composable**: `ProfileScreen` inside a `Scaffold` with a back bar (in `App.kt`). **ViewModel**: `ProfileViewModel`.
+- **Shows**: someone's public profile – it looks the same as the own Profile tab.
+- **Leads to**: `ChallengeRoute`.
+
+## SettingsRoute
+
+- **Composable**: `ui/screens/settings/SettingsScreen.kt` (+ `ThemeSetting.kt`, `CurrencySetting.kt`,
+  `ClockifyImportSetting.kt`, `support/AdFreeSetting.kt`). **ViewModel**: `ProfileViewModel` + `SettingsActions`.
+- **Shows**: name and picture, theme (incl. Individualised colours), currency of earnings, reminders, ads and
+  privacy options, backup export/import, Clockify import and merge, contact and legal pages, the admin board (admins),
+  deleting all data. *Planned in this release*: "Main view" on desktop and web (see below).
+- **Leads to**: `SupportRoute`, `ContactRoute`, `AdminRoute`.
+
+## SupportRoute
+
+- **Composable**: `ui/screens/support/SupportScreen.kt` in a `Scaffold`. **ViewModel**: `SupportViewModel` (`entitlements`).
+- **Shows**: why connecting with others isn't there yet and how to help pay for it: a tip (one-time purchase) or the
+  monthly ad-free subscription.
+- **Platforms**: purchases on Android (Google Play Billing) and iOS (StoreKit 2); elsewhere "Purchases are not
+  available yet".
+- **Screenshots**: (free version) [Android](../store-screenshots/android/free/08-support-ad-free.png) ·
+  [iPhone](../store-screenshots/ios/free/08-support-ad-free.png) ·
+  [iPad](../store-screenshots/ios-ipad/free/08-support-ad-free.png) ·
+  [web](../store-screenshots/web/free/08-support-ad-free.png).
+
+## ContactRoute
+
+- **Composable**: `ui/screens/contact/ContactScreen.kt` in a `Scaffold`; texts in `LegalTexts.kt`.
+- **Shows**: contact details, Impressum and privacy policy (Datenschutzerklärung) on one page.
+
+## AdminRoute
+
+- **Composable**: `ui/screens/admin/AdminBoardScreen.kt`. **ViewModel**: `AdminViewModel` (`store`).
+- **Shows**: the admin board – only for `Role.ADMIN`; `App.kt` shows nothing for other users.
+
+## Routes without a screen yet
+
+`LandingRoute`, `LoginRoute` and `RegisterRoute` are declared in `Routes.kt` and have composables
+(`LandingScreen`, `LoginScreen`, `RegisterScreen`), but they are not in the NavHost: accounts and login come with the
+server. Until then `WelcomeScreen` creates a local profile.
+
+## Dashboard view (OverviewScreen)
+
+*Planned, landing in this release.* A new main view for wide screens: `ui/screens/overview/OverviewScreen.kt` shows
+the day at a glance on one page instead of the tabbed dashboard. Desktop and web users choose it in Settings with
+**"Main view"**; phones keep the tabbed `DashboardScreen`. Once it is merged, the generator lists it in
+[generated/pages.md](generated/pages.md) automatically (as a route or as a screen shown inside another screen) –
+update this entry with its route, ViewModel and screenshots then.
+
+## Floating elements (above every screen)
+
+| Element | File | Leads to |
+|---|---|---|
+| `RecordingBubble` | `ui/components/worklapse/` | `WorkLapseRoute` when a recording is stopped |
+| `WorkLapseLeftovers` | `ui/components/worklapse/` | `WorkLapseRoute` after finishing a cut-off recording |
+| `ClockifyMergeOffer` | `ui/screens/settings/ClockifyImportSetting.kt` | – (one-time "Merge / Not now" dialog) |
+| `BadgeCelebrationHost` | `ui/components/gamification/` | – |

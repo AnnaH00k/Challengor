@@ -1,0 +1,28 @@
+#!/bin/sh
+# Regenerates the generated documentation when a commit contains Kotlin code or Gradle scripts,
+# and adds the result to the same commit. Never blocks a commit: if the generator fails, it warns.
+# Install once per clone: sh scripts/install-hooks.sh  (or scripts/install-hooks.ps1 on Windows)
+
+if ! git diff --cached --name-only --diff-filter=ACMRD | grep -Eq '\.(kt|kts)$'; then
+    exit 0
+fi
+
+root=$(git rev-parse --show-toplevel) || exit 0
+cd "$root" || exit 0
+
+echo "pre-commit: Kotlin changes staged, updating documentation/generated (tools/docgen)..."
+if [ -x ./gradlew ]; then
+    gradle="./gradlew"
+else
+    gradle="sh ./gradlew"
+fi
+
+if $gradle -q :tools:docgen:run; then
+    git add -A documentation/generated
+    [ -d docs/dev ] && git add -A docs/dev
+    echo "pre-commit: documentation updated and added to the commit."
+else
+    echo "pre-commit: WARNING: the documentation generator failed; committing without updating the docs." >&2
+    echo "pre-commit: run ./gradlew :tools:docgen:run later to update documentation/generated." >&2
+fi
+exit 0
