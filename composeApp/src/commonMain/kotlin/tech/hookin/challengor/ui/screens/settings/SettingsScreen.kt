@@ -65,6 +65,7 @@ enum class SettingsSection(val title: String) {
     ACCOUNT("Account"),
     APPEARANCE("Appearance"),
     NOTIFICATIONS("Reminders & notifications"),
+    BILLING("Billing"),
     ADS("Ads & support"),
     BACKUP("Backup & import"),
     ABOUT("Kontakt & Rechtliches"),
@@ -177,6 +178,8 @@ fun SettingsScreen(
                 }
 
                 SettingsSection.NOTIFICATIONS -> item(key = "notifications") { NotificationSettingsSection() }
+
+                SettingsSection.BILLING -> item(key = "currency") { CurrencySetting() }
 
                 SettingsSection.ADS -> {
                     if (adPrivacyOptions) item(key = "ad-privacy") { AdPrivacyOptionsSetting() }

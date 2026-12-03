@@ -124,6 +124,16 @@ class AppPreferences(private val settings: Settings) {
         _askToRecordWorkLapse.value = ask
     }
 
+    private val _currency = MutableStateFlow(settings.getString(KEY_CURRENCY, DEFAULT_CURRENCY))
+
+    /** Code of the currency earnings are shown in, e.g. "EUR"; one for the whole app. */
+    val currency: StateFlow<String> = _currency.asStateFlow()
+
+    fun setCurrency(code: String) {
+        settings.putString(KEY_CURRENCY, code)
+        _currency.value = code
+    }
+
     /**
      * The last purchase state the store reported, so ads stay off for subscribers when the app starts
      * offline. Not part of backups: only the store can grant it.
@@ -176,5 +186,7 @@ class AppPreferences(private val settings: Settings) {
         const val KEY_NOTIFICATION_PROMPT_DISMISSED = "notification_prompt_dismissed"
         const val KEY_ENTITLEMENTS = "entitlements"
         const val KEY_ASK_WORK_LAPSE = "ask_work_lapse"
+        const val KEY_CURRENCY = "currency"
+        const val DEFAULT_CURRENCY = "EUR"
     }
 }
