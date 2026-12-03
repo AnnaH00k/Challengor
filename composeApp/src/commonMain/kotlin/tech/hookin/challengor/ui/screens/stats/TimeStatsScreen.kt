@@ -117,6 +117,8 @@ fun TimeStatsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val stats = state.stats
     val currency = rememberCurrency()
+    // With "Billable" chosen, the money is what matters: it leads the totals.
+    val moneyFirst = state.billableFilter == BillableFilter.BILLABLE
     var rangeOpen by remember { mutableStateOf(false) }
     // The challenge whose colour is being picked from its dot in the breakdown.
     var coloring by remember { mutableStateOf<StatsGroup?>(null) }
@@ -140,22 +142,34 @@ fun TimeStatsScreen(
             }
             item {
                 StatsCard {
-                    Text("Total", style = MaterialTheme.typography.labelLarge)
-                    Text(
-                        formatDuration(stats.total),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    if (state.isRunning) {
-                        Text("Includes the running timer", style = MaterialTheme.typography.labelSmall)
-                    }
-                    state.earnedCents?.let { cents ->
+                    if (moneyFirst) {
+                        // Billable only: what was earned with all billable challenges together comes first.
+                        Text("Total earned", style = MaterialTheme.typography.labelLarge)
                         Text(
-                            "Earned ${currency.format(cents)}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            currency.format(state.earnedCents ?: 0),
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
                         )
+                        Text("${formatDuration(stats.total)} billable", style = MaterialTheme.typography.titleMedium)
+                    } else {
+                        Text("Total", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            formatDuration(stats.total),
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        state.earnedCents?.let { cents ->
+                            Text(
+                                "Earned ${currency.format(cents)}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                    if (state.isRunning) {
+                        Text("Includes the running timer", style = MaterialTheme.typography.labelSmall)
                     }
                     if (stats.bars.isNotEmpty()) {
                         BarChart(
@@ -175,7 +189,12 @@ fun TimeStatsScreen(
                 item { SectionTitle(if (state.isAllChallenges) "By challenge" else "By task") }
                 item {
                     StatsCard {
-                        DonutChart(stats, modifier = Modifier.padding(bottom = 12.dp))
+                        DonutChart(
+                            stats,
+                            centerText = if (moneyFirst) currency.format(state.earnedCents ?: 0) else formatDuration(stats.total),
+                            centerLabel = if (moneyFirst) "earned" else "total",
+                            modifier = Modifier.padding(bottom = 12.dp),
+                        )
                         stats.groups.forEach { group ->
                             val isChallenge = state.isAllChallenges && group.id != NO_CHALLENGE_GROUP_ID
                             GroupRow(
@@ -234,7 +253,7 @@ internal fun colorOf(group: StatsGroup): Color = if (group.id == NO_CHALLENGE_GR
 
 /** Share of each challenge or task as a ring, with the total in the middle. */
 @Composable
-private fun DonutChart(stats: TimeStats, modifier: Modifier = Modifier) {
+private fun DonutChart(stats: TimeStats, centerText: String, centerLabel: String, modifier: Modifier = Modifier) {
     if (stats.total <= 0) return
     val colors = stats.groups.map { colorOf(it) }
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -263,8 +282,8 @@ private fun DonutChart(stats: TimeStats, modifier: Modifier = Modifier) {
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(formatDuration(stats.total), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("total", style = MaterialTheme.typography.labelMedium)
+                Text(centerText, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(centerLabel, style = MaterialTheme.typography.labelMedium)
             }
         }
     }
