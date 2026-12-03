@@ -182,7 +182,8 @@ private fun CalendarView(userId: String, modifier: Modifier = Modifier) {
     }
     fun duplicate(eventId: String, start: LocalDateTime): Boolean =
         viewModel.duplicate(eventId, start).also { copied ->
-            tell(if (copied) "Copied to ${start.date.dayLabel()}" else "This event can't be copied there")
+            // The copy lands beside the original, so a short "Copied" says enough.
+            tell(if (copied) "Copied" else "This event can't be copied")
         }
 
     val actions = CalendarActions(
@@ -248,10 +249,7 @@ private fun CalendarView(userId: String, modifier: Modifier = Modifier) {
                 onExport = export,
                 onToggleTask = viewModel::setTaskDone,
                 onStartTimer = startTimer,
-                // The copy lands beside the original, so a short "Copied" says enough.
-                onDuplicate = { id, start ->
-                    viewModel.duplicate(id, start).also { copied -> tell(if (copied) "Copied" else "This event can't be copied") }
-                },
+                onDuplicate = ::duplicate,
             ),
             onTargetChange = { sheet = it },
         )
