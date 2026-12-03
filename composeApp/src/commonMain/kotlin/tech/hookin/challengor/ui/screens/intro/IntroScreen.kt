@@ -43,20 +43,33 @@ import tech.hookin.challengor.ui.components.LogoSplash
 import tech.hookin.challengor.ui.components.MainButton
 import tech.hookin.challengor.ui.theme.ChallengorTheme
 
-/** One page of the intro: a headline and a few short lines. */
-internal data class IntroPage(val title: String, val bullets: List<String>)
+/** A named option shown as its own row, e.g. one challenge type. */
+internal data class IntroItem(val name: String, val description: String)
+
+/**
+ * One page of the intro: a headline, an optional lead line, optional [items] listed one under
+ * the other, and a few short lines.
+ */
+internal data class IntroPage(
+    val title: String,
+    val bullets: List<String>,
+    val lead: String? = null,
+    val items: List<IntroItem> = emptyList(),
+)
 
 /** The tutorial pages, in order. Keep them true to what the app does. */
 internal val introPages = listOf(
     IntroPage(
-        "Create challenges",
-        listOf(
-            "Tap “New challenge” and pick a type.",
-            "Daily repeat: the same tasks every day, like 10 push-ups. Day plan: different to-dos per day. " +
-                "Time tracking only: long projects, no checklist.",
+        title = "Create challenges",
+        lead = "Tap “New challenge” and pick one of three types:",
+        items = listOf(
+            IntroItem("Daily repeat", "The same tasks every day, like 10 push-ups."),
+            IntroItem("Day plan", "Different to-dos for each day."),
+            IntroItem("Time tracking only", "Long projects with a timer, no daily checklist."),
+        ),
+        bullets = listOf(
             "A challenge starts when someone joins, on fixed dates, or runs ongoing.",
             "Tasks can be a checkbox, an amount (like km) or timed.",
-            "Keep streaks with up to 2 freezes, and catch up on missed days.",
         ),
     ),
     IntroPage(
@@ -163,7 +176,7 @@ private fun IntroPageContent(index: Int, page: IntroPage) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.fillMaxWidth().height(170.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) {
             when (index) {
                 0 -> ChallengeIllustration()
                 1 -> CalendarIllustration()
@@ -178,6 +191,14 @@ private fun IntroPageContent(index: Int, page: IntroPage) {
             color = colors.onBackground,
             textAlign = TextAlign.Center,
         )
+        page.lead?.let {
+            Text(it, style = MaterialTheme.typography.bodyLarge, color = colors.onBackground, modifier = Modifier.fillMaxWidth())
+        }
+        if (page.items.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                page.items.forEachIndexed { i, item -> IntroItemRow(i + 1, item) }
+            }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             page.bullets.forEach { line ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -190,6 +211,30 @@ private fun IntroPageContent(index: Int, page: IntroPage) {
                     Text(line, style = MaterialTheme.typography.bodyLarge, color = colors.onBackground)
                 }
             }
+        }
+    }
+}
+
+/** One option on its own card: a number, the name in bold and a short description below. */
+@Composable
+private fun IntroItemRow(number: Int, item: IntroItem) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(28.dp).background(colors.primary, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("$number", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = colors.onPrimary)
+        }
+        Column {
+            Text(item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = colors.onSurface)
+            Text(item.description, style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
         }
     }
 }

@@ -59,7 +59,7 @@ private fun MiniCard(modifier: Modifier = Modifier, content: @Composable () -> U
     ) { content() }
 }
 
-/** Three tasks that tick one after another, next to a growing streak with two freezes. */
+/** Three tasks that tick one after another. */
 @Composable
 internal fun ChallengeIllustration() {
     val colors = MaterialTheme.colorScheme
@@ -89,19 +89,6 @@ internal fun ChallengeIllustration() {
                         Text(label, style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
                     }
                 }
-            }
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            val flame = 1f + 0.08f * (step - step.toInt())
-            Icon(
-                PhosphorIcons.Fill.Fire,
-                contentDescription = null,
-                tint = colors.primary,
-                modifier = Modifier.size(44.dp).graphicsLayer { scaleX = flame; scaleY = flame },
-            )
-            Text("${11 + ticked} days", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = colors.onBackground)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                repeat(2) { Icon(PhosphorIcons.Regular.Snowflake, null, tint = colors.onBackground, modifier = Modifier.size(18.dp)) }
             }
         }
     }
