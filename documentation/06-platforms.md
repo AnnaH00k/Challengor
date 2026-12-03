@@ -94,6 +94,11 @@ system). Start: `./gradlew :composeApp:run`. Wide windows get the navigation rai
 no purchases, no notifications (`isWebPlatform` hides what browsers can't do). The built JS version is in `docs/app/`
 (GitHub Pages).
 
+**Demo mode** (`app/?demo`, embedded by the landing page): `main.kt` sets `WebDemo.enabled`, `provideSettings()` then
+uses `sessionStorage` (a visitor's real `localStorage` data is never touched; each tab starts fresh), and
+`AppContainer.seedDemo()` (`data/DemoSeed.kt`) fills the empty store with the demo user "Mia" from `DemoData` before
+the first screen, so the app opens on Today.
+
 ## Server (`server/`)
 
 Ktor/Netty on port `SERVER_PORT = 8080` (`shared/.../Constants.kt`), currently only `GET /`. Meant for a later sync

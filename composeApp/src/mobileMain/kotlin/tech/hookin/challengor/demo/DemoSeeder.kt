@@ -11,7 +11,7 @@ import io.github.vinceglb.filekit.readBytes
 import kotlinx.datetime.TimeZone
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.DemoData
-import tech.hookin.challengor.data.badgesOf
+import tech.hookin.challengor.data.markDemoSeen
 import tech.hookin.challengor.data.providePhotoStorage
 import tech.hookin.challengor.data.provideWorkLapseStorage
 import tech.hookin.challengor.model.ProfileImage
@@ -100,9 +100,8 @@ object DemoSeeder {
         )
         store.update { state }
 
-        // Badges earned "over the year" shouldn't all pop up as new celebrations.
-        val earned = state.badgesOf(DemoData.USER_ID, today, timeZone).filter { it.earned }.map { it.badge.id }
-        container.preferences.initSeenBadges(DemoData.USER_ID, earned)
+        // Badges earned "over the year" shouldn't all pop up as new celebrations; no intro either.
+        container.markDemoSeen(state, today, timeZone)
 
         // The work timelapse's frames: Mia at her desk, from the demo media's clip or drawn frame by frame.
         state.workTimelapses.find { it.id == DemoData.WORK_LAPSE_ID }?.let { record ->

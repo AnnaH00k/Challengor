@@ -45,6 +45,7 @@ emulator for the website, the iPad and iPhone shots in the simulators.
   (Settings → Help → "How Challengor works", right under Account) back to Settings. Finish and Skip both set `AppPreferences.tutorialSeen`.
 - **Start destination** on a fresh device: no profile and `tutorialSeen` is false (`startRoute()` in `App.kt`).
   `AppContainer` sets `tutorialSeen` for devices that already have a profile, so updated installs skip it.
+  The web demo (`app/?demo`) skips it too: it logs in "Mia" and opens on Today (see [6. Platforms](06-platforms.md#web-webmain-jsmain-wasmjsmain)).
 
 ## WelcomeRoute
 

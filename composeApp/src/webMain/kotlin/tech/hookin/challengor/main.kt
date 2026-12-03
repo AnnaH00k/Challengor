@@ -3,13 +3,28 @@ package tech.hookin.challengor
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import kotlinx.browser.window
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import tech.hookin.challengor.data.AppContainer
+import tech.hookin.challengor.data.seedDemo
 import tech.hookin.challengor.ui.utils.challengeIdFromFragment
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
+    // Set before the container reads its settings (see provideSettings).
+    WebDemo.enabled = WebDemo.isDemoQuery(window.location.search)
     // Shared links look like https://…/Challengor/#/challenge/<id>
     val sharedChallengeId = challengeIdFromFragment(window.location.hash)
-    ComposeViewport {
-        App(initialChallengeId = sharedChallengeId)
+    if (WebDemo.enabled) {
+        // Mia's data goes in before the first screen, so the app opens on Today.
+        MainScope().launch {
+            val container = AppContainer.awaitShared()
+            container.seedDemo()
+            ComposeViewport { App(initialChallengeId = sharedChallengeId, container = container) }
+        }
+    } else {
+        ComposeViewport {
+            App(initialChallengeId = sharedChallengeId)
+        }
     }
 }
