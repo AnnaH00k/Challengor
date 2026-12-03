@@ -1,67 +1,100 @@
-# 8. Tests, Build & Release
+# 8. Tests, build and release
 
-## 8.1 Teststruktur
+## 8.1 Test structure
+
+Conventions and helpers in detail: [Testing](testing.md).
 
 ```mermaid
 flowchart LR
     subgraph shared["shared/src/commonTest"]
-        DT["domain/*Test<br/>Recurrence, Progress, Streak, CatchUp,<br/>Badge, Schedule, TimeStats, Ics, Validation"]
+        DT["domain/*Test<br/>Recurrence, Progress, Streak, CatchUp,<br/>Badge, Schedule, TimeStats, Earnings, Ics, Validation"]
         MT["model/SerializationTest"]
     end
     subgraph app["composeApp/src/commonTest"]
-        RT["data/*RepositoryTest<br/>+ LocalStoreTest, TransferRepositoryTest, ..."]
-        UT["ui/**/…StateTest<br/>UI-State-Builder (TodayState, TrackerState, Calendar, Share, ...)"]
+        RT["data/*RepositoryTest<br/>+ LocalStoreTest, TransferRepositoryTest, CountedFromTest, ..."]
+        UT["ui/**/…StateTest<br/>UI state builders (TodayState, TrackerState, Calendar, Share, ...)"]
         NT["notifications/NotificationPlannerTest"]
-        TS["TestSupport.kt, FakeBillingClient.kt"]
+        TS["TestSupport.kt (testContainer), FakeBillingClient.kt"]
     end
     subgraph jvm["composeApp/src/jvmTest"]
-        RJ["ShareCardRenderTest (rendert Bilder)<br/>PlannerTimingTest"]
+        RJ["ShareCardRenderTest (renders images)<br/>PlannerTimingTest"]
     end
     srv["server/src/test: ApplicationTest"]
+    gen["tools/docgen/src/test: CryptoTest"]
 ```
 
-| Befehl | Was |
+| Command | What |
 |---|---|
-| `./gradlew :shared:jvmTest` | Domänen- und Modelltests (schnell) |
-| `./gradlew :composeApp:jvmTest` | App-Tests auf der JVM (schnellster Weg für `composeApp`) |
-| `./gradlew :composeApp:allTests :server:test` | Alles auf allen verfügbaren Targets (laut README) |
-| `./gradlew :composeApp:allTests :shared:allTests :server:test` | inkl. `shared` auf allen Targets |
+| `./gradlew :shared:jvmTest` | Domain and model tests (fast) |
+| `./gradlew :composeApp:jvmTest` | App tests on the JVM (fastest way for `composeApp`) |
+| `./gradlew :composeApp:allTests :server:test` | Everything on all available targets |
+| `./gradlew :composeApp:allTests :shared:allTests :server:test` | Including `shared` on all targets |
+| `./gradlew :tools:docgen:test` | The documentation generator (encryption round trip) |
 
-Tests mit Daten: `AppContainer(settings = MapSettings(), clock = <fester Clock>, seedSamples = false, ...)` bzw. die Helfer aus `TestSupport.kt`.
+Tests with data: `testContainer()` from `TestSupport.kt` – an `AppContainer` with `MapSettings`, a fixed clock and
+`seedSamples = false`.
 
-## 8.2 Bauen & Starten
+## 8.2 Build and run
 
-| Ziel | Befehl |
+| Target | Command |
 |---|---|
-| Android Debug | `./gradlew :composeApp:assembleDebug` |
+| Android debug | `./gradlew :composeApp:assembleDebug` |
 | Desktop | `./gradlew :composeApp:run` |
-| Web (Wasm, Dev) | `./gradlew :composeApp:wasmJsBrowserDevelopmentRun` |
-| Web (JS, Dev) | `./gradlew :composeApp:jsBrowserDevelopmentRun` |
-| iOS | `iosApp/` in Xcode öffnen und starten |
+| Web (Wasm, dev) | `./gradlew :composeApp:wasmJsBrowserDevelopmentRun` |
+| Web (JS, dev) | `./gradlew :composeApp:jsBrowserDevelopmentRun` |
+| iOS | open `iosApp/` in Xcode and run |
 | Server | `./gradlew :server:run` |
+| Docs | `./gradlew :tools:docgen:run` |
 
-Demo-Daten für Screenshots (nur Debug): Android `adb shell am start -n tech.hookin.challengor/.MainActivity --ez seed_demo true --es screenshot_route focus`,
+Demo data for screenshots (debug only): Android `adb shell am start -n tech.hookin.challengor/.MainActivity --ez seed_demo true --es screenshot_route focus`,
 iOS `xcrun simctl launch booted tech.hookin.challengor -seed_demo YES -screenshot_route focus`
-(siehe `MainActivity.demoOptions`, `MainViewController.demoOptions`, `mobileMain/demo/`).
+(see `MainActivity.demoOptions`, `MainViewController.demoOptions`, `mobileMain/demo/`, `store-screenshots/README.md`).
 
 ## 8.3 Release
 
 ```mermaid
 flowchart LR
-    V["Version erhöhen<br/>Android: versionName/versionCode<br/>(composeApp/build.gradle.kts)<br/>iOS: MARKETING_VERSION/CURRENT_PROJECT_VERSION<br/>(iosApp/Configuration/Config.xcconfig)"]
-    V --> T["Tests grün"]
-    T --> A["Android:<br/>./gradlew :composeApp:bundleRelease<br/>→ .aab in Play Console"]
+    V["Raise the version<br/>Android: versionName/versionCode<br/>(composeApp/build.gradle.kts)<br/>iOS: MARKETING_VERSION/CURRENT_PROJECT_VERSION<br/>(iosApp/Configuration/Config.xcconfig)"]
+    V --> T["tests green"]
+    T --> A["Android:<br/>./gradlew :composeApp:bundleRelease<br/>→ .aab to Play Console"]
     T --> I["iOS: Xcode → Archive →<br/>Distribute → App Store Connect"]
-    T --> W["Web:<br/>./gradlew :composeApp:jsBrowserDistribution<br/>→ Inhalt nach docs/app/ kopieren"]
+    T --> W["Web:<br/>./gradlew :composeApp:jsBrowserDistribution<br/>→ copy the contents to docs/app/"]
 ```
 
-Lokale Geheimnisse (git-ignoriert): `keystore.properties` (Play-Upload-Key, **sichern!**). Käufe brauchen keine
-Schlüssel: Sie laufen direkt über Google Play Billing und StoreKit.
-Details: Projekt-`README.md`, Abschnitt „Releasing to the stores“.
+Local secrets (git-ignored): `keystore.properties` (Play upload key, **back it up!**) and `docs.password` (the
+developer portal). Purchases need no keys: they run directly through Google Play Billing and StoreKit.
+Details: project `README.md`, section "Releasing to the stores".
 
-## 8.4 Diese Doku aktuell halten
+## 8.4 Keeping these docs up to date
 
-- Neues Modell / neues Feld → [Datenmodell](03-datenmodell.md) ergänzen.
-- Neuer Screen / neue Route → Navigationsgraph und Tabelle in [UI & Navigation](05-ui-navigation.md).
-- Neues `expect` → Tabelle in [Architektur 2.5](02-architektur.md#25-expect--actual--alle-plattform-nahtstellen).
-- Neue `SCHEMA_VERSION` → Migrationstabelle in [3.4](03-datenmodell.md#34-persistenz--migration).
+**Generated** (never edit): `documentation/generated/` and `docs/dev/index.html` come from `tools/docgen`.
+
+```mermaid
+flowchart LR
+    C["git commit<br/>with .kt / .kts files"] --> H[".githooks/pre-commit"]
+    H --> G["./gradlew -q :tools:docgen:run"]
+    G --> O1["documentation/generated/*<br/>models, navigation, pages, platforms,<br/>repositories, structure, mindmap, wallmap/"]
+    G -->|"docs.password exists"| O2["docs/dev/index.html<br/>(encrypted portal)"]
+    O1 --> A["git add documentation/generated docs/dev"]
+    O2 --> A
+    G -.->|"fails"| WARN["warning only,<br/>the commit goes on"]
+```
+
+- Install the hook once per clone: `sh scripts/install-hooks.sh` (Git Bash, macOS, Linux) or
+  `powershell -File scripts/install-hooks.ps1`. Both run `git config core.hooksPath .githooks`.
+- Output is deterministic: sorted, no timestamps, only the commit line ("generated from commit `abc1234`", the last
+  commit that changed Kotlin code). Running the generator twice gives no diff.
+- **Portal password**: put one line with the password into `docs.password` in the repository root (git-ignored).
+  Without it, the generator still writes `documentation/generated/` but skips `docs/dev/index.html` and prints a warning.
+  The page decrypts in the browser (WebCrypto: PBKDF2-SHA256, 310,000 iterations → AES-256-GCM). An unchanged content
+  keeps the same ciphertext, so the page only changes when the docs do.
+- **Wall map**: tab *Print wall map* in the portal (or the SVGs in `documentation/generated/wallmap/`). Print at 100 %
+  on A4 portrait; page 1 is the assembly map, then one sheet per tile (label like `B3` in the corner, neighbours at the
+  edges, cut marks and a 5 mm overlap strip on the right and bottom).
+
+**Hand-written** – update when you change:
+
+- a model or field → explanation in [Data model](03-data-model.md) (the class diagram is generated);
+- a screen or route → [Pages](09-pages.md) and, if it changes the big picture, [UI and navigation](05-ui-navigation.md);
+- an `expect` → the explanation table in [Architecture 2.5](02-architecture.md#25-expect--actual--all-platform-seams);
+- `SCHEMA_VERSION` → the migration table in [3.4](03-data-model.md#34-persistence-and-migration).

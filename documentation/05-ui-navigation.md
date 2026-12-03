@@ -1,13 +1,15 @@
-# 5. UI & Navigation
+# 5. UI and navigation
 
-## 5.1 Navigationsgraph
+## 5.1 Navigation graph
 
-Alle Ziele sind typsichere `@Serializable`-Routes in `ui/navigation/Routes.kt`. Der Graph steht in `App.kt` (`NavHost { composable<...> }`).
+All destinations are type-safe `@Serializable` routes in `ui/navigation/Routes.kt`. The graph is in `App.kt`
+(`NavHost { composable<...> }`). The generated, always-current graph with every `navigate(...)` call and its callback
+is [generated/navigation.md](generated/navigation.md); every page is described in [9. Pages](09-pages.md).
 
 ```mermaid
 flowchart TB
-    Welcome["WelcomeRoute<br/>Name wählen / Backup laden"]
-    Dash["DashboardRoute<br/>Tabs: Today · Calendar · Explore · Profile"]
+    Welcome["WelcomeRoute<br/>pick a name / load a backup"]
+    Dash["DashboardRoute<br/>tabs: Today · Calendar · Explore · Profile"]
     Challenge["ChallengeRoute(id)"]
     Edit["EditChallengeRoute(id)"]
     Create["CreateChallengeRoute"]
@@ -20,9 +22,9 @@ flowchart TB
     Settings["SettingsRoute"]
     Support["SupportRoute"]
     Contact["ContactRoute"]
-    Admin["AdminRoute (nur ADMIN)"]
+    Admin["AdminRoute (ADMIN only)"]
 
-    Welcome -->|Profil erstellt| Dash
+    Welcome -->|profile created| Dash
     Dash --> Challenge
     Dash --> Create
     Dash --> User
@@ -31,7 +33,7 @@ flowchart TB
     Dash --> Settings
     Dash --> Support
     Dash --> Admin
-    Create -->|erstellt, popUpTo Dashboard| Challenge
+    Create -->|created, popUpTo Dashboard| Challenge
     Challenge --> Edit
     Challenge --> User
     Challenge --> Stats
@@ -43,43 +45,48 @@ flowchart TB
     Settings --> Support
     Settings --> Contact
     Settings --> Admin
-    AnyTimed(("jede timed Task<br/>LocalFocusLauncher")) --> Focus
-    Bubble(("RecordingBubble<br/>über allen Screens")) --> WL
+    AnyTimed(("any timed task<br/>LocalFocusLauncher")) --> Focus
+    Bubble(("RecordingBubble<br/>above all screens")) --> WL
 ```
 
-Besonderheiten in `App.kt`:
+Details in `App.kt`:
 
-- Ändert sich der eingeloggte Nutzer (Profil erstellt, alle Daten gelöscht), wird der Backstack komplett ersetzt (`resetTo`).
-- Ein geteilter Link (Web: `#/challenge/<id>`, Apps: `challengor://…` über `AppLinks`) öffnet die Challenge, sobald ein Profil existiert.
-- `goBack()` entfernt nie den letzten Screen (Doppeltipp auf „Zurück“ würde sonst einen leeren Screen zeigen).
-- `LocalFocusLauncher` (CompositionLocal) lässt jede Komponente den Fokusmodus öffnen, ohne Callbacks durchzureichen.
-- Die Dashboard-Tabs sind **keine** eigenen Routes, sondern `DashboardSection` innerhalb von `DashboardScreen`.
+- When the logged-in user changes (profile created, all data deleted), the back stack is replaced completely (`resetTo`).
+- A shared link (web: `#/challenge/<id>`, apps: `challengor://…` through `AppLinks`) opens the challenge as soon as a profile exists.
+- `goBack()` never removes the last screen (a double tap on "back" would otherwise show an empty screen).
+- `LocalFocusLauncher` (CompositionLocal) lets any component open focus mode without passing callbacks down.
+- The dashboard tabs are **not** routes of their own but `DashboardSection` entries inside `DashboardScreen`.
+- `LandingRoute`, `LoginRoute` and `RegisterRoute` exist in `Routes.kt` but are not in the NavHost yet (accounts come with the server).
+- **Dashboard view** *(planned, landing in this release)*: a new "Overview" main view (`ui/screens/overview/OverviewScreen.kt`)
+  that desktop and web users can pick in Settings ("Main view"); see [9. Pages](09-pages.md#dashboard-view-overviewscreen).
 
-## 5.2 Screens ↔ ViewModels ↔ Repositories
+## 5.2 Screens ↔ ViewModels ↔ repositories
 
-| Screen (`ui/screens/...`) | ViewModel | nutzt vor allem |
+| Screen (`ui/screens/...`) | ViewModel | mainly uses |
 |---|---|---|
-| `WelcomeScreen` | – (Lambdas aus `App.kt`) | `auth`, `importBackup` |
-| `dashboard/DashboardScreen` | hostet Tabs | – |
-| ↳ Tab Today: `today/TodayScreen` | `TodayViewModel` | `challenges`, `diary`, `gamification` |
-| ↳ Tracker: `today/tracker/TrackerScreen` | `TrackerViewModel` | `challenges` (Timer, TimeEntries) |
-| ↳ Tab Calendar: `calendar/CalendarScreen` | `CalendarViewModel` | `calendar` |
-| ↳ Tab Explore: `explore/ExploreHub`, `ExploreScreen`, `people/PeopleScreen` | `ExploreViewModel`, `PeopleViewModel` | `Queries.kt` |
-| ↳ Tab Profile: `profile/ProfileScreen` | `ProfileViewModel` | `profilePictures`, `Gamification.kt` |
-| ↳ Explore-Segment „Mine“: `mychallenges/MyChallengesScreen` | `MyChallengesViewModel` | `Queries.kt` |
+| `WelcomeScreen` | – (lambdas from `App.kt`) | `auth`, `importBackup` |
+| `dashboard/DashboardScreen` | hosts the tabs; creates `TodayViewModel`, `ProfileViewModel` | – |
+| ↳ Today tab: `today/TodayScreen` | `TodayViewModel` | `challenges`, `diary`, `gamification` |
+| ↳ Tracker: `today/tracker/TrackerScreen` (inside the calendar) | `TrackerViewModel` | `challenges` (timer, time entries) |
+| ↳ Calendar tab: `calendar/CalendarScreen` | `CalendarViewModel` | `calendar`, `challenges` |
+| ↳ Explore tab: `explore/ExploreHub`, `ExploreScreen`, `people/PeopleScreen` | `ExploreViewModel`, `PeopleViewModel` | `Queries.kt` |
+| ↳ Profile tab: `profile/ProfileScreen` | `ProfileViewModel` | `profilePictures`, `Gamification.kt` |
+| ↳ Explore segment "Mine": `mychallenges/MyChallengesScreen` | `MyChallengesViewModel` | `Queries.kt` |
 | `challenge/ChallengeDetailScreen` | `ChallengeDetailViewModel` | `challenges`, `diary`, `timelapses`, `workLapses`, `transfer` |
 | `create/CreateChallengeScreen` | `CreateChallengeViewModel` | `domain/ChallengeDraft`, `challenges.create/update` |
-| `focus/FocusScreen` | `FocusViewModel` | `challenges` (Timer), `FocusController` |
+| `focus/FocusScreen` | `FocusViewModel` | `challenges` (timer), `FocusController` |
 | `timelapse/TimelapseEditorScreen` | `TimelapseEditorViewModel` | `timelapses` |
 | `worklapse/WorkLapseScreen` | `WorkLapseViewModel` | `workLapses` |
-| `stats/TimeStatsScreen` | `TimeStatsViewModel` | `domain/TimeStats` |
+| `stats/TimeStatsScreen` | `TimeStatsViewModel` | `domain/TimeStats`, `domain/Earnings` |
 | `ui/share/ShareScreen` | `ShareViewModel` | `ShareCardData`, `JourneyCardData` |
-| `settings/SettingsScreen` | `ProfileViewModel` + `SettingsActions` | `auth`, `preferences`, `transfer` |
+| `settings/SettingsScreen` | `ProfileViewModel` + `SettingsActions` | `auth`, `preferences`, `transfer`, `clockify` |
 | `support/SupportScreen` | `SupportViewModel` | `entitlements` |
 | `admin/AdminBoardScreen` | `AdminViewModel` | `store` |
-| `contact/ContactScreen` | – | `LegalTexts.kt` (Impressum, Datenschutz) |
+| `contact/ContactScreen` | – | `LegalTexts.kt` (Impressum, privacy policy) |
 
-## 5.3 Das UI-State-Muster
+Which container properties each ViewModel really uses is generated: [generated/pages.md](generated/pages.md#viewmodels).
+
+## 5.3 The UI state pattern
 
 ```mermaid
 classDiagram
@@ -133,42 +140,48 @@ classDiagram
     DayChecklist *-- DayTask
 ```
 
-So sieht praktisch jedes ViewModel aus (`ui/ViewModels.kt`):
+Practically every ViewModel looks like this (`ui/ViewModels.kt`):
 
 ```kotlin
 class XyzViewModel(private val container: AppContainer, private val userId: String) : ViewModel() {
-    // 1. UI-State = reine Funktion von LocalState (+ ggf. lokale Eingaben wie Suchtext)
+    // 1. UI state = a pure function of LocalState (+ local input such as a search text)
     val uiState = uiStateOf(container.store) { state -> state.xyzUiState(userId, container.clock.today()) }
 
-    // 2. Aktionen delegieren an Repositories
+    // 2. Actions delegate to repositories
     fun doSomething(id: String) = container.challenges.something(id)
 }
 ```
 
-- `uiStateOf(store) { build }` mappt den Store-Flow auf `Dispatchers.Default` → `stateIn(viewModelScope)`.
-- Für Tabs, die im Hintergrund lebendig bleiben, `started = WhileShown` übergeben (rechnet nur, wenn sichtbar).
-- Die `build`-Funktion ist meist eine **Erweiterungsfunktion auf `LocalState`** (z. B. `LocalState.todayUiState(...)`)
-  und wird direkt getestet (`TodayStateTest`, `TrackerStateTest`, `CalendarStateTest`, …).
-- Screens bekommen das ViewModel per `viewModel { XyzViewModel(container, ...) }` aus `App.kt` und lesen
+- `uiStateOf(store) { build }` maps the store flow on `Dispatchers.Default` → `stateIn(viewModelScope)`.
+- For tabs that stay alive in the background, pass `started = WhileShown` (only computes while visible).
+- The `build` function is usually an **extension function on `LocalState`** (e.g. `LocalState.todayUiState(...)`)
+  and is tested directly (`TodayStateTest`, `TrackerStateTest`, `CalendarStateTest`, …).
+- Screens get their ViewModel with `viewModel { XyzViewModel(container, ...) }` from `App.kt` and read
   `uiState.collectAsStateWithLifecycle()`.
-- `LocalAppContainer` (CompositionLocal) gibt tief verschachtelten Komponenten Zugriff auf den Container.
+- `LocalAppContainer` (CompositionLocal) gives deeply nested components access to the container.
 
-## 5.4 Theme & Komponenten
+## 5.4 Theme and components
 
-| Datei | Inhalt |
+| File | Content |
 |---|---|
-| `ui/theme/Color.kt` | Farben: `#C5CDB6` Salbei · `#1F2C13` Waldgrün · `#000702` Fast-Schwarz · `#A94802` Fehler |
-| `ui/theme/Theme.kt` | `ChallengorTheme(theme, custom)` – stellt `LocalThemeSpec` bereit; `OnCard` (Kartenfarben), `logoPainter()` |
-| `ui/theme/ThemeSpecs.kt` | Pro `AppTheme` eine `ThemeSpec`: Seiten- und Kartenfarben, Schatten, `isLight`, Hintergrund. `schemeOf()` baut ein ColorScheme aus Fläche, Text und Akzent; `readableOn()` wählt lesbare Textfarben (mind. 4,5:1, siehe `ThemeSpecsTest`) |
-| `ui/theme/ThemeBackdrop.kt` | Hintergrund hinter allen Screens (in `App.kt` hinter dem `NavHost`): Regenbogen-Verlauf (animiert) oder Foto (Ozean, Papier) mit halbtransparenter Schicht in der Seitenfarbe. Der Kalender ruft `PlainBackdrop()` auf: dort statt Regenbogen und Ozean nur die Seitenfarbe. Bei Themes mit Hintergrund ist `colorScheme.background` transparent, `surface` bleibt deckend |
-| `ui/theme/Neumorphic.kt` | Neumorphe Schatten-Modifier (Farben aus der `ThemeSpec`) |
-| `ui/screens/settings/ThemeSetting.kt` | Theme-Auswahl als Dropdown; beim Theme „Individualised" drei Farbzeilen (Seite, Karten, Akzent) mit `ColorPickerSheet` |
-| `ui/components/` | Wiederverwendbare Bausteine: `MainButton`, `MainTextInput`, `ChallengeCard`, `DayStrip`, `Progress`, `RepeatPicker`, `TopBars`, `TimedTask`, … |
-| `ui/components/diary/` | Tagebuch, Fotos, Timelapse-Player, Journey-Mosaik |
-| `ui/components/gamification/` | Streak-Anzeige, Badges, Badge-Feier |
-| `ui/utils/WindowSize.kt` | Breite Screens → NavigationRail statt BottomBar |
-| `ui/utils/Formatting.kt` | Datum, Dauer, Zahlen formatieren |
+| `ui/theme/Color.kt` | Colours: `#C5CDB6` sage · `#1F2C13` forest green · `#000702` near black · `#A94802` error |
+| `ui/theme/Theme.kt` | `ChallengorTheme(theme, custom)` – provides `LocalThemeSpec`; `OnCard` (card colours), `logoPainter()` |
+| `ui/theme/ThemeSpecs.kt` | One `ThemeSpec` per `AppTheme`: page and card colours, shadows, `isLight`, background. `schemeOf()` builds a colour scheme from surface, text and accent; `readableOn()` picks readable text colours (at least 4.5:1, see `ThemeSpecsTest`) |
+| `ui/theme/ThemeBackdrop.kt` | Background behind all screens (in `App.kt` behind the `NavHost`): rainbow gradient (animated) or photo (ocean) with a translucent layer in the page colour. The calendar calls `PlainBackdrop()`: only the page colour there. With themes that have a background, `colorScheme.background` is transparent, `surface` stays opaque |
+| `ui/theme/Neumorphic.kt` | Neumorphic shadow modifiers (colours from the `ThemeSpec`) |
+| `ui/screens/settings/ThemeSetting.kt` | Theme picker as a dropdown; with "Individualised", colour rows (page, cards, accent, text) with `ColorPickerSheet` |
+| `ui/components/` | Reusable building blocks: `MainButton`, `MainTextInput`, `ChallengeCard`, `DayStrip`, `Progress`, `RepeatPicker`, `TopBars`, `TimedTask`, … |
+| `ui/components/diary/` | Diary, photos, timelapse player, journey mosaic |
+| `ui/components/gamification/` | Streak display, badges, badge celebration |
+| `ui/utils/WindowSize.kt` | Wide screens → navigation rail instead of bottom bar |
+| `ui/utils/Formatting.kt` | Formatting of dates, durations, numbers, money |
 
-**Themes:** 7 Stück – Mid (intern `DARK`), Light, Dark (intern `UNDERGROUND`, früher „Shadowy underground"), Black, Rainbow fade, Ocean, Individualised (`AppTheme`, nach Namen gespeichert – nie umbenennen, nur die Anzeigenamen in `ThemeSpecs.kt` ändern; ein entfernter Name fällt auf DARK („Mid") zurück, auch im Backup, wo `BackupFile.theme` darum Text ist). Die eigenen Farben von „Individualised" liegen als `CustomThemeColors` in `AppPreferences` und im Backup (`BackupFile.customTheme`, optional). Ob die Seite hell ist (`isLightPage`), steuert Statusleiste, App-Icon und Logo auf allen Plattformen.
+**Themes:** 7 – Mid (internally `DARK`), Light, Dark (internally `UNDERGROUND`, formerly "Shadowy underground"), Black,
+Rainbow fade, Ocean, Individualised (`AppTheme`, stored by name – never rename an entry, only change the display names
+in `ThemeSpecs.kt`; a removed name falls back to DARK ("Mid"), also in backups, which is why `BackupFile.theme` is
+text). The own colours of "Individualised" are stored as `CustomThemeColors` in `AppPreferences` and in the backup
+(`BackupFile.customTheme`, optional). Whether the page is light (`isLightPage`) controls the status bar, app icon and
+logo on all platforms.
 
-**Hintergrundbilder** (`composeResources/drawable/theme_*.jpg`): `theme_ocean.jpg` – Ausschnitt aus „Drone view of ocean waves (Unsplash).jpg" (Wikimedia Commons, CC0, ohne Strand zugeschnitten, leicht blau getönt).
+**Background images** (`composeResources/drawable/theme_*.jpg`): `theme_ocean.jpg` – a crop of "Drone view of ocean
+waves (Unsplash).jpg" (Wikimedia Commons, CC0, cropped without beach, slightly tinted blue).
