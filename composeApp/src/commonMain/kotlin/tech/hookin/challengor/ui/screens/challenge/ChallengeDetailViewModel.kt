@@ -17,6 +17,7 @@ import tech.hookin.challengor.data.tasksOf
 import tech.hookin.challengor.domain.window
 import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.CatchUpMode
+import tech.hookin.challengor.model.CountedSources
 import tech.hookin.challengor.model.ReminderSettings
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.TaskTemplate
@@ -63,6 +64,12 @@ data class ChallengeDetailUiState(
     val pickedColor: Int? = null,
     /** Set for a tracking-only project the viewer takes part in, instead of [checklist]. */
     val tracking: TrackingProject? = null,
+    /** Tasks that count time from the viewer's own challenges, with what they chose; empty unless they take part. */
+    val countedTasks: List<CountedTask> = emptyList(),
+    /** The viewer's other challenges that can count for [countedTasks]. */
+    val countedOptions: List<CountedOption> = emptyList(),
+    /** The task whose "what counts" sheet is open, if any. */
+    val countedSheet: CountedTask? = null,
 ) {
     /** The challenge has a task tracked with a timer, so it has time statistics. */
     val hasTimedTasks: Boolean get() = tracking != null || tasksByDay.values.any { tasks -> tasks.any { it.timed && it.isMeasurable } }
@@ -85,18 +92,39 @@ class ChallengeDetailViewModel(
 ) : ViewModel() {
     private val selectedDay = MutableStateFlow<LocalDate?>(null)
 
+    /** Id of the task whose "what counts" sheet is open. */
+    private val countedSheetTaskId = MutableStateFlow<String?>(null)
+
     val uiState = uiStateOf(
-        combine(container.store.state, selectedDay, ::build),
-        build(container.store.current, null),
+        combine(container.store.state, selectedDay, countedSheetTaskId, ::build),
+        build(container.store.current, null, null),
     )
 
     fun selectDay(date: LocalDate) {
         selectedDay.value = date
     }
 
+    /** Joins; if a task can count time from the viewer's own challenges, its choice opens right away. */
     fun join() {
-        container.challenges.join(challengeId, userId)
+        val participation = container.challenges.join(challengeId, userId)
         selectedDay.value = null
+        if (participation != null && participation.countedFrom.isEmpty()) {
+            countedSheetTaskId.value = ownSourceTasks(container.store.current).firstOrNull()?.id
+        }
+    }
+
+    fun openCountedFrom(taskId: String) {
+        countedSheetTaskId.value = taskId
+    }
+
+    fun closeCountedFrom() {
+        countedSheetTaskId.value = null
+    }
+
+    /** Saves which of the viewer's own challenges and tasks count for [taskId]. */
+    fun setCountedFrom(taskId: String, sources: CountedSources) {
+        val participation = container.store.current.activeParticipation(challengeId, userId) ?: return
+        container.challenges.setCountedFrom(participation.id, taskId, sources)
     }
 
     fun leave() = container.challenges.leave(challengeId, userId)
@@ -167,7 +195,26 @@ class ChallengeDetailViewModel(
         )
     }
 
-    private fun build(state: LocalState, selected: LocalDate?): ChallengeDetailUiState {
+    /** Tasks of this challenge that let participants choose what counts for them, in display order. */
+    private fun ownSourceTasks(state: LocalState): List<TaskTemplate> =
+        state.tasksOf(challengeId).filter { it.ownSources && it.timed }.sortedBy { it.position }
+
+    /** The viewer's other challenges (not left, not this one) with their tasks, by title. */
+    private fun countedOptionsOf(state: LocalState): List<CountedOption> =
+        state.participations
+            .filter { it.userId == userId && !it.left && it.challengeId != challengeId }
+            .mapNotNull { p -> state.challenge(p.challengeId)?.takeIf { !it.personal } }
+            .distinctBy { it.id }
+            .sortedBy { it.title.lowercase() }
+            .map { challenge ->
+                CountedOption(
+                    challengeId = challenge.id,
+                    title = challenge.title,
+                    tasks = state.tasksOf(challenge.id).sortedBy { it.position }.map { CountedOptionTask(it.id, it.title) },
+                )
+            }
+
+    private fun build(state: LocalState, selected: LocalDate?, countedSheetId: String?): ChallengeDetailUiState {
         val today = container.clock.today()
         val challenge = state.challenge(challengeId) ?: return ChallengeDetailUiState(today)
         val participation = state.activeParticipation(challengeId, userId)
@@ -175,6 +222,10 @@ class ChallengeDetailViewModel(
             .filter { it.challengeId == challengeId && !it.left }
             .map { it.userId }
             .distinct()
+
+        val countedTasks = participation?.let { p ->
+            ownSourceTasks(state).map { CountedTask(it.id, it.title, p.countedFrom[it.id] ?: CountedSources()) }
+        }.orEmpty()
 
         // Default to today, or the nearest day inside the participant's window.
         val day = participation?.let { p ->
@@ -199,6 +250,9 @@ class ChallengeDetailViewModel(
             }.orEmpty(),
             colorIndex = state.challengeColorsOf(userId)[challengeId] ?: 0,
             pickedColor = participation?.colorIndex,
+            countedTasks = countedTasks,
+            countedOptions = if (countedTasks.isEmpty()) emptyList() else countedOptionsOf(state),
+            countedSheet = countedTasks.find { it.taskId == countedSheetId },
         )
     }
 }

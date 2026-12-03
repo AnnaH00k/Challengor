@@ -12,6 +12,7 @@ import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.MAX_ENTRY_DESCRIPTION_LENGTH
 import tech.hookin.challengor.model.MILLIS_PER_MINUTE
 import tech.hookin.challengor.model.CatchUpMode
+import tech.hookin.challengor.model.CountedSources
 import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.ReminderSettings
 import tech.hookin.challengor.model.RunningTimer
@@ -21,6 +22,7 @@ import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.model.TimeEntry
 import tech.hookin.challengor.model.Timing
 import tech.hookin.challengor.model.Visibility
+import tech.hookin.challengor.model.completionId
 import tech.hookin.challengor.model.newId
 
 /** Creating, joining and ticking off challenges. All writes go to the [LocalStore]. */
@@ -62,6 +64,7 @@ class ChallengeRepository(
                     timed = task.isTimed,
                     recurrence = task.repeat.toRecurrence(anchor),
                     linkedTaskId = store.current.linkableTask(task.linkedTaskId, challenge.id),
+                    ownSources = task.allowsOwnSources,
                 )
             }
         }
@@ -110,6 +113,7 @@ class ChallengeRepository(
                         timed = task.isTimed,
                         recurrence = task.repeat.toRecurrence(anchor),
                         linkedTaskId = state.linkableTask(task.linkedTaskId, challengeId),
+                        ownSources = task.allowsOwnSources,
                         updatedAt = now,
                         deleted = false,
                     )
@@ -127,7 +131,8 @@ class ChallengeRepository(
             )
             changed.participations
                 .filter { it.challengeId == challengeId && !it.left }
-                .fold(changed) { acc, p -> acc.withLinkedTime(p, now) }
+                // A task that stops (or starts again) counting the participants' own choices follows them.
+                .fold(changed) { acc, p -> acc.withLinkedTime(p, now).withCountedTime(p, p.countedFrom.keys, now) }
         }
         return updated
     }
@@ -309,7 +314,31 @@ class ChallengeRepository(
         leave(challengeId, userId)
         val fresh = join(challengeId, userId) ?: return null
         setCatchUp(fresh.id, old.catchUp)
+        old.countedFrom.forEach { (taskId, sources) -> setCountedFrom(fresh.id, taskId, sources) }
         return store.current.participations.find { it.id == fresh.id }
+    }
+
+    /**
+     * Chooses which of the participant's own other challenges ([CountedSources.challengeIds], all their
+     * tasks) and single tasks count for [taskId], a task that allows it ([TaskTemplate.ownSources]).
+     * Unknown ids and sources in the task's own challenge are dropped. The task's days of the run up to
+     * today are filled in again from the new choice. Returns `false` if the task doesn't allow it.
+     */
+    fun setCountedFrom(participationId: String, taskId: String, sources: CountedSources): Boolean {
+        val state = store.current
+        val participation = state.participations.find { it.id == participationId && !it.left } ?: return false
+        state.taskOfParticipation(participation, taskId)?.takeIf { it.ownSources && it.timed } ?: return false
+        val clean = state.cleanSources(sources, participation.challengeId)
+        val now = clock.nowMillis()
+        val updated = participation.copy(
+            countedFrom = if (clean.isEmpty) participation.countedFrom - taskId else participation.countedFrom + (taskId to clean),
+            updatedAt = now,
+        )
+        store.update { current ->
+            current.copy(participations = current.participations.map { if (it.id == participationId) updated else it })
+                .withCountedTime(updated, setOf(taskId), now)
+        }
+        return true
     }
 
     /** Ticks or unticks a task. Returns `false` if that day can't be edited (future, over, left). */
@@ -669,19 +698,59 @@ class ChallengeRepository(
      */
     private fun LocalState.withTimedAmount(participationId: String?, taskId: String?, date: LocalDate, now: Long): LocalState {
         if (participationId == null || taskId == null) return this
-        val minutes = (timedMillis(participationId, taskId, date) / MILLIS_PER_MINUTE).toInt()
+        val minutes = minutesOf(timedMillis(participationId, taskId, date))
+        val participation = index.participationsById[participationId]
         val own = if (tasks.find { it.id == taskId }?.timed == true) {
-            listOf(TaskCompletion(participationId, taskId, date, done = minutes > 0, updatedAt = now, amount = minutes))
+            // With the participant's own sources, their time counts too.
+            val counted = participation?.let { minutesOf(countedMillis(it, taskId, date)) } ?: minutes
+            listOf(timedCompletion(participationId, taskId, date, counted, now))
         } else {
             emptyList()
         }
         // Tasks of other challenges that count this task's time, on days inside their run.
-        val userId = index.participationsById[participationId]?.userId ?: return withCompletions(own)
+        if (participation == null) return withCompletions(own)
+        val userId = participation.userId
         val linked = linkedTasksOf(taskId, userId)
             .filter { (p, _) -> date >= p.startDate && date <= p.endDate }
             .map { (p, task) -> linkedCompletion(p.id, task, date, minutes, now) }
-        return withCompletions(own + linked)
+        // Tasks whose participant chose this task or its challenge to count for them.
+        val receivers = receiversOf(taskId, participation.challengeId, userId)
+            .filter { (p, _) -> date >= p.startDate && date <= p.endDate }
+            .map { (p, task) -> timedCompletion(p.id, task.id, date, minutesOf(countedMillis(p, task.id, date)), now) }
+        return withCompletions(own + linked + receivers)
     }
+
+    /**
+     * Sets the day results of [participation]'s timed [taskIds] to the time that counts for them
+     * ([countedMillis]), on the days of its run up to today, e.g. after the participant changed what
+     * counts. Days whose result doesn't change are left alone; a day that no longer has any time is
+     * unticked, since a timed task's result always follows its time.
+     */
+    private fun LocalState.withCountedTime(participation: Participation, taskIds: Collection<String>, now: Long): LocalState {
+        if (taskIds.isEmpty()) return this
+        val last = minOf(participation.endDate, clock.today())
+        val existing = index.completionsByParticipation[participation.id].orEmpty().associateBy { it.id }
+        val changed = taskIds
+            .mapNotNull { id -> taskOfParticipation(participation, id)?.takeIf { it.timed } }
+            .flatMap { task ->
+                val byDate = countedEntriesByDate(participation, task.id)
+                val dates = byDate.keys + existing.values.filter { it.taskTemplateId == task.id }.map { it.date }
+                dates.filter { it >= participation.startDate && it <= last }.mapNotNull { date ->
+                    val minutes = minutesOf(byDate[date].orEmpty().sumOf { it.durationMillis })
+                    val old = existing[completionId(participation.id, task.id, date)]
+                    if (old == null && minutes == 0) return@mapNotNull null
+                    if (old != null && old.amount == minutes && old.done == minutes > 0) return@mapNotNull null
+                    timedCompletion(participation.id, task.id, date, minutes, now)
+                }
+            }
+        return withCompletions(changed)
+    }
+
+    private fun minutesOf(millis: Long): Int = (millis / MILLIS_PER_MINUTE).toInt()
+
+    /** A timed task's result for a day with [minutes] of time: the minutes, ticked once there are any. */
+    private fun timedCompletion(participationId: String, taskId: String, date: LocalDate, minutes: Int, now: Long) =
+        TaskCompletion(participationId, taskId, date, done = minutes > 0, updatedAt = now, amount = minutes)
 
     /**
      * Fills in [participation]'s linked tasks ([TaskTemplate.linkedTaskId]) from the time already tracked
@@ -736,6 +805,17 @@ private fun LocalState.linkableTask(taskId: String?, challengeId: String): Strin
     taskId?.takeIf { id ->
         tasks.any { it.id == id && !it.deleted && it.challengeId != challengeId && it.linkedTaskId == null }
     }
+
+/**
+ * [sources] with only what can count for a task of [challengeId]: challenges and tasks that exist and
+ * belong to another challenge.
+ */
+private fun LocalState.cleanSources(sources: CountedSources, challengeId: String) = CountedSources(
+    challengeIds = sources.challengeIds.filterTo(HashSet()) { it != challengeId && challenge(it) != null },
+    taskIds = sources.taskIds.filterTo(HashSet()) { id ->
+        index.tasksById[id]?.let { !it.deleted && it.challengeId != challengeId } == true
+    },
+)
 
 /** A not deleted task of [participation]'s challenge. */
 private fun LocalState.taskOfParticipation(participation: Participation, taskId: String): TaskTemplate? =

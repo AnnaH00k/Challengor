@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import tech.hookin.challengor.model.Challenge
+import tech.hookin.challengor.model.CountedSources
 import tech.hookin.challengor.model.MAX_ENTRY_DESCRIPTION_LENGTH
 import tech.hookin.challengor.model.MAX_EVENT_NOTES_LENGTH
 import tech.hookin.challengor.model.MAX_EVENT_REMINDER_MINUTES
@@ -101,6 +102,8 @@ internal fun TaskTemplate.cleaned(): TaskTemplate = copy(
     target = target?.coerceIn(1, 10_000_000),
     // A broken rule falls back to every day rather than hiding the task.
     recurrence = recurrence?.takeIf { it.validate() == null },
+    // Only a timed task that isn't linked can count time from the participants' own choices.
+    ownSources = ownSources && timed && linkedTaskId == null,
 )
 
 /** Problems that make a challenge itself unusable. */
@@ -177,6 +180,7 @@ internal fun sanitizeBackupState(
         val link = task.linkedTaskId ?: return@map task
         if (linkable[link]?.challengeId.let { it != null && it != task.challengeId }) task else task.copy(linkedTaskId = null)
     }
+    val tasksById = tasks.associateBy { it.id }
     val taskIds = tasks.mapTo(HashSet()) { it.id }
 
     val participations = state.participations
@@ -184,6 +188,7 @@ internal fun sanitizeBackupState(
         .distinctBy { it.id }
         // Only switches of the challenge's own tasks; there can't be more than it has tasks.
         .map { p -> if (p.hiddenTaskIds.isEmpty()) p else p.copy(hiddenTaskIds = p.hiddenTaskIds.filterTo(HashSet()) { it in taskIds }) }
+        .map { p -> if (p.countedFrom.isEmpty()) p else p.copy(countedFrom = p.countedFrom.cleaned(p.challengeId, tasksById, challengeIds)) }
     val participationIds = participations.mapTo(HashSet()) { it.id }
     val userOfParticipation = participations.associate { it.id to it.userId }
 
@@ -269,6 +274,25 @@ internal fun sanitizeBackupState(
         skipped = skipped,
     )
 }
+
+/**
+ * Choices of what counts for a task ([Participation.countedFrom]) that still make sense: only for timed
+ * tasks of the participation's own challenge that allow it, counting known challenges and tasks of
+ * other challenges. Choices left empty are dropped.
+ */
+private fun Map<String, CountedSources>.cleaned(
+    challengeId: String,
+    tasksById: Map<String, TaskTemplate>,
+    challengeIds: Set<String>,
+): Map<String, CountedSources> =
+    filterKeys { id -> tasksById[id]?.let { it.challengeId == challengeId && it.ownSources } == true }
+        .mapValues { (_, sources) ->
+            CountedSources(
+                challengeIds = sources.challengeIds.filterTo(HashSet()) { it in challengeIds && it != challengeId },
+                taskIds = sources.taskIds.filterTo(HashSet()) { id -> tasksById[id]?.challengeId.let { it != null && it != challengeId } },
+            )
+        }
+        .filterValues { !it.isEmpty }
 
 private class KeptTimelapses(val kept: List<Timelapse>, val skipped: Int)
 

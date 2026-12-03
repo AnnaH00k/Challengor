@@ -24,7 +24,24 @@ data class Participation(
     val trackerHidden: Boolean = false,
     /** Tasks the participant switched off in the tracker, by id. Their time still counts. */
     val hiddenTaskIds: Set<String> = emptySet(),
+    /**
+     * What counts for a task of this challenge that allows it ([TaskTemplate.ownSources]), by that
+     * task's id: the participant's own other challenges and tasks whose tracked time also fills it.
+     */
+    val countedFrom: Map<String, CountedSources> = emptyMap(),
 )
+
+/**
+ * The participant's own challenges (all their tasks) and single tasks whose tracked time counts for a
+ * task of another challenge. The time stays saved where it was tracked, so it is never counted twice.
+ */
+@Serializable
+data class CountedSources(
+    val challengeIds: Set<String> = emptySet(),
+    val taskIds: Set<String> = emptySet(),
+) {
+    val isEmpty: Boolean get() = challengeIds.isEmpty() && taskIds.isEmpty()
+}
 
 /**
  * When to remind a participant of one challenge's open tasks.

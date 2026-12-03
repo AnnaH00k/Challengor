@@ -28,6 +28,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -560,6 +561,16 @@ private fun TaskDraftEditor(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.weight(1f).keepsFocusOnTap(),
                 )
+            }
+            if (!task.isLinked) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Participants can count time from their own challenges",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(checked = task.ownSources, onCheckedChange = { viewModel.setTaskOwnSources(key, index, it) })
+                }
             }
         } else if (task.measured) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

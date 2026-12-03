@@ -186,6 +186,9 @@ class CreateChallengeViewModel(
     /** A timed task has a daily target in minutes and is tracked with a timer. */
     fun setTaskTimed(key: Int?, index: Int, timed: Boolean) = editTask(key, index) { copy(measured = timed, timed = timed) }
 
+    /** A timed task can let each participant choose their own challenges whose time counts for it. */
+    fun setTaskOwnSources(key: Int?, index: Int, on: Boolean) = editTask(key, index) { copy(ownSources = on) }
+
     fun setTaskTarget(key: Int?, index: Int, target: String) {
         if (target.all(Char::isDigit) && target.length <= MAX_TARGET_DIGITS) editTask(key, index) { copy(target = target) }
     }

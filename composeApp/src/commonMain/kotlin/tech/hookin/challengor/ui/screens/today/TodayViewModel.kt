@@ -19,6 +19,7 @@ import tech.hookin.challengor.domain.doneDatesByTask
 import tech.hookin.challengor.domain.periodProgress
 
 import tech.hookin.challengor.data.challenge
+import tech.hookin.challengor.data.countedEntries
 import tech.hookin.challengor.data.noteOf
 import tech.hookin.challengor.data.photosOf
 import tech.hookin.challengor.data.progressOf
@@ -277,7 +278,12 @@ fun LocalState.dayTasksOf(participation: Participation, challenge: Challenge, da
             task,
             done = entry?.done == true,
             amount = entry?.amount,
-            entries = if (task.timed) timeEntriesOf(tracked.participationId, tracked.taskId, date) else emptyList(),
+            entries = when {
+                !task.timed -> emptyList()
+                tracked.taskId != task.id -> timeEntriesOf(tracked.participationId, tracked.taskId, date)
+                // Its own time plus the time of what the participant chose to count for it.
+                else -> countedEntries(participation, task.id, date)
+            },
             runningSince = runningTimers
                 .find { it.participationId == tracked.participationId && it.taskTemplateId == tracked.taskId && it.date == date }
                 ?.startedAt,

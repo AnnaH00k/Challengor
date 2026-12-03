@@ -20,6 +20,8 @@ import tech.hookin.challengor.model.Visibility
  * plan day ignore it.
  * [linkedTaskId] makes it a shared task: it counts the time tracked on that task of another challenge
  * ([linkedFrom] is that challenge's title, for the form). Such a task is a checkbox or a timed goal.
+ * [ownSources] lets each participant choose their own challenges or tasks whose time counts for it;
+ * only kept for timed tasks that aren't linked, see [allowsOwnSources].
  */
 data class TaskDraft(
     val title: String = "",
@@ -33,8 +35,12 @@ data class TaskDraft(
     val repeat: RecurrenceDraft = RecurrenceDraft(),
     val linkedTaskId: String? = null,
     val linkedFrom: String = "",
+    val ownSources: Boolean = false,
 ) {
     val isLinked: Boolean get() = linkedTaskId != null
+
+    /** [ownSources] as it is saved: only a timed task that isn't linked can count time from elsewhere. */
+    val allowsOwnSources: Boolean get() = ownSources && isTimed && !isLinked
     val isTimed: Boolean get() = measured && timed
     val targetValue: Int?
         get() = when {
@@ -177,6 +183,7 @@ data class ChallengeDraft(
                             repeat = RecurrenceDraft.from(task.recurrence),
                             linkedTaskId = task.linkedTaskId,
                             linkedFrom = task.linkedTaskId?.let(linkedFrom).orEmpty(),
+                            ownSources = task.ownSources,
                         )
                     }
                 },

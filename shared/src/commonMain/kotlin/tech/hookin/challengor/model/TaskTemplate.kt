@@ -47,6 +47,12 @@ data class TaskTemplate(
      * also in that other challenge; for everyone else this is a normal task.
      */
     val linkedTaskId: String? = null,
+    /**
+     * Participants may choose which of their own other challenges or tasks count for this one
+     * ([Participation.countedFrom]): time tracked there also fills this task's day result. Only for
+     * [timed] tasks that aren't linked ([linkedTaskId]).
+     */
+    val ownSources: Boolean = false,
 ) {
     val isMeasurable: Boolean get() = target != null
 }

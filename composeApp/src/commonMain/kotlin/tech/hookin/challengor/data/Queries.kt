@@ -10,6 +10,7 @@ import tech.hookin.challengor.domain.isActiveFrom
 import tech.hookin.challengor.domain.normalizeTopic
 import tech.hookin.challengor.domain.windowFor
 import tech.hookin.challengor.model.Challenge
+import tech.hookin.challengor.model.CountedSources
 import tech.hookin.challengor.model.DayNote
 import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.ProgressPhoto
@@ -209,6 +210,72 @@ fun LocalState.linkedTasksOf(taskId: String, userId: String): List<Pair<Particip
     tasks
         .filter { it.linkedTaskId == taskId && !it.deleted && challenge(it.challengeId)?.deleted == false }
         .mapNotNull { task -> activeParticipation(task.challengeId, userId)?.let { it to task } }
+
+/** A task that is still there and counts time from what each participant chooses. */
+private val TaskTemplate.countsOwnSources: Boolean get() = !deleted && ownSources && timed
+
+/**
+ * What [participation] chose to count for [taskId] ([Participation.countedFrom]); empty unless the task
+ * still allows it ([TaskTemplate.ownSources]) and is timed.
+ */
+fun LocalState.countedSourcesOf(participation: Participation, taskId: String): CountedSources {
+    val sources = participation.countedFrom[taskId] ?: return CountedSources()
+    return if (index.tasksById[taskId]?.countsOwnSources == true) sources else CountedSources()
+}
+
+/**
+ * The time entries that count for [taskId] of [participation] on [date]: its own entries plus the user's
+ * entries of that day on the tasks or challenges they chose ([countedSourcesOf]). Each entry once, oldest
+ * first. Sources in the task's own challenge are left out, and only entries tracked there count, not what
+ * those tasks count from elsewhere, so choices can never go round in a loop.
+ */
+fun LocalState.countedEntries(participation: Participation, taskId: String, date: LocalDate): List<TimeEntry> {
+    val sources = countedSourcesOf(participation, taskId)
+    if (sources.isEmpty) return timeEntriesOf(participation.id, taskId, date)
+    return countedEntriesWhere(participation, taskId, sources) { it == date }
+}
+
+/** [countedEntries] of all days, by day: for filling in past days after the choice changed. */
+fun LocalState.countedEntriesByDate(participation: Participation, taskId: String): Map<LocalDate, List<TimeEntry>> =
+    countedEntriesWhere(participation, taskId, countedSourcesOf(participation, taskId)) { true }.groupBy { it.date }
+
+private fun LocalState.countedEntriesWhere(
+    participation: Participation,
+    taskId: String,
+    sources: CountedSources,
+    onDate: (LocalDate) -> Boolean,
+): List<TimeEntry> {
+    val own = timeEntries.filter {
+        !it.deleted && it.participationId == participation.id && it.taskTemplateId == taskId && onDate(it.date)
+    }
+    val fromSources = if (sources.isEmpty) emptyList() else timeEntriesOfUser(participation.userId).filter { entry ->
+        val source = entry.participationId?.let { index.participationsById[it] } ?: return@filter false
+        onDate(entry.date) &&
+            source.challengeId != participation.challengeId &&
+            (entry.taskTemplateId in sources.taskIds || source.challengeId in sources.challengeIds)
+    }
+    return (own + fromSources).distinctBy { it.id }.sortedBy { it.startedAt }
+}
+
+/** Total of [countedEntries]: the time that fills [taskId]'s day result. */
+fun LocalState.countedMillis(participation: Participation, taskId: String, date: LocalDate): Long =
+    countedEntries(participation, taskId, date).sumOf { it.durationMillis }
+
+/**
+ * The tasks that count time tracked on [taskId] (of challenge [challengeId]) through [userId]'s own
+ * choice ([Participation.countedFrom]), with the user's active participation in their challenge.
+ */
+fun LocalState.receiversOf(taskId: String, challengeId: String, userId: String): List<Pair<Participation, TaskTemplate>> =
+    participations
+        .filter { it.userId == userId && !it.left && it.countedFrom.isNotEmpty() && it.challengeId != challengeId }
+        .filter { challenge(it.challengeId)?.deleted == false }
+        .flatMap { participation ->
+            participation.countedFrom
+                .filterValues { taskId in it.taskIds || challengeId in it.challengeIds }
+                .keys
+                .mapNotNull { id -> index.tasksById[id]?.takeIf { it.countsOwnSources && it.challengeId == participation.challengeId } }
+                .map { participation to it }
+        }
 
 /** Non-deleted diary notes of a participation, oldest day first. */
 fun LocalState.notesOf(participationId: String): List<DayNote> =
