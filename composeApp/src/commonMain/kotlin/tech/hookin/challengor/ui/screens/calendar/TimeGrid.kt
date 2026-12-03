@@ -5,7 +5,8 @@ package tech.hookin.challengor.ui.screens.calendar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,9 +45,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -337,52 +343,86 @@ private class ColumnDrag(
     private val onPreview: (DropPreview?) -> Unit,
 ) {
     /**
-     * Lets a block shown from [startMinute] to [endMinute] be long-pressed and dragged, while a plain tap
-     * and scrolling still work. [onDrop] gets the local start it was shown at and the one it landed on
-     * (it isn't called when the block lands where it was); [onHold] gets a long press let go without moving.
-     * Goes after the block's `clickable`, so that a long press doesn't also count as a tap.
+     * All touch handling of a block shown from [startMinute] to [endMinute], in one place so a gesture is
+     * only ever one thing: a quick tap calls [onTap]; a long press let go without moving calls [onHold];
+     * a long press then drag shows where it lands and calls [onDrop] with the local start it was shown at
+     * and the one it landed on (not when it lands where it was). Moving before the long press is left to
+     * the scrolling grid. Replaces the block's `clickable`, so a drag can't also open the block.
      */
     fun modifier(
         key: String,
         startMinute: Int,
         endMinute: Int,
         color: Color,
+        onTap: () -> Unit,
         onDrop: (from: LocalDateTime, to: LocalDateTime) -> Unit,
         onHold: () -> Unit,
-    ): Modifier = Modifier.pointerInput(key, startMinute, endMinute, color, dayIndex, days.size, hourHeightPx, columnWidthPx) {
-        val length = endMinute - startMinute
-        fun targetAfter(moved: Offset) =
-            dragTarget(startMinute, length, dayIndex, days.size, moved.x, moved.y, hourHeightPx, columnWidthPx)
-        fun show(target: DragTarget) {
-            val index = dayIndex + target.dayOffset
-            onPreview(DropPreview(days[index], index, target.startMinute, length, color))
-        }
+    ): Modifier = Modifier
+        .semantics { onClick { onTap(); true } }
+        .pointerInput(key, startMinute, endMinute, color, dayIndex, days.size, hourHeightPx, columnWidthPx) {
+            val length = endMinute - startMinute
+            fun targetAfter(moved: Offset) =
+                dragTarget(startMinute, length, dayIndex, days.size, moved.x, moved.y, hourHeightPx, columnWidthPx)
+            fun show(target: DragTarget) {
+                val index = dayIndex + target.dayOffset
+                onPreview(DropPreview(days[index], index, target.startMinute, length, color))
+            }
 
-        var moved = Offset.Zero
-        detectDragGesturesAfterLongPress(
-            onDragStart = {
-                moved = Offset.Zero
-                show(targetAfter(moved))
-            },
-            onDrag = { change, amount ->
-                change.consume()
-                moved += amount
-                show(targetAfter(moved))
-            },
-            onDragEnd = {
-                onPreview(null)
-                val landed = targetAfter(moved)
-                when {
-                    moved.getDistance() < viewConfiguration.touchSlop -> onHold()
-                    landed != DragTarget(0, startMinute) -> onDrop(localStart(0, startMinute), localStart(landed.dayOffset, landed.startMinute))
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val press = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { awaitShortPress(down) }
+                when (press) {
+                    ShortPress.TAP -> onTap()
+                    ShortPress.MOVED -> Unit
+                    null -> {
+                        // Held long enough: from here on the block follows the pointer until it is let go.
+                        var moved = Offset.Zero
+                        show(targetAfter(moved))
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) {
+                                change?.consume()
+                                break
+                            }
+                            moved += change.positionChange()
+                            change.consume()
+                            show(targetAfter(moved))
+                        }
+                        onPreview(null)
+                        val landed = targetAfter(moved)
+                        when {
+                            moved.getDistance() < viewConfiguration.touchSlop -> onHold()
+                            landed != DragTarget(0, startMinute) ->
+                                onDrop(localStart(0, startMinute), localStart(landed.dayOffset, landed.startMinute))
+                        }
+                    }
                 }
-            },
-            onDragCancel = { onPreview(null) },
-        )
-    }
+            }
+        }
 
     private fun localStart(dayOffset: Int, minute: Int) =
         LocalDateTime(date.plus(dayOffset, DateTimeUnit.DAY), LocalTime(minute / 60, minute % 60))
+}
+
+/** How a press on a block ended before it became a long press. */
+private enum class ShortPress { TAP, MOVED }
+
+/**
+ * Waits until the press of [down] is let go ([ShortPress.TAP], the up is consumed so the grid below
+ * doesn't also create an event) or moves past the touch slop or is taken by another gesture such as
+ * scrolling ([ShortPress.MOVED]). Runs until the caller's long-press timeout cuts it off.
+ */
+private suspend fun AwaitPointerEventScope.awaitShortPress(down: PointerInputChange): ShortPress {
+    while (true) {
+        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return ShortPress.MOVED
+        if (change.changedToUp()) {
+            change.consume()
+            return ShortPress.TAP
+        }
+        if (change.isConsumed || (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+            return ShortPress.MOVED
+        }
+    }
 }
 
 /** Where tracked time that started at [startMillis] starts once dragged from [from] to [to], by the wall clock. */
@@ -489,6 +529,7 @@ private fun DayColumn(
                         startMinute = block.startMinute,
                         endMinute = block.endMinute,
                         color = eventColors(occurrence.event.colorIndex).first,
+                        onTap = { currentActions.onOpenEvent(occurrence) },
                         onDrop = { from, to -> currentActions.onMoveEvent(occurrence, from, to) },
                         onHold = { menuFor = occurrence.key },
                     ),
@@ -516,11 +557,12 @@ private fun DayColumn(
                 showTime = minutes >= 45,
                 timeZone = zone,
                 onClick = { currentActions.onOpenTracked(block) },
-                gestures = if (!movable) Modifier else drag.modifier(
+                gestures = if (!movable) null else drag.modifier(
                     key = "${block.entry.id}@$date",
                     startMinute = item.startMinute,
                     endMinute = item.endMinute,
                     color = block.colorIndex?.let { challengeColor(it) } ?: NoChallengeColor,
+                    onTap = { currentActions.onOpenTracked(block) },
                     onDrop = { from, to ->
                         val startedAt = movedStart(block.startMillis, from, to, zone)
                         currentActions.onMoveTracked(block, startedAt, from.date.daysUntil(to.date))
@@ -557,8 +599,8 @@ private fun EventBlock(
     timeZone: TimeZone,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Gestures besides the tap, e.g. dragging; they get the touch before [onClick] does. */
-    gestures: Modifier = Modifier,
+    /** Touch handling that replaces the plain tap on [onClick], e.g. tap, hold and drag together. */
+    gestures: Modifier? = null,
 ) {
     val (background, content) = eventColors(occurrence.event.colorIndex)
     Column(
@@ -566,8 +608,7 @@ private fun EventBlock(
             .padding(1.dp)
             .clip(RoundedCornerShape(4.dp))
             .background(background)
-            .clickable(onClick = onClick)
-            .then(gestures)
+            .then(gestures ?: Modifier.clickable(onClick = onClick))
             .padding(horizontal = if (compact) 2.dp else 6.dp, vertical = 2.dp),
     ) {
         Text(
@@ -600,8 +641,8 @@ private fun TrackedTimeBlock(
     timeZone: TimeZone,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Gestures besides the tap, e.g. dragging; they get the touch before [onClick] does. */
-    gestures: Modifier = Modifier,
+    /** Touch handling that replaces the plain tap on [onClick], e.g. tap, hold and drag together. */
+    gestures: Modifier? = null,
 ) {
     val color = block.colorIndex?.let { challengeColor(it) } ?: NoChallengeColor
     val content = MaterialTheme.colorScheme.onBackground
@@ -611,8 +652,7 @@ private fun TrackedTimeBlock(
             .padding(1.dp)
             .clip(RoundedCornerShape(4.dp))
             .background(color.copy(alpha = 0.22f))
-            .clickable(onClick = onClick)
-            .then(gestures)
+            .then(gestures ?: Modifier.clickable(onClick = onClick))
             .semantics { contentDescription = "Tracked: ${block.title}, ${formatDuration(end - block.startMillis)}" },
     ) {
         Box(Modifier.width(3.dp).fillMaxHeight().background(color))
