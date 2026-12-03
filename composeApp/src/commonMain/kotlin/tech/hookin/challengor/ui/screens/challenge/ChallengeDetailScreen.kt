@@ -229,6 +229,11 @@ fun ChallengeDetailScreen(
                         onPick = viewModel::setColor,
                     )
                 }
+                state.billing?.let { billing ->
+                    item(key = "billing") {
+                        BillingCard(billing, state.today, viewModel::setBillable, viewModel::setRate, viewModel::removeRate)
+                    }
+                }
                 item {
                     OutlinedButton(onClick = onOpenTimeStats, modifier = Modifier.fillMaxWidth()) {
                         Icon(PhosphorIcons.Regular.ChartBar, contentDescription = null)
@@ -295,6 +300,11 @@ fun ChallengeDetailScreen(
                         OutlinedButton(onClick = onOpenTimeStats, modifier = Modifier.fillMaxWidth()) {
                             Icon(PhosphorIcons.Regular.ChartBar, contentDescription = null)
                             Text("Time statistics", modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                    state.billing?.let { billing ->
+                        item(key = "billing") {
+                            BillingCard(billing, state.today, viewModel::setBillable, viewModel::setRate, viewModel::removeRate)
                         }
                     }
                 }

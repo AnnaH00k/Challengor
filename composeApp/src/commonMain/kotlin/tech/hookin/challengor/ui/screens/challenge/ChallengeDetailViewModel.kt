@@ -15,6 +15,8 @@ import tech.hookin.challengor.data.challenge
 import tech.hookin.challengor.data.isOpenToJoin
 import tech.hookin.challengor.data.tasksOf
 import tech.hookin.challengor.domain.window
+import tech.hookin.challengor.domain.Earnings
+import tech.hookin.challengor.model.HourlyRate
 import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.CatchUpMode
 import tech.hookin.challengor.model.CountedSources
@@ -70,6 +72,8 @@ data class ChallengeDetailUiState(
     val countedOptions: List<CountedOption> = emptyList(),
     /** The task whose "what counts" sheet is open, if any. */
     val countedSheet: CountedTask? = null,
+    /** The viewer's billing of this challenge; `null` unless they take part and it tracks time. */
+    val billing: ProjectBilling? = null,
 ) {
     /** The challenge has a task tracked with a timer, so it has time statistics. */
     val hasTimedTasks: Boolean get() = tracking != null || tasksByDay.values.any { tasks -> tasks.any { it.timed && it.isMeasurable } }
@@ -81,6 +85,14 @@ data class TrackingProject(
     val inTracker: Boolean,
     val totalMillis: Long,
     val tasks: List<TrackingProjectTask>,
+)
+
+/** Whether the viewer bills their time on a challenge, and at which rates (oldest first). */
+data class ProjectBilling(
+    val billable: Boolean,
+    val rates: List<HourlyRate>,
+    /** The rate valid today, `null` if none is set or the first one starts later. */
+    val currentCents: Long?,
 )
 
 data class TrackingProjectTask(val id: String, val title: String, val hidden: Boolean, val trackedMillis: Long)
@@ -144,6 +156,14 @@ class ChallengeDetailViewModel(
     fun setColor(colorIndex: Int?) {
         container.challenges.setColor(userId, challengeId, colorIndex)
     }
+
+    fun setBillable(on: Boolean) = container.challenges.setBillable(userId, challengeId, on)
+
+    /** A new hourly rate from [from] on (`null` = since always), or for all time with [replaceAll]. */
+    fun setRate(centsPerHour: Long, from: LocalDate?, replaceAll: Boolean) =
+        container.challenges.setRate(userId, challengeId, centsPerHour, from, replaceAll)
+
+    fun removeRate(from: LocalDate?) = container.challenges.removeRate(userId, challengeId, from)
 
     fun setReminders(reminders: ReminderSettings) {
         val checklist = uiState.value.checklist ?: return
@@ -253,6 +273,10 @@ class ChallengeDetailViewModel(
             countedTasks = countedTasks,
             countedOptions = if (countedTasks.isEmpty()) emptyList() else countedOptionsOf(state),
             countedSheet = countedTasks.find { it.taskId == countedSheetId },
+            billing = participation?.let { p ->
+                val rates = Earnings.sorted(p.rates)
+                ProjectBilling(p.billable, rates, Earnings.currentRate(rates, today))
+            },
         )
     }
 }
