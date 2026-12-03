@@ -36,6 +36,8 @@ playServicesAds = "24.9.0"
 userMessagingPlatform = "3.2.0"
 # Google Play Billing (Android purchases). iOS uses StoreKit 2 from Swift, see iosApp/iosApp/Store.swift.
 playBilling = "8.0.0"
+# Static code checks, see the root build.gradle.kts.
+detekt = "1.23.8"
 
 
 [libraries]
@@ -84,3 +86,4 @@ kotlinJvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 ktor = { id = "io.ktor.plugin", version.ref = "ktor" }
 kotlinMultiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlinxSerialization = {id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlinxSerialization"}
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }

@@ -146,7 +146,7 @@ internal fun EntrySheet(
         chosenProject != null && description.isBlank() -> "Describe what you did: it becomes a task of ${chosenProject.title}"
         challenge != null && chosenProject == null && task == null -> "Pick a task of ${challenge.title}"
         challenge == null && description.isBlank() -> "Describe what you did or pick a challenge"
-        else -> problemWith(startedAt, durationMillis!!)
+        else -> problemWith(startedAt, durationMillis ?: 0L)
     }
 
     fun endFromLength() {

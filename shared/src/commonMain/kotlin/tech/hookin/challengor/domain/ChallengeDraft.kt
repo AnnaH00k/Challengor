@@ -116,10 +116,15 @@ data class ChallengeDraft(
         get() {
             if (timing.validate() != null || timing.planDays == 0) return emptyMap()
             return cleanTasks
-                .flatMap { (day, drafts) -> drafts.map { day to it } }
-                .filter { (_, task) -> task.targetValue != null && !task.unitValue.isNullOrEmpty() }
-                .groupBy { (_, task) -> task.unitValue!! }
-                .mapValues { (_, tasks) -> tasks.sumOf { (day, task) -> task.targetValue!!.toLong() * repeatsOf(task, day) } }
+                .flatMap { (day, drafts) ->
+                    drafts.mapNotNull { task ->
+                        val target = task.targetValue ?: return@mapNotNull null
+                        val unit = task.unitValue?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                        unit to target.toLong() * repeatsOf(task, day)
+                    }
+                }
+                .groupBy({ it.first }, { it.second })
+                .mapValues { (_, amounts) -> amounts.sum() }
         }
 
     /**
@@ -204,7 +209,7 @@ data class ChallengeDraft(
                 ?: when {
                     cleanTasks.isEmpty() -> "Add at least one task"
                     measured.any { (it.targetValue ?: 0) <= 0 } -> "The daily target must be a positive number"
-                    measured.any { it.isTimed && it.targetValue!! > MAX_TIMED_TARGET_MINUTES } -> "A day only has 24 hours"
+                    measured.any { it.isTimed && (it.targetValue ?: 0) > MAX_TIMED_TARGET_MINUTES } -> "A day only has 24 hours"
                     measured.any { it.unitValue.isNullOrEmpty() } -> "Please enter a unit, e.g. words or km"
                     measured.any { it.isLinked && !it.isTimed } -> "A task from another challenge can only track time"
                     else -> cleanTasks.values.flatten().firstNotNullOfOrNull { it.repeat.validate() }

@@ -189,14 +189,18 @@ fun LocalState.trackerUiState(
 ): TrackerUiState {
     val lookup = TrackerLookup(this, userId)
     val running = runningTimerOf(userId)?.let { timer ->
-        val task = if (timer.isAssigned) lookup.taskOf(timer.participationId!!, timer.taskTemplateId!!) ?: return@let null else null
+        val pid = timer.participationId
+        val taskId = timer.taskTemplateId
+        val task = if (pid != null && taskId != null) lookup.taskOf(pid, taskId) ?: return@let null else null
         TrackerRunning(task, timer.description, timer.date, timer.startedAt)
     }
     val entries = timeEntriesOfUser(userId).filter { !it.isAssigned || it.participationId in lookup.participations }
     // Only the shown weeks get rows: a long history (e.g. imported from Clockify) mustn't be built every time.
     val firstShown = today.minus(weeks * 7 - 1, DateTimeUnit.DAY)
     val rows = entries.filter { it.date >= firstShown }.map { entry ->
-        val task = if (entry.isAssigned) lookup.taskOf(entry.participationId!!, entry.taskTemplateId!!) else null
+        val pid = entry.participationId
+        val taskId = entry.taskTemplateId
+        val task = if (pid != null && taskId != null) lookup.taskOf(pid, taskId) else null
         val canContinue = if (task == null) {
             entry.description.isNotBlank()
         } else {

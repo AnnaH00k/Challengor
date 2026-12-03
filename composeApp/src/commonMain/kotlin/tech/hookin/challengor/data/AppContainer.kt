@@ -23,6 +23,9 @@ import tech.hookin.challengor.worklapse.WorkLapseCapture
 import tech.hookin.challengor.worklapse.WorkLapseRecorder
 import tech.hookin.challengor.worklapse.provideWorkLapseRecorder
 import kotlin.concurrent.Volatile
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
+import kotlin.time.measureTime
 
 /**
  * Builds the app's long-lived objects once. Hand-written instead of a DI library.
@@ -63,8 +66,11 @@ class AppContainer(
     /** For file work that outlives a screen, e.g. removing photo files after "delete all data". */
     private val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /** How long adding the samples took on start, for [StartupTiming]. */
+    private var seedMillis = 0L
+
     init {
-        if (seedSamples) seedSamples()
+        if (seedSamples) seedMillis = TimeSource.Monotonic.measureTime { seedSamples() }.inWholeMilliseconds
         // Photo files can be missing after a backup restore (app or Android backup); don't show them as empty.
         backgroundScope.launch { forgetMissingFiles() }
         // A deleted photo must not live on inside an exported timelapse video.
@@ -115,12 +121,14 @@ class AppContainer(
          * waits until it is built.
          */
         val shared: AppContainer by lazy {
+            val building = TimeSource.Monotonic.markNow()
             AppContainer(
                 notificationScheduler = provideNotificationScheduler(),
                 billing = sharedBilling,
             ).also {
                 it.startBackgroundWork()
                 loaded = it
+                StartupTiming.containerReady(building.elapsedNow().inWholeMilliseconds, it.seedMillis)
             }
         }
 
@@ -147,7 +155,10 @@ class AppContainer(
         suspend fun awaitShared(): AppContainer = loaded ?: loading.await()
     }
 
-    /** Adds missing sample challenges. Saves only if something was added. */
+    /**
+     * Adds missing sample challenges. When nothing is missing or outdated, [SampleData.seed] returns the
+     * same state object, so this costs a few lookups and neither copies nor saves anything.
+     */
     private fun seedSamples() {
         val seeded = SampleData.seed(store.current, clock.today(), clock.nowMillis())
         if (seeded !== store.current) store.update { seeded }
@@ -166,5 +177,38 @@ class AppContainer(
             timelapses.deleteFiles(before.timelapses)
             workLapses.deleteFiles(before.workTimelapses)
         }
+    }
+}
+
+/**
+ * Two log lines per launch, to see whether startup got slower: when the data is ready and when the first
+ * frame with it is drawn. Silent unless the platform shell calls [begin] (desktop and Android debug builds);
+ * times count from that call.
+ */
+object StartupTiming {
+    @Volatile
+    private var start: TimeMark? = null
+
+    @Volatile
+    private var log: ((String) -> Unit)? = null
+    private var firstFrameLogged = false
+
+    /** Call first thing at launch; [log] prints one line. */
+    fun begin(log: (String) -> Unit) {
+        start = TimeSource.Monotonic.markNow()
+        this.log = log
+    }
+
+    internal fun containerReady(buildMillis: Long, seedMillis: Long) {
+        val since = start ?: return
+        log?.invoke("Startup: data ready after ${since.elapsedNow().inWholeMilliseconds} ms (loading $buildMillis ms, samples $seedMillis ms)")
+    }
+
+    /** The first frame showing the app's content was drawn. Logged once; call from the main thread. */
+    fun firstFrame() {
+        val since = start ?: return
+        if (firstFrameLogged) return
+        firstFrameLogged = true
+        log?.invoke("Startup: first frame after ${since.elapsedNow().inWholeMilliseconds} ms")
     }
 }

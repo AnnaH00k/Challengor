@@ -121,6 +121,9 @@ fun normalizeUnit(unit: String?): String = unit?.trim()?.lowercase().orEmpty()
 
 private typealias TaskDay = Occurrence
 
+/** The daily amount a measurable task asks for; 0 for a checkbox task (only measurable ones are summed). */
+internal val TaskTemplate.goal: Int get() = target ?: 0
+
 object ProgressCalculator {
 
     fun calculate(
@@ -147,9 +150,9 @@ object ProgressCalculator {
         val goals = byUnit.map { (unit, days) ->
             GoalProgress(
                 unit = days.first().task.unit?.trim().orEmpty().ifEmpty { unit },
-                goal = days.sumOf { it.task.target!!.toLong() },
+                goal = days.sumOf { it.task.goal.toLong() },
                 achieved = days.sumOf { amountOf(it).toLong() },
-                dueGoal = days.filter { it.date <= today }.sumOf { it.task.target!!.toLong() },
+                dueGoal = days.filter { it.date <= today }.sumOf { it.task.goal.toLong() },
             )
         }
 
@@ -157,7 +160,7 @@ object ProgressCalculator {
             val checkboxCredit = checkbox.count { include(it) && isDone(it) }.toFloat()
             val amountCredit = byUnit.values.sumOf { days ->
                 val counted = days.filter(include)
-                val goal = counted.sumOf { it.task.target!!.toLong() }
+                val goal = counted.sumOf { it.task.goal.toLong() }
                 if (goal == 0L) {
                     0.0
                 } else {
@@ -180,7 +183,7 @@ object ProgressCalculator {
             var target = 0L
             unitDays.groupBy { it.date }.entries.sortedBy { it.key }.mapNotNullTo(HashSet()) { (date, onDate) ->
                 amount += onDate.sumOf { amountOf(it).toLong() }
-                target += onDate.sumOf { it.task.target!!.toLong() }
+                target += onDate.sumOf { it.task.goal.toLong() }
                 date.takeIf { amount < target }
             }
         }
@@ -192,7 +195,7 @@ object ProgressCalculator {
                 dayIndex = planStart.daysUntil(date),
                 total = todays.size,
                 done = todays.count { td ->
-                    if (td.task.isMeasurable) amountOf(td) >= td.task.target!! else isDone(td)
+                    if (td.task.isMeasurable) amountOf(td) >= td.task.goal else isDone(td)
                 },
                 measurable = todays.count { it.task.isMeasurable },
                 amounts = todays.filter { it.task.isMeasurable }
@@ -200,7 +203,7 @@ object ProgressCalculator {
                     .mapValues { (_, list) -> list.sumOf(::amountOf) },
                 targets = todays.filter { it.task.isMeasurable }
                     .groupBy { normalizeUnit(it.task.unit) }
-                    .mapValues { (_, list) -> list.sumOf { it.task.target!! } },
+                    .mapValues { (_, list) -> list.sumOf { it.task.goal } },
                 isBehind = todays.any { !it.task.isMeasurable && !isDone(it) } ||
                     behindByUnit.values.any { date in it },
                 outcome = outcomes.byDate[date] ?: DayOutcome.REST,
@@ -252,7 +255,7 @@ object ProgressCalculator {
         // Replay amounts up to and including today: today's surplus can still make up earlier days.
         val tomorrow = today.plus(1, DateTimeUnit.DAY)
         val ledgers = byUnit.mapValues { (_, days) ->
-            val targets = days.groupBy({ it.date }, { it.task.target!!.toLong() })
+            val targets = days.groupBy({ it.date }, { it.task.goal.toLong() })
                 .map { (date, list) -> date to list.sum() }
                 .sortedBy { it.first }
             val amounts = days.groupBy({ it.date }, { amountOf(entries, it) })

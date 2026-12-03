@@ -41,7 +41,9 @@ class AuthRepositoryTest {
 
     @Test
     fun adminRoleComesFromTheEmail() {
-        assertEquals(Role.ADMIN, AuthRepository.roleFor(" AnnaHook@gmx.de "))
+        val admins = setOf("admin@example.com")
+        assertEquals(Role.ADMIN, AuthRepository.roleFor(" Admin@Example.com ", admins))
+        assertEquals(Role.USER, AuthRepository.roleFor("someone@example.com", admins))
         assertEquals(Role.USER, AuthRepository.roleFor("someone@example.com"))
     }
 

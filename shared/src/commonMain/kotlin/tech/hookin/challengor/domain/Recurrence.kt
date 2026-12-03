@@ -71,7 +71,7 @@ fun isDueOn(recurrence: Recurrence?, date: LocalDate, doneDates: Set<LocalDate>)
     if (date in doneDates) return true
     val range = period.rangeContaining(date)
     val doneSoFar = doneDates.count { it in range && it <= date }
-    return doneSoFar < recurrence!!.timesPerPeriod!!
+    return doneSoFar < (recurrence?.timesPerPeriod ?: return true)
 }
 
 /** The task counts on [date]: on or after [TaskTemplate.activeFrom] and on or before [TaskTemplate.activeUntil]. */
@@ -104,7 +104,7 @@ data class PeriodProgress(
 fun periodProgress(recurrence: Recurrence?, date: LocalDate, doneDates: Set<LocalDate>): PeriodProgress? {
     val period = recurrence?.period ?: return null
     val range = period.rangeContaining(date)
-    return PeriodProgress(period, range, doneDates.count { it in range }, recurrence!!.timesPerPeriod!!)
+    return PeriodProgress(period, range, doneDates.count { it in range }, recurrence?.timesPerPeriod ?: return null)
 }
 
 /** Dates with a done completion per task id. Pass the completions of one participation. */
@@ -180,8 +180,8 @@ fun occurrencesOf(
     }
 
     for (task in flexible) {
-        val period = task.recurrence!!.period!!
-        val quota = task.recurrence.timesPerPeriod!!
+        val period = task.recurrence?.period ?: continue
+        val quota = task.recurrence?.timesPerPeriod ?: continue
         val first = maxOf(window.start, dates.start, task.activeFrom ?: dates.start)
         val last = minOf(window.end, dates.end, task.activeUntil ?: dates.end)
         if (last < first) continue
@@ -211,7 +211,7 @@ fun occurrencesOf(
  */
 fun plannedOccurrences(recurrence: Recurrence?, window: DateWindow): Int {
     val period = recurrence?.period ?: return window.dates().count { recurrence.fallsOn(it) }
-    val quota = recurrence!!.timesPerPeriod!!
+    val quota = recurrence?.timesPerPeriod ?: return 0
     var count = 0
     var range = period.rangeContaining(window.start)
     while (range.start <= window.end) {

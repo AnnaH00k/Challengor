@@ -114,7 +114,7 @@ class TransferRepository(
         when {
             header.kind == FileKind.BACKUP -> return ChallengeImport.WrongKind(FileKind.BACKUP)
             header.kind != FileKind.CHALLENGE -> return ChallengeImport.Invalid()
-            (header.version ?: 1) > ChallengeFile.VERSION -> return ChallengeImport.TooNew(header.version!!)
+            (header.version ?: 1) > ChallengeFile.VERSION -> return ChallengeImport.TooNew(header.version ?: 1)
         }
         val file = decode<ChallengeFile>(text) ?: return ChallengeImport.Invalid(listOf("The file is damaged."))
         val problems = file.challenge.problems().toMutableList()
@@ -185,7 +185,7 @@ class TransferRepository(
         when {
             header.kind == FileKind.CHALLENGE -> return BackupImport.WrongKind(FileKind.CHALLENGE)
             header.kind != FileKind.BACKUP -> return BackupImport.Invalid()
-            (header.version ?: 1) > BackupFile.VERSION -> return BackupImport.TooNew(header.version!!)
+            (header.version ?: 1) > BackupFile.VERSION -> return BackupImport.TooNew(header.version ?: 1)
         }
         val backup = decode<BackupFile>(text) ?: return BackupImport.Invalid(listOf("The file is damaged."))
         val reasons = mutableListOf<String>()

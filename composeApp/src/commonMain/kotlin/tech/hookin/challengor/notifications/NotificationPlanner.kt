@@ -187,7 +187,8 @@ object NotificationPlanner {
         // A reminder can be up to a week ahead of its event.
         val window = DateWindow(today, last.plus(MAX_EVENT_REMINDER_MINUTES / (24 * 60) + 1, DateTimeUnit.DAY))
         return occurrencesIn(events, window, timeZone).mapNotNull { occurrence ->
-            val fire = eventStart(occurrence, timeZone) - occurrence.event.reminderMinutes!!.minutes
+            val reminder = occurrence.event.reminderMinutes ?: return@mapNotNull null
+            val fire = eventStart(occurrence, timeZone) - reminder.minutes
             val local = fire.toLocalDateTime(timeZone)
             if (local.date < today || local.date > last) return@mapNotNull null
             NotificationSlot(

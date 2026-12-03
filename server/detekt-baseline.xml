@@ -1,0 +1,18 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>NewLineAtEndOfFile:Application.kt$tech.hookin.challengor.Application.kt</ID>
+    <ID>NewLineAtEndOfFile:ApplicationTest.kt$tech.hookin.challengor.ApplicationTest.kt</ID>
+    <ID>WildcardImport:Application.kt$import io.ktor.server.application.*</ID>
+    <ID>WildcardImport:Application.kt$import io.ktor.server.engine.*</ID>
+    <ID>WildcardImport:Application.kt$import io.ktor.server.netty.*</ID>
+    <ID>WildcardImport:Application.kt$import io.ktor.server.response.*</ID>
+    <ID>WildcardImport:Application.kt$import io.ktor.server.routing.*</ID>
+    <ID>WildcardImport:ApplicationTest.kt$import io.ktor.client.request.*</ID>
+    <ID>WildcardImport:ApplicationTest.kt$import io.ktor.client.statement.*</ID>
+    <ID>WildcardImport:ApplicationTest.kt$import io.ktor.http.*</ID>
+    <ID>WildcardImport:ApplicationTest.kt$import io.ktor.server.testing.*</ID>
+    <ID>WildcardImport:ApplicationTest.kt$import kotlin.test.*</ID>
+  </CurrentIssues>
+</SmellBaseline>

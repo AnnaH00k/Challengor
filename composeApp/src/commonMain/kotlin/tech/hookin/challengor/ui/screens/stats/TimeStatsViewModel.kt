@@ -283,7 +283,7 @@ fun LocalState.timeStatsUiState(
         },
         pickedColors = if (challengeId != null) emptyMap() else mine.values
             .groupBy { it.challengeId }
-            .mapNotNull { (id, list) -> list.filter { it.colorIndex != null }.maxByOrNull { it.joinedAt }?.let { id to it.colorIndex!! } }
+            .mapNotNull { (id, list) -> list.filter { it.colorIndex != null }.maxByOrNull { it.joinedAt }?.colorIndex?.let { id to it } }
             .toMap(),
         deletableEntryIds = stats.entries
             .filter { it.id != RUNNING_ENTRY_ID && state.canDeleteTimeEntry(it, userId, time) }

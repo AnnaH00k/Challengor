@@ -39,7 +39,7 @@ fun DayTaskList(
         when {
             task.isMeasurable && task.timed -> TimedTaskRow(
                 title = task.title,
-                targetMinutes = task.target!!,
+                targetMinutes = task.target ?: 0,
                 entries = dayTask.entries,
                 runningSince = dayTask.runningSince,
                 enabled = editable && timer != null,
@@ -60,7 +60,7 @@ fun DayTaskList(
             task.isMeasurable -> AmountTaskRow(
                 title = task.title,
                 amount = dayTask.amount,
-                target = task.target!!,
+                target = task.target ?: 0,
                 unit = task.unit.orEmpty(),
                 enabled = editable,
                 onLog = { onLogAmount(task.id, it) },

@@ -5,6 +5,7 @@ import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.model.StreakFreeze
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LocalStoreTest {
@@ -83,6 +84,37 @@ class LocalStoreTest {
         val kept = settings.keys.filter { it.startsWith("state_v2_corrupt_") }
         assertEquals(1, kept.size)
         assertEquals(broken, settings.getString(kept.single(), ""))
+    }
+
+    @Test
+    fun corruptCopyIsReportedAndDeletedOnlyOnRequest() {
+        val settings = MapSettings()
+        settings.putString("state_v2", "not json")
+
+        val app = testContainer(settings)
+
+        assertEquals(1, app.store.corruptCopies.value.size)
+        assertTrue(app.store.corruptionNotice.value)
+        assertEquals(1, settings.keys.count { it.startsWith("state_v2_corrupt_") }, "nothing is deleted without a tap")
+
+        app.store.deleteCorruptCopies()
+
+        assertTrue(app.store.corruptCopies.value.isEmpty())
+        assertFalse(app.store.corruptionNotice.value)
+        assertTrue(settings.keys.none { it.startsWith("state_v2_corrupt_") })
+        assertTrue(settings.hasKey("state_v2"), "the current data stays")
+    }
+
+    @Test
+    fun notNowKeepsTheCopyAndDoesNotAskAgain() {
+        val settings = MapSettings()
+        settings.putString("state_v2", "not json")
+        testContainer(settings).store.dismissCorruptionNotice()
+
+        val restarted = testContainer(settings)
+
+        assertFalse(restarted.store.corruptionNotice.value)
+        assertEquals(1, restarted.store.corruptCopies.value.size)
     }
 
     @Test
