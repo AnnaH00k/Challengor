@@ -3,7 +3,7 @@ package tech.hookin.challengor.docgen
 /** Everything the generator read from the source, handed to every writer. */
 class Facts(
     val repo: Repo,
-    val commit: String?,
+    var commit: String?,
     val models: List<ModelClass>,
     val nav: Navigation,
     val expects: List<ExpectDecl>,

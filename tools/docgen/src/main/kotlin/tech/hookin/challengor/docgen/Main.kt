@@ -41,7 +41,7 @@ fun generate(root: File): Result {
         .map { it.groupValues[1] }.toList()
     val facts = Facts(
         repo = repo,
-        commit = commit,
+        commit = null,
         models = models,
         nav = parseNavigation(repo),
         expects = parseExpects(repo),
@@ -53,16 +53,16 @@ fun generate(root: File): Result {
     val writer = Writer()
     val mind = buildMindMap(facts)
     val wall = WallMap(mind)
-    val generated = linkedMapOf(
-        "README.md" to generatedIndex(facts, wall),
-        "models.md" to modelsMarkdown(facts),
-        "navigation.md" to navigationMarkdown(facts),
-        "pages.md" to pagesMarkdown(facts),
-        "platforms.md" to platformsMarkdown(facts),
-        "repositories.md" to repositoriesMarkdown(facts),
-        "structure.md" to structureMarkdown(facts),
-        "mindmap.md" to mindMapMarkdown(mind, facts),
-    )
+    // The commit line changes only together with real content: if everything but the line is as on disk,
+    // the old line stays, so re-running after a commit (or without code changes) gives no diff.
+    val previous = File(out, "README.md").takeIf { it.isFile }?.readText()
+        ?.let { Regex("from commit `([0-9a-f]+)`").find(it)?.groupValues?.get(1) }
+    facts.commit = previous ?: commit
+    var generated = generatedMarkdown(facts, mind, wall)
+    if (previous != null && previous != commit && generated.any { (name, text) -> !Writer.sameAsFile(File(out, name), text) }) {
+        facts.commit = commit
+        generated = generatedMarkdown(facts, mind, wall)
+    }
     generated.forEach { (name, text) -> writer.write(File(out, name), text) }
     // Wall map tiles; old tiles of a bigger grid are removed.
     val wallDir = File(out, "wallmap")
@@ -106,6 +106,17 @@ private fun writePortal(
     Portal.VENDOR_FILES.forEach { name -> writer.copy(File(vendor, name), File(root, "docs/dev/vendor/$name")) }
 }
 
+private fun generatedMarkdown(facts: Facts, mind: Node, wall: WallMap): Map<String, String> = linkedMapOf(
+    "README.md" to generatedIndex(facts, wall),
+    "models.md" to modelsMarkdown(facts),
+    "navigation.md" to navigationMarkdown(facts),
+    "pages.md" to pagesMarkdown(facts),
+    "platforms.md" to platformsMarkdown(facts),
+    "repositories.md" to repositoriesMarkdown(facts),
+    "structure.md" to structureMarkdown(facts),
+    "mindmap.md" to mindMapMarkdown(mind, facts),
+)
+
 private fun generatedIndex(f: Facts, wall: WallMap): String = buildString {
     append(header("Generated documentation", f,
         "These files are written by `tools/docgen` from the source code. Never edit them by hand; change the code " +
@@ -144,6 +155,12 @@ class Writer {
         file.parentFile.mkdirs()
         file.writeText(normalized)
         written++
+    }
+
+    companion object {
+        /** The file holds [text] already (line endings ignored: git may check files out with CRLF). */
+        fun sameAsFile(file: File, text: String): Boolean =
+            file.isFile && file.readText().replace("\r\n", "\n") == text.replace("\r\n", "\n")
     }
 
     fun copy(from: File, to: File) {
