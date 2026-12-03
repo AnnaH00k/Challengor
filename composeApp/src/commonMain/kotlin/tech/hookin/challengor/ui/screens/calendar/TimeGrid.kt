@@ -844,12 +844,12 @@ private fun EventBlock(
     }
 }
 
-/** "✓ Hit!" once most of an event was spent on its task, else the share so far, "60 %". */
+/** A ✓ once most of an event was spent on its task, else the share so far, "60 %". */
 @Composable
 private fun CoverageBadge(coverage: Coverage, modifier: Modifier = Modifier) {
     val hit = coverage.hit
     Text(
-        if (hit) "✓ Hit!" else "${coverage.percent.coerceAtLeast(1)} %",
+        if (hit) "✓" else "${coverage.percent.coerceAtLeast(1)} %",
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.Bold,
         color = if (hit) Color.Black else Color.White,
