@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.map
 import tech.hookin.challengor.model.Role
 import tech.hookin.challengor.model.UserProfile
 import tech.hookin.challengor.model.newId
+import tech.hookin.challengor.BuildSecrets
 
 /** Local accounts and the logged-in user. Replaced by server login once the backend exists. */
 class AuthRepository(
@@ -95,12 +96,11 @@ class AuthRepository(
         accounts.find { it.id == currentUserId }?.toProfile(includeEmail = true)
 
     companion object {
-        private val ADMIN_EMAILS = setOf(
-            "annahook@gmx.de",
-            "annahook0@gmail.com",
-        )
-
-        fun roleFor(email: String): Role =
-            if (email.trim().lowercase() in ADMIN_EMAILS) Role.ADMIN else Role.USER
+        /**
+         * [adminEmails] (lowercase) come from the build: `challengor.adminEmails` in the git-ignored
+         * local.properties or as a Gradle property, see composeApp/build.gradle.kts. Empty without it.
+         */
+        fun roleFor(email: String, adminEmails: Set<String> = BuildSecrets.adminEmails): Role =
+            if (email.trim().lowercase() in adminEmails) Role.ADMIN else Role.USER
     }
 }
