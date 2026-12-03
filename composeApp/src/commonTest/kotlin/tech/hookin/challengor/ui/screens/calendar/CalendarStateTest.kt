@@ -12,6 +12,7 @@ import tech.hookin.challengor.data.FakeClock
 import tech.hookin.challengor.data.testContainer
 import tech.hookin.challengor.domain.ChallengeDraft
 import tech.hookin.challengor.domain.TaskDraft
+import tech.hookin.challengor.model.TaskLink
 import tech.hookin.challengor.model.Timing
 import tech.hookin.challengor.ui.screens.today.todayUiState
 import kotlin.test.Test
@@ -182,6 +183,25 @@ class CalendarStateTest {
         app.challenges.setColor(anna.id, run.challenge.id, 7)
         val state = app.store.current.calendarUiState(anna.id, today, CalendarMode.DAY, today, TimeZone.UTC, clock.nowMillis())
         assertEquals(7, state.trackedOn(today).single().colorIndex)
+    }
+
+    @Test
+    fun anEventLinkedToATaskKnowsItsChallengeColour() {
+        val today = clock.today()
+        val run = app.store.current.calendarTasksOn(anna.id, today, today).first { it.title == "Run 5 km" }
+        app.challenges.setColor(anna.id, run.challenge.id, 7)
+        val custom = 0xFF112233.toInt()
+        val calendar = CalendarRepository(app.store, clock) { TimeZone.UTC }
+        val link = TaskLink(run.participation.id, run.dayTask.task.id)
+        val linked = assertNotNull(calendar.create(anna.id, EventInput(title = "Run", date = today, startTime = LocalTime(9, 0), link = link)))
+        val painted = assertNotNull(
+            calendar.create(anna.id, EventInput(title = "Painted", date = today, startTime = LocalTime(11, 0), endTime = LocalTime(12, 0), link = link, colorIndex = custom)),
+        )
+
+        val state = app.store.current.calendarUiState(anna.id, today, CalendarMode.DAY, today, TimeZone.UTC, clock.nowMillis())
+        assertEquals(7, state.colorOfLink(linked.link), "without its own colour it follows the task's challenge")
+        assertEquals(null, state.colorOfLink(null))
+        assertEquals(custom, assertNotNull(app.store.current.calendarEvents.find { it.id == painted.id }).colorIndex, "a freely picked colour is kept")
     }
 
     @Test

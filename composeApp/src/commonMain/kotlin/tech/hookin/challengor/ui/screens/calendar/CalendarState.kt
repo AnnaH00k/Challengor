@@ -12,6 +12,7 @@ import kotlinx.datetime.plus
 import tech.hookin.challengor.data.LocalState
 import tech.hookin.challengor.data.calendarEventsOf
 import tech.hookin.challengor.data.challenge
+import tech.hookin.challengor.data.challengeColorsOf
 import tech.hookin.challengor.data.tasksOf
 import tech.hookin.challengor.data.canDeleteTimeEntry
 import tech.hookin.challengor.data.canEditTimeEntry
@@ -132,7 +133,12 @@ data class CalendarUiState(
     val tracked: List<TrackedBlock> = emptyList(),
     /** All time tracked per day, also what was only typed in as minutes, as in the statistics. */
     val trackedMillisByDate: Map<LocalDate, Long> = emptyMap(),
+    /** The user's colour of each challenge they take part in, by participation id (see `challengeColor`). */
+    val challengeColors: Map<String, Int> = emptyMap(),
 ) {
+    /** The colour of the challenge an event's task belongs to, for an event without its own colour. */
+    fun colorOfLink(link: TaskLink?): Int? = link?.let { challengeColors[it.participationId] }
+
     /** Tracked time that overlaps [date]; an entry past midnight shows on both days. */
     fun trackedOn(date: LocalDate): List<TrackedBlock> {
         val (start, end) = dayBounds(date, timeZone)
@@ -316,5 +322,15 @@ fun LocalState.calendarUiState(
         events = events.associateBy { it.id },
         tracked = trackedBlocksOf(userId, days.first(), days.last(), timeZone, today, nowMillis),
         trackedMillisByDate = trackedMillisByDate(userId, DateWindow(days.first(), days.last()), nowMillis),
+        challengeColors = participationColorsOf(userId),
     )
+}
+
+/** [userId]'s colour of each challenge, by the id of every participation in it (also left or ended ones). */
+private fun LocalState.participationColorsOf(userId: String): Map<String, Int> {
+    val colors = challengeColorsOf(userId)
+    return participations
+        .filter { it.userId == userId }
+        .mapNotNull { participation -> colors[participation.challengeId]?.let { participation.id to it } }
+        .toMap()
 }

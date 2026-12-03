@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -186,7 +185,7 @@ private fun EventDetails(
     val stored = EventInput.from(event, state.timeZone)
     // The day tapped, for a repeating event; the span stays the same.
     val shown = stored.copy(date = date, endDate = date.plus(stored.date.daysUntil(stored.endDate), DateTimeUnit.DAY))
-    val (background, _) = eventColors(event.colorIndex)
+    val (background, _) = state.colorsOf(event)
 
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(14.dp).clip(RoundedCornerShape(4.dp)).background(background))
@@ -205,7 +204,12 @@ private fun EventDetails(
     event.link?.let { link -> LinkedTaskPanel(link, date, state, actions) }
 
     // One tap recolours the event and saves it.
-    ColorRow(selected = event.colorIndex) { index -> actions.onSave(event.id, stored.copy(colorIndex = index)) }
+    EventColorChoice(
+        selected = event.colorIndex,
+        link = event.link,
+        state = state,
+        onSelect = { index -> actions.onSave(event.id, stored.copy(colorIndex = index)) },
+    )
 
     HorizontalDivider()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -407,7 +411,7 @@ private fun EventForm(
     }
 
     Text("Colour", style = MaterialTheme.typography.labelMedium)
-    ColorRow(selected = input.colorIndex) { input = input.copy(colorIndex = it) }
+    EventColorChoice(selected = input.colorIndex, link = input.link, state = state) { input = input.copy(colorIndex = it) }
 
     OutlinedTextField(
         value = input.notes,
@@ -442,7 +446,8 @@ private fun EventForm(
                 pickingTask = false
                 val previousTitle = linked?.title
                 val task = picked?.let { link -> state.linkable.find { it.link == link } }
-                var next = input.copy(link = picked)
+                // A newly picked task brings its challenge's colour.
+                var next = if (picked != input.link) input.copy(link = picked, colorIndex = null) else input
                 // The title follows the task unless the user typed their own.
                 if (task != null && (input.title.isBlank() || input.title == previousTitle)) next = next.copy(title = task.title)
                 if (isNew && task?.targetMinutes != null && !next.allDay) next = next.withDuration(task.targetMinutes)
@@ -474,23 +479,24 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
     }
 }
 
+/**
+ * The colour dots of an event with its own [selected] colour (`null` = the default: the colour of the
+ * challenge its [link]ed task belongs to, or the theme's), and the free picker behind the rainbow dot.
+ */
 @Composable
-private fun ColorRow(selected: Int?, onSelect: (Int?) -> Unit) {
-    val options: List<Int?> = listOf(null) + EventPalette.indices
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        options.forEach { index ->
-            val (color, _) = eventColors(index)
-            val isSelected = index == selected
-            Box(
-                modifier = Modifier
-                    .size(if (isSelected) 32.dp else 28.dp)
-                    .clip(CircleShape)
-                    .background(color)
-                    .border(if (isSelected) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                    .clickable { onSelect(index) }
-                    .semantics { contentDescription = if (index == null) "Default colour" else "Colour ${index + 1}" },
-            )
-        }
+private fun EventColorChoice(selected: Int?, link: TaskLink?, state: CalendarUiState, onSelect: (Int?) -> Unit) {
+    var mixing by remember { mutableStateOf(false) }
+    val defaultColor = eventColors(null, state.colorOfLink(link)).first
+    EventColorRow(selected = selected, defaultColor = defaultColor, onSelect = onSelect, onCustom = { mixing = true })
+    if (mixing) {
+        EventColorPicker(
+            current = eventColor(selected) ?: defaultColor,
+            onPick = { argb ->
+                mixing = false
+                onSelect(argb)
+            },
+            onDismiss = { mixing = false },
+        )
     }
 }
 

@@ -3,13 +3,16 @@ package tech.hookin.challengor.ui.screens.calendar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import tech.hookin.challengor.data.EventInput
 import tech.hookin.challengor.domain.describe
+import tech.hookin.challengor.model.CalendarEvent
 import tech.hookin.challengor.model.Recurrence
 import tech.hookin.challengor.ui.theme.ChallengorColors
+import tech.hookin.challengor.ui.theme.challengeColor
 import tech.hookin.challengor.ui.utils.short
 import tech.hookin.challengor.ui.utils.weekdayShort
 
@@ -31,12 +34,35 @@ internal val EventPalette: List<Color> = listOf(
     Color(0xFFA67C00),
 )
 
-/** Background and text colour of an event's block. */
-@Composable
-internal fun eventColors(colorIndex: Int?): Pair<Color, Color> {
-    val custom = colorIndex?.let { EventPalette.getOrNull(it) }
-    return if (custom != null) custom to Color.White else MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.onPrimary
+/**
+ * An event's own colour: a colour of [EventPalette] by index, or a custom one picked freely, stored as
+ * its (negative) ARGB value like challenge colours. `null` if it has none.
+ */
+internal fun eventColor(colorIndex: Int?): Color? = when {
+    colorIndex == null -> null
+    colorIndex < 0 -> Color(colorIndex)
+    else -> EventPalette.getOrNull(colorIndex)
 }
+
+/**
+ * Background and text colour of an event's block: its own colour, else [linkedColor] (the colour of the
+ * challenge its task belongs to, see [CalendarUiState.colorOfLink]), else the theme's.
+ */
+@Composable
+internal fun eventColors(colorIndex: Int?, linkedColor: Int? = null): Pair<Color, Color> {
+    val background = eventColor(colorIndex) ?: linkedColor?.let(::challengeColor)
+        ?: return MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.onPrimary
+    return background to readableOn(background)
+}
+
+/** Background and text colour of [event]'s block in this calendar. */
+@Composable
+internal fun CalendarUiState.colorsOf(event: CalendarEvent): Pair<Color, Color> =
+    eventColors(event.colorIndex, colorOfLink(event.link))
+
+/** Text colour that can be read on [background]: dark on light colours, white on dark ones. */
+private fun readableOn(background: Color): Color =
+    if (background.luminance() > 0.5f) Color.Black.copy(alpha = 0.87f) else Color.White
 
 /** "09:05" */
 internal fun LocalTime.hhmm(): String = "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"

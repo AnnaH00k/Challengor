@@ -113,7 +113,7 @@ internal class CalendarActions(
     val onResizeTracked: (TrackedBlock, startedAt: Long, endedAt: Long) -> Unit = { _, _, _ -> },
     /** Copies an event, once, to start at `start`. */
     val onDuplicateEvent: (EventOccurrence, start: LocalDateTime) -> Unit = { _, _ -> },
-    /** Gives an event a colour of [EventPalette] (`null` = the default). */
+    /** Gives an event its own colour (see [eventColor]; `null` = the default: its task's challenge colour or the theme's). */
     val onSetEventColor: (EventOccurrence, colorIndex: Int?) -> Unit = { _, _ -> },
     /** Opens an event's form right away. */
     val onEditEvent: (EventOccurrence) -> Unit = {},
@@ -262,7 +262,7 @@ private fun AllDayStrip(state: CalendarUiState, compact: Boolean, actions: Calen
                     TaskCountBadge(count, compact = compact, onClick = { actions.onOpenDayTasks(date) })
                 }
                 state.occurrencesOn(date).filter { it.allDay }.forEach { occurrence ->
-                    EventChip(occurrence, compact, onClick = { actions.onOpenEvent(occurrence) })
+                    EventChip(occurrence, state.colorsOf(occurrence.event), compact, onClick = { actions.onOpenEvent(occurrence) })
                 }
             }
         }
@@ -300,8 +300,8 @@ internal fun TaskCountBadge(count: TaskCount, compact: Boolean, onClick: () -> U
 }
 
 @Composable
-private fun EventChip(occurrence: EventOccurrence, compact: Boolean, onClick: () -> Unit) {
-    val (background, content) = eventColors(occurrence.event.colorIndex)
+private fun EventChip(occurrence: EventOccurrence, colors: Pair<Color, Color>, compact: Boolean, onClick: () -> Unit) {
+    val (background, content) = colors
     Text(
         occurrence.event.title,
         style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
@@ -510,15 +510,22 @@ private suspend fun AwaitPointerEventScope.awaitShortPress(down: PointerInputCha
 private fun movedStart(startMillis: Long, from: LocalDateTime, to: LocalDateTime, timeZone: TimeZone): Long =
     startMillis + (to.toInstant(timeZone) - from.toInstant(timeZone)).inWholeMilliseconds
 
-/** The menu of a held or right-clicked event: copy it (it shows beside itself), give it a colour, or edit it. */
+/**
+ * The menu of a held or right-clicked event: copy it (it shows beside itself), give it a colour, or edit
+ * it. [colors] are its block's colours, [defaultColor] the one it has without its own.
+ */
 @Composable
 private fun EventMenu(
     occurrence: EventOccurrence,
+    colors: Pair<Color, Color>,
+    defaultColor: Color,
     expanded: Boolean,
     timeZone: TimeZone,
     actions: CalendarActions,
     onDismiss: () -> Unit,
 ) {
+    // The free picker lives outside the menu, so it stays open once the menu closes.
+    var mixing by remember { mutableStateOf(false) }
     fun choose(action: () -> Unit) {
         onDismiss()
         action()
@@ -528,33 +535,25 @@ private fun EventMenu(
             text = { Text("Duplicate") },
             onClick = { choose { actions.onDuplicateEvent(occurrence, occurrence.start.toLocalDateTime(timeZone)) } },
         )
-        MenuColorRow(selected = occurrence.event.colorIndex, onSelect = { index -> choose { actions.onSetEventColor(occurrence, index) } })
+        EventColorRow(
+            selected = occurrence.event.colorIndex,
+            defaultColor = defaultColor,
+            onSelect = { index -> choose { actions.onSetEventColor(occurrence, index) } },
+            onCustom = { choose { mixing = true } },
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            dotSize = 24.dp,
+        )
         DropdownMenuItem(text = { Text("Edit") }, onClick = { choose { actions.onEditEvent(occurrence) } })
     }
-}
-
-/** The event colours as dots, the default first; picking one applies it right away. */
-@Composable
-private fun MenuColorRow(selected: Int?, onSelect: (Int?) -> Unit) {
-    val options: List<Int?> = listOf(null) + EventPalette.indices
-    Row(
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        options.forEach { index ->
-            val (color, _) = eventColors(index)
-            val label = if (index == null) "Default colour" else "Colour ${index + 1}"
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(color)
-                    .border(if (index == selected) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                    .clickable(onClickLabel = label) { onSelect(index) }
-                    .semantics { contentDescription = label },
-            )
-        }
+    if (mixing) {
+        EventColorPicker(
+            current = colors.first,
+            onPick = { argb ->
+                mixing = false
+                actions.onSetEventColor(occurrence, argb)
+            },
+            onDismiss = { mixing = false },
+        )
     }
 }
 
@@ -654,11 +653,12 @@ private fun DayColumn(
             val edges = setOfNotNull(Edge.TOP.takeIf { occurrence.firstDay == date }, Edge.BOTTOM.takeIf { occurrence.lastDay == date })
             val edgeZone = edgeZoneOf(height)
             val coverage = state.coverageOf(occurrence, nowMillis)
+            val colors = state.colorsOf(occurrence.event)
             BlockFrame(
                 gestures = drag.modifier(
                     key = occurrence.key,
                     span = MinuteSpan(block.startMinute, block.endMinute),
-                    color = eventColors(occurrence.event.colorIndex).first,
+                    color = colors.first,
                     edges = edges,
                     edgeZonePx = with(density) { edgeZone.toPx() },
                     onTap = { currentActions.onOpenEvent(occurrence) },
@@ -685,6 +685,7 @@ private fun DayColumn(
             ) {
                 EventBlock(
                     occurrence = occurrence,
+                    colors = colors,
                     done = linkedDone,
                     compact = compact,
                     showTime = minutes >= 45,
@@ -698,6 +699,8 @@ private fun DayColumn(
                 )
                 EventMenu(
                     occurrence = occurrence,
+                    colors = colors,
+                    defaultColor = eventColors(null, state.colorOfLink(occurrence.event.link)).first,
                     expanded = menuFor == occurrence.key,
                     timeZone = zone,
                     actions = currentActions,
@@ -788,6 +791,7 @@ private fun Coverage.partsOf(from: Long, to: Long): List<ClosedFloatingPointRang
 @Composable
 private fun EventBlock(
     occurrence: EventOccurrence,
+    colors: Pair<Color, Color>,
     done: Boolean,
     compact: Boolean,
     showTime: Boolean,
@@ -796,7 +800,7 @@ private fun EventBlock(
     coveredParts: List<ClosedFloatingPointRange<Float>>,
     modifier: Modifier = Modifier,
 ) {
-    val (background, content) = eventColors(occurrence.event.colorIndex)
+    val (background, content) = colors
     val lit = lerp(background, Color.White, 0.35f)
     val hit = coverage?.hit == true
     Box(

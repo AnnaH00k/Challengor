@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.domain.EventOccurrence
+import tech.hookin.challengor.model.TaskLink
 import tech.hookin.challengor.domain.shortName
 
 private const val MAX_EVENTS_PER_DAY = 3
@@ -66,6 +67,7 @@ internal fun MonthGrid(
                         inMonth = date.month == state.anchor.month,
                         isToday = date == state.today,
                         events = state.occurrencesOn(date),
+                        linkedColorOf = state::colorOfLink,
                         tasks = state.taskCountOn(date),
                         trackedMillis = state.trackedMillisOn(date),
                         onClick = { onOpenDay(date) },
@@ -90,6 +92,8 @@ private fun MonthCell(
     inMonth: Boolean,
     isToday: Boolean,
     events: List<EventOccurrence>,
+    /** The colour of the challenge an event's task belongs to, see [CalendarUiState.colorOfLink]. */
+    linkedColorOf: (TaskLink?) -> Int?,
     tasks: TaskCount,
     trackedMillis: Long,
     onClick: () -> Unit,
@@ -104,7 +108,7 @@ private fun MonthCell(
     ) {
         DayNumber(date, isToday, dim = !inMonth)
         events.take(MAX_EVENTS_PER_DAY).forEach { occurrence ->
-            val (background, content) = eventColors(occurrence.event.colorIndex)
+            val (background, content) = eventColors(occurrence.event.colorIndex, linkedColorOf(occurrence.event.link))
             Text(
                 occurrence.event.title,
                 style = MaterialTheme.typography.labelSmall,
