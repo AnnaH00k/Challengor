@@ -5,6 +5,8 @@
     <ID>ComplexCondition:Markdown.kt$Markdown$i &lt; lines.size &amp;&amp; (Regex("""^\s*([-*+]|\d+\.)\s""").containsMatchIn(lines[i]) || (lines[i].startsWith(" ") &amp;&amp; lines[i].isNotBlank()))</ID>
     <ID>ComplexCondition:SourceText.kt$ch == c &amp;&amp; !(c == '&gt;' &amp;&amp; i &gt; 0 &amp;&amp; text[i - 1] == '-')</ID>
     <ID>ComplexCondition:SourceText.kt$j &lt; text.length &amp;&amp; (text[j].isLetterOrDigit() || text[j] == '.' || text[j] == '_' || text[j] == ':')</ID>
+    <ID>ComplexCondition:WallMap.kt$WallMap$a.x0 &lt; b.x1 &amp;&amp; b.x0 &lt; a.x1 &amp;&amp; a.y0 &lt; b.y1 &amp;&amp; b.y0 &lt; a.y1</ID>
+    <ID>ComplexCondition:WallMap.kt$WallMap$t.x0 &lt; PRINT_SAFE || t.y0 &lt; PRINT_SAFE || t.x1 &gt; PAGE_W - PRINT_SAFE || t.y1 &gt; PAGE_H - PRINT_SAFE</ID>
     <ID>CyclomaticComplexMethod:Main.kt$fun generate(root: File): Result</ID>
     <ID>CyclomaticComplexMethod:Markdown.kt$Markdown$fun toHtml(md: String): String</ID>
     <ID>CyclomaticComplexMethod:MindMap.kt$fun buildMindMap(f: Facts): Node</ID>
@@ -13,6 +15,9 @@
     <ID>CyclomaticComplexMethod:Navigation.kt$fun parseNavigation(repo: Repo): Navigation</ID>
     <ID>CyclomaticComplexMethod:Repositories.kt$fun parseContainer(repo: Repo, modelNames: Set&lt;String&gt;): ContainerInfo</ID>
     <ID>CyclomaticComplexMethod:SourceText.kt$fun mask(text: String): String</ID>
+    <ID>CyclomaticComplexMethod:WallMap.kt$WallMap$fun drawing(clip: DoubleArray? = null): String</ID>
+    <ID>CyclomaticComplexMethod:WallMap.kt$WallMap$fun marginTexts(col: Int, row: Int): List&lt;MarginText&gt;</ID>
+    <ID>CyclomaticComplexMethod:WallMap.kt$WallMap$fun problems(): List&lt;String&gt;</ID>
     <ID>CyclomaticComplexMethod:Writers.kt$fun modelsMermaid(models: List&lt;ModelClass&gt;): String</ID>
     <ID>CyclomaticComplexMethod:Writers.kt$fun pagesMarkdown(f: Facts): String</ID>
     <ID>EmptyElseBlock:Json.kt$Json.Arr$if (i &gt; 0) sb.append(',')</ID>
@@ -24,7 +29,7 @@
     <ID>LongMethod:Writers.kt$fun pagesMarkdown(f: Facts): String</ID>
     <ID>LongParameterList:Main.kt$( root: File, facts: Facts, mind: Node, wall: WallMap, generated: Map&lt;String, String&gt;, password: String, writer: Writer, warnings: MutableList&lt;String&gt;, )</ID>
     <ID>LongParameterList:Navigation.kt$Navigation$( val routes: List&lt;Route&gt;, val destinations: List&lt;Destination&gt;, val edges: List&lt;NavEdge&gt;, val startRoutes: List&lt;String&gt;, val tabs: List&lt;DashboardTab&gt;, val embedded: List&lt;EmbeddedScreen&gt;, val routesFile: String?, val hostFile: String?, )</ID>
-    <ID>LongParameterList:WallMap.kt$WallMap.Placed$(val node: Node, var x: Double, var y: Double, val width: Double, val font: Double, val depth: Int, val branch: Int, val side: Int)</ID>
+    <ID>LongParameterList:WallMap.kt$WallMap.Placed$( val node: Node, var x: Double, var y: Double, val width: Double, val font: Double, val depth: Int, val branch: Int, val side: Int, /** The label, wrapped to at most [MAX_LABEL_W] mm per line; [y] is the first line's baseline. */ val lines: List&lt;String&gt; = listOf(node.label), )</ID>
     <ID>LongParameterList:Writers.kt$Facts$( val repo: Repo, var commit: String?, val models: List&lt;ModelClass&gt;, val nav: Navigation, val expects: List&lt;ExpectDecl&gt;, val container: ContainerInfo, val viewModels: List&lt;ViewModelInfo&gt;, val structure: List&lt;ModuleInfo&gt;, )</ID>
     <ID>LoopWithTooManyJumpStatements:Markdown.kt$Markdown$while</ID>
     <ID>MagicNumber:Main.kt$20</ID>
@@ -41,22 +46,22 @@
     <ID>MagicNumber:Repositories.kt$4</ID>
     <ID>MagicNumber:SourceText.kt$3</ID>
     <ID>MagicNumber:SourceText.kt$SourceFile$3</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$0.01</ID>
     <ID>MagicNumber:WallMap.kt$WallMap$0.22</ID>
     <ID>MagicNumber:WallMap.kt$WallMap$0.3</ID>
     <ID>MagicNumber:WallMap.kt$WallMap$0.35</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$0.4</ID>
     <ID>MagicNumber:WallMap.kt$WallMap$0.6</ID>
     <ID>MagicNumber:WallMap.kt$WallMap$0.9</ID>
-    <ID>MagicNumber:WallMap.kt$WallMap$2.6</ID>
-    <ID>MagicNumber:WallMap.kt$WallMap$26.0</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$1.5</ID>
     <ID>MagicNumber:WallMap.kt$WallMap$3</ID>
-    <ID>MagicNumber:WallMap.kt$WallMap$3.2</ID>
     <ID>MagicNumber:WallMap.kt$WallMap$4</ID>
     <ID>MagicNumber:WallMap.kt$WallMap$4.0</ID>
     <ID>MagicNumber:WallMap.kt$WallMap$5.0</ID>
     <ID>MagicNumber:WallMap.kt$WallMap$6</ID>
-    <ID>MagicNumber:WallMap.kt$WallMap$6.0</ID>
-    <ID>MagicNumber:WallMap.kt$WallMap$60.0</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$7.0</ID>
     <ID>MagicNumber:WallMap.kt$WallMap$8.0</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$90</ID>
     <ID>MagicNumber:WallMap.kt$WallMap.Companion$0.28</ID>
     <ID>MagicNumber:WallMap.kt$WallMap.Companion$0.36</ID>
     <ID>MagicNumber:WallMap.kt$WallMap.Companion$0.55</ID>
@@ -100,20 +105,18 @@
     <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;g clip-path=\"url(#").append(id).append(")\"&gt;&lt;g transform=\"translate(").append(n(MARGIN - x0)).append(' ').append(n(MARGIN - y0)).append(")\"&gt;")</ID>
     <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;g font-size=\"").append(n(labelSize)).append("\" font-weight=\"bold\" fill=\"#3f6c2e\" fill-opacity=\"0.55\" text-anchor=\"middle\"&gt;")</ID>
     <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;g transform=\"translate(").append(n(areaX)).append(' ').append(n(areaY)).append(") scale(").append(n4(scale)).append(")\"&gt;")</ID>
-    <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;line x1=\"").append(n(cx + dx * 1.0)).append("\" y1=\"").append(n(cy)).append("\" x2=\"").append(n(cx + dx * 6.0)).append("\" y2=\"").append(n(cy)).append("\"/&gt;")</ID>
-    <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;line x1=\"").append(n(cx)).append("\" y1=\"").append(n(cy + dy * 1.0)).append("\" x2=\"").append(n(cx)).append("\" y2=\"").append(n(cy + dy * 6.0)).append("\"/&gt;")</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;line x1=\"").append(n(cx + dx * 1.0)).append("\" y1=\"").append(n(cy)).append("\" x2=\"").append(n(cx + dx * CUT_MARK)).append("\" y2=\"").append(n(cy)).append("\"/&gt;")</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;line x1=\"").append(n(cx)).append("\" y1=\"").append(n(cy + dy * 1.0)).append("\" x2=\"").append(n(cx)).append("\" y2=\"").append(n(cy + dy * CUT_MARK)).append("\"/&gt;")</ID>
     <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;rect width=\"").append(n(gridW)).append("\" height=\"").append(n(gridH)).append("\" fill=\"#fafbf8\" stroke=\"#bbb\" stroke-width=\"").append(n(0.3 / scale)).append("\"/&gt;")</ID>
     <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;rect x=\"").append(n(c * STEP_X)).append("\" y=\"").append(n(r * STEP_Y)).append("\" width=\"").append(n(STEP_X)).append("\" height=\"").append(n(STEP_Y)).append("\"/&gt;")</ID>
-    <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;text x=\"").append(n(MARGIN)).append("\" y=\"5.6\" font-weight=\"bold\" font-size=\"4.6\"&gt;").append(label(col, row)).append("&lt;/text&gt;")</ID>
     <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;text x=\"").append(n(c * STEP_X + STEP_X / 2)).append("\" y=\"").append(n(r * STEP_Y + STEP_Y / 2 + labelSize / 3)).append("\"&gt;").append(label(c, r)).append("&lt;/text&gt;")</ID>
     <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;text x=\"").append(n(p.x + TEXT_PAD)).append("\" y=\"").append(n(p.y)).append("\" font-size=\"").append(n(p.font)).append('"')</ID>
-    <ID>MaxLineLength:WallMap.kt$WallMap$if (col &lt; cols - 1) append("&lt;text transform=\"translate(").append(n(PAGE_W - 3.2)).append(' ').append(n(PAGE_H / 2)).append(") rotate(90)\" text-anchor=\"middle\"&gt;▲ ").append(label(col + 1, row)).append("&lt;/text&gt;")</ID>
-    <ID>MaxLineLength:WallMap.kt$WallMap$if (col &gt; 0) append("&lt;text transform=\"translate(5.6 ").append(n(PAGE_H / 2)).append(") rotate(-90)\" text-anchor=\"middle\"&gt;▲ ").append(label(col - 1, row)).append("&lt;/text&gt;")</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;tspan x=\"").append(n(p.x + TEXT_PAD)).append("\" dy=\"").append(if (i == 0) "0" else n(p.font * LINE)).append("\"&gt;")</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$bandHit(p.top, p.bottom, STEP_Y)?.let { add("\"${p.node.label}\" touches the seam between tile rows at y ${n(it.first)}–${n(it.second)}") }</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$bandHit(p.x, p.right, STEP_X)?.let { add("\"${p.node.label}\" touches the seam between tile columns at x ${n(it.first)}–${n(it.second)}") }</ID>
     <ID>MaxLineLength:WallMap.kt$WallMap$if (rightSum &lt;= leftSum) { sides[i] = 1; rightSum += heights[i] + BRANCH_GAP } else { sides[i] = -1; leftSum += heights[i] + BRANCH_GAP }</ID>
-    <ID>MaxLineLength:WallMap.kt$WallMap$if (row &lt; rows - 1) append("&lt;text x=\"").append(n(PAGE_W / 2)).append("\" y=\"").append(n(PAGE_H - 2.6)).append("\" text-anchor=\"middle\"&gt;▼ ").append(label(col, row + 1)).append("&lt;/text&gt;")</ID>
-    <ID>MaxLineLength:WallMap.kt$WallMap$if (row &gt; 0) append("&lt;text x=\"").append(n(PAGE_W / 2)).append("\" y=\"5.6\" text-anchor=\"middle\"&gt;▲ ").append(label(col, row - 1)).append("&lt;/text&gt;")</ID>
-    <ID>MaxLineLength:WallMap.kt$WallMap$info.forEachIndexed { i, s -&gt; append("&lt;text x=\"").append(n(MARGIN)).append("\" y=\"").append(n(26.0 + i * 6)).append("\"&gt;").append(xml(s)).append("&lt;/text&gt;") }</ID>
-    <ID>MaxLineLength:WallMap.kt$WallMap.Placed$class</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$val</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$val svg = "&lt;text x=\"${n(MARGIN)}\" y=\"${n(base)}\" font-size=\"${n(font)}\"" + (if (bold) " font-weight=\"bold\"" else "") + "&gt;" + xml(text) + "&lt;/text&gt;"</ID>
     <ID>MaxLineLength:Writers.kt$"when one of the source sets compiling into it has an `actual`, even a no-op one such as `NoBilling` (`nonWebMain` = Android, iOS, desktop; "</ID>
     <ID>MaxLineLength:Writers.kt$.</ID>
     <ID>MaxLineLength:Writers.kt$SourceSetInfo(set, list.groupBy { it.relPackage.ifEmpty { "(base)" } }.toSortedMap().map { PackageInfo(it.key.replace('/', '.'), it.value.size) })</ID>
@@ -142,7 +145,9 @@
     <ID>ReturnCount:Repositories.kt$fun parseContainer(repo: Repo, modelNames: Set&lt;String&gt;): ContainerInfo</ID>
     <ID>ReturnCount:SourceText.kt$SourceFile$fun kdocBefore(index: Int): String?</ID>
     <ID>ReturnCount:SourceText.kt$fun matchingClose(text: String, open: Int): Int</ID>
+    <ID>ReturnCount:WallMap.kt$WallMap$fun place(rootX: Double): Double?</ID>
     <ID>ReturnCount:Writers.kt$fun pageViewModels(f: Facts, d: Destination): List&lt;String&gt;</ID>
+    <ID>TooManyFunctions:WallMap.kt$WallMap$Companion</ID>
     <ID>TooManyFunctions:Writers.kt$tech.hookin.challengor.docgen.Writers.kt</ID>
   </CurrentIssues>
 </SmellBaseline>

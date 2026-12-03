@@ -28,9 +28,9 @@ markmap:
 - [:shared (51)](structure.md#totals)
   - [commonMain (33)](structure.md)
   - [commonTest (18)](structure.md)
-- [:tools:docgen (14)](structure.md#totals)
+- [:tools:docgen (15)](structure.md#totals)
   - [main (13)](structure.md)
-  - [test (1)](structure.md)
+  - [test (2)](structure.md)
 - [iosApp (8)](structure.md#totals)
   - [swift (8)](structure.md)
 

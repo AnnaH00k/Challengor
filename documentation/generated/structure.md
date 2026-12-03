@@ -147,11 +147,11 @@ Modules from `settings.gradle.kts`, their source sets and packages (below `tech.
     ├── domain  17
     └── model  1
 
-:tools:docgen  (14 files)
+:tools:docgen  (15 files)
 ├── main  (13)
 │   └── docgen  13
-└── test  (1)
-    └── docgen  1
+└── test  (2)
+    └── docgen  2
 
 iosApp  (8 files, Xcode project, not a Gradle module)
 └── swift  (8)
@@ -168,6 +168,6 @@ iosApp  (8 files, Xcode project, not a Gradle module)
 | `:composeApp` | 9 | 366 |
 | `:server` | 2 | 2 |
 | `:shared` | 2 | 51 |
-| `:tools:docgen` | 2 | 14 |
+| `:tools:docgen` | 2 | 15 |
 | `iosApp` | 1 | 8 |
 

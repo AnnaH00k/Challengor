@@ -13,7 +13,7 @@ These files are written by `tools/docgen` from the source code. Never edit them 
 | [repositories.md](repositories.md) | What `AppContainer` builds, dependencies, models per repository |
 | [structure.md](structure.md) | Modules, source sets and packages with file counts |
 | [mindmap.md](mindmap.md) | The whole app as a [markmap](https://markmap.js.org/) mind map |
-| [wallmap/](wallmap/) | The mind map as 12 A4 tiles (3 × 4) plus `assembly.svg` (page 1) and `full.svg` |
+| [wallmap/](wallmap/) | The mind map as 15 A4 tiles (3 × 5) plus `assembly.svg` (page 1) and `full.svg` |
 
 ## Numbers
 

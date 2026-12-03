@@ -72,6 +72,7 @@ fun generate(root: File): Result {
     wallDir.listFiles()?.filter { it.name !in wallFiles }?.forEach { it.delete(); writer.written++ }
 
     val warnings = mutableListOf<String>()
+    wall.problems().forEach { warnings += "wall map: $it" }
     val passwordFile = File(root, "docs.password")
     if (!passwordFile.isFile) {
         warnings += "docs.password not found in the repository root: skipped the encrypted portal docs/dev/index.html. " +
