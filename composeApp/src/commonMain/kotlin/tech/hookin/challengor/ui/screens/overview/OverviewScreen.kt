@@ -69,6 +69,35 @@ private val FabRoom = 72.dp
 /** Search results shown under the bar at most. */
 private const val MAX_SEARCH_RESULTS = 8
 
+/** Today with its day arrows on top, as the dashboard's left column. */
+@Composable
+private fun TodayPanel(
+    todayViewModel: TodayViewModel,
+    onOpenChallenge: (String) -> Unit,
+    onCreate: () -> Unit,
+    onExplore: () -> Unit,
+    onShareDay: (participationId: String, date: LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val todayState by todayViewModel.uiState.collectAsStateWithLifecycle()
+    OverviewPanel(
+        modifier = modifier,
+        header = {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                DayNavigator(state = todayState, onShiftDays = todayViewModel::shiftDays)
+            }
+        },
+    ) {
+        TodayScreen(
+            viewModel = todayViewModel,
+            onOpenChallenge = onOpenChallenge,
+            onCreate = onCreate,
+            onExplore = onExplore,
+            onShareDay = onShareDay,
+        )
+    }
+}
+
 /**
  * The one-page dashboard for big windows on desktop and web ("Dashboard" in the app): a challenge search
  * across the top; below it Today (left), the calendar's week (middle, widest), and the tracker above a
@@ -102,23 +131,14 @@ fun OverviewScreen(
                 modifier = Modifier.onSizeChanged { searchHeight = it.height },
             )
             Row(modifier = Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Gap)) {
-                val todayState by todayViewModel.uiState.collectAsStateWithLifecycle()
-                OverviewPanel(
+                TodayPanel(
+                    todayViewModel = todayViewModel,
+                    onOpenChallenge = onOpenChallenge,
+                    onCreate = onCreate,
+                    onExplore = onExplore,
+                    onShareDay = onShareDay,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
-                    header = {
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            DayNavigator(state = todayState, onShiftDays = todayViewModel::shiftDays)
-                        }
-                    },
-                ) {
-                    TodayScreen(
-                        viewModel = todayViewModel,
-                        onOpenChallenge = onOpenChallenge,
-                        onCreate = onCreate,
-                        onExplore = onExplore,
-                        onShareDay = onShareDay,
-                    )
-                }
+                )
                 // Its own key, so the dashboard keeps its week while the Calendar tab keeps its view.
                 OverviewPanel(modifier = Modifier.weight(1.5f).fillMaxHeight()) {
                     CalendarView(userId = userId, viewModelKey = "overview-calendar-$userId")

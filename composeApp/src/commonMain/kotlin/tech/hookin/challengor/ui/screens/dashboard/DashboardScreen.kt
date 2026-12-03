@@ -251,7 +251,8 @@ fun DashboardScreen(
             }
         },
         floatingActionButton = {
-            if (section == DashboardSection.TODAY || onOverview || (section == DashboardSection.EXPLORE && exploreSegment == ExploreSegment.MINE)) {
+            val onMyChallenges = section == DashboardSection.EXPLORE && exploreSegment == ExploreSegment.MINE
+            if (section == DashboardSection.TODAY || onOverview || onMyChallenges) {
                 ExtendedFloatingActionButton(
                     onClick = { choosingNew = true },
                     icon = { Icon(NewChallengeIcon, contentDescription = null) },

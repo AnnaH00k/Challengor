@@ -23,5 +23,7 @@ subprojects {
         // All source sets of the multiplatform modules, tests included; generated code is under build/.
         source.setFrom(fileTree("src") { include("**/*.kt", "**/*.kts") })
         baseline = file("detekt-baseline.xml")
+        config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+        config.setFrom(rootProject.file("config/detekt/detekt.yml"))
     }
 }
