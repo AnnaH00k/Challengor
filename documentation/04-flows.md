@@ -28,14 +28,24 @@ sequenceDiagram
     App->>AC: awaitShared() – empty screen until the container is built
     App->>App: AdsStartup() (consent, ads SDK)
     App->>AC: auth.currentUser (flow)
+    Note over AC: init: profile exists but tutorialSeen is false → markTutorialSeen() (updated installs)
+    App->>App: startRoute(hasUser, preferences.tutorialSeen)
     alt profile exists
         App->>Nav: startDestination = DashboardRoute
-    else first start
+    else first start (intro not seen)
+        App->>Nav: startDestination = IntroRoute
+        Nav->>Nav: LogoSplash, then 4 tutorial pages
+        Nav->>AC: Let's go / Skip → preferences.markTutorialSeen()
+        Nav->>Nav: navigate to WelcomeRoute (intro popped)
+    else no profile, intro seen (e.g. after deleting all data)
         App->>Nav: startDestination = WelcomeRoute
     end
     OS->>MA: onResume()
     MA->>AC: notifications.refresh()
 ```
+
+`tutorialSeen` is a device setting in `AppPreferences` (key `tutorial_seen`), not part of `LocalState`. Settings →
+"How Challengor works" opens `IntroRoute(replay = true)`, which goes back to Settings when done.
 
 On iOS, `iOSApp.init` first calls `setUpIosApp(...)` (notification delegate, Live Activities, `startLoading`) and
 `setUpAds(...)`. Then `ContentView` shows `MainViewController()`, which renders the same `App()`.

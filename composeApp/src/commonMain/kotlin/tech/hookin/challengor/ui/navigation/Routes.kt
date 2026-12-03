@@ -9,6 +9,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object WelcomeRoute
 
+/** The welcome animation and the short tutorial. Shown before [WelcomeRoute] on first start; [replay] when opened from Settings. */
+@Serializable
+data class IntroRoute(val replay: Boolean = false)
+
 @Serializable
 data object LandingRoute
 

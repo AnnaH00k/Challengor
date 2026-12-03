@@ -28,6 +28,7 @@ import com.adamglin.phosphoricons.regular.DownloadSimple
 import com.adamglin.phosphoricons.regular.Heart
 import com.adamglin.phosphoricons.regular.Info
 import com.adamglin.phosphoricons.regular.PencilSimple
+import com.adamglin.phosphoricons.regular.Question
 import com.adamglin.phosphoricons.regular.ShieldCheck
 import com.adamglin.phosphoricons.regular.Trash
 import com.adamglin.phosphoricons.regular.UploadSimple
@@ -97,6 +98,8 @@ class SettingsActions(
     val onOpenContact: () -> Unit,
     val onOpenAdmin: () -> Unit,
     val onDeleteAllData: () -> Unit,
+    /** Replays the first-run intro. */
+    val onOpenIntro: () -> Unit = {},
 )
 
 /**
@@ -204,10 +207,18 @@ fun SettingsScreen(
                     item(key = "clockify") { ClockifyImportSetting() }
                 }
 
-                SettingsSection.ABOUT -> item(key = "contact") {
-                    OutlinedButton(onClick = actions.onOpenContact) {
-                        Icon(PhosphorIcons.Regular.Info, contentDescription = null)
-                        Text("Kontakt, Datenschutz & Impressum", modifier = Modifier.padding(start = 8.dp))
+                SettingsSection.ABOUT -> {
+                    item(key = "intro") {
+                        OutlinedButton(onClick = actions.onOpenIntro) {
+                            Icon(PhosphorIcons.Regular.Question, contentDescription = null)
+                            Text("How Challengor works", modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                    item(key = "contact") {
+                        OutlinedButton(onClick = actions.onOpenContact) {
+                            Icon(PhosphorIcons.Regular.Info, contentDescription = null)
+                            Text("Kontakt, Datenschutz & Impressum", modifier = Modifier.padding(start = 8.dp))
+                        }
                     }
                 }
 

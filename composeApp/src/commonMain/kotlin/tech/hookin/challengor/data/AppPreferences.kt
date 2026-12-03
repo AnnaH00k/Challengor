@@ -135,6 +135,16 @@ class AppPreferences(private val settings: Settings) {
         _notificationPromptDismissed.value = true
     }
 
+    private val _tutorialSeen = MutableStateFlow(settings.getBoolean(KEY_TUTORIAL_SEEN, false))
+
+    /** The first-run intro was finished or skipped (or this device already had a profile); don't show it on start again. */
+    val tutorialSeen: StateFlow<Boolean> = _tutorialSeen.asStateFlow()
+
+    fun markTutorialSeen() {
+        settings.putBoolean(KEY_TUTORIAL_SEEN, true)
+        _tutorialSeen.value = true
+    }
+
     private val _askToRecordWorkLapse = MutableStateFlow(settings.getBoolean(KEY_ASK_WORK_LAPSE, true))
 
     /** Offer a work timelapse when a task timer starts; off after "Don't ask again". */
@@ -206,6 +216,7 @@ class AppPreferences(private val settings: Settings) {
         const val KEY_SEEN_BADGES_PREFIX = "seen_badges_"
         const val KEY_NOTIFICATIONS = "notifications"
         const val KEY_NOTIFICATION_PROMPT_DISMISSED = "notification_prompt_dismissed"
+        const val KEY_TUTORIAL_SEEN = "tutorial_seen"
         const val KEY_ENTITLEMENTS = "entitlements"
         const val KEY_ASK_WORK_LAPSE = "ask_work_lapse"
         const val KEY_CURRENCY = "currency"

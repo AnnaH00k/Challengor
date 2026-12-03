@@ -11,6 +11,7 @@ emulator for the website, the iPad and iPhone shots in the simulators.
 
 | Route | Composable | ViewModel | Screenshot |
 |---|---|---|---|
+| [`IntroRoute`](#introroute) | `IntroScreen` | – | – |
 | [`WelcomeRoute`](#welcomeroute) | `WelcomeScreen` | – | – |
 | [`DashboardRoute`](#dashboardroute) | `DashboardScreen` | `TodayViewModel`, `ProfileViewModel` | 01 |
 | ↳ [Today tab](#today-tab) | `TodayScreen` | `TodayViewModel` | 01, 05, 14 |
@@ -32,6 +33,19 @@ emulator for the website, the iPad and iPhone shots in the simulators.
 | [`AdminRoute`](#adminroute) | `AdminBoardScreen` | `AdminViewModel` | – |
 | [Dashboard view](#dashboard-view-overviewscreen) | `OverviewScreen` | `TodayViewModel`, `CalendarViewModel`, `TrackerViewModel`, `TimeStatsViewModel`, `ExploreViewModel` | – |
 
+## IntroRoute
+
+- **Composable**: `ui/screens/intro/IntroScreen.kt` (+ `IntroIllustrations.kt`, `ui/components/LogoSplash.kt`) – no
+  ViewModel; `App.kt` passes `onDone`.
+- **Shows**: the welcome animation (`LogoSplash`: a spinner arc that slows down and opens into the logo's "C", about
+  2 s, tap to skip), then "Welcome to Challengor" and a 4-page `HorizontalPager` with page dots, Skip and Next /
+  "Let's go": Create challenges, Calendar & time, Save & share, Support the future. Each page has a small looping
+  drawing made of shapes and icons.
+- **Leads to**: on first start `WelcomeRoute` (the intro is removed from the back stack); with `replay = true`
+  (Settings → "How Challengor works") back to Settings. Finish and Skip both set `AppPreferences.tutorialSeen`.
+- **Start destination** on a fresh device: no profile and `tutorialSeen` is false (`startRoute()` in `App.kt`).
+  `AppContainer` sets `tutorialSeen` for devices that already have a profile, so updated installs skip it.
+
 ## WelcomeRoute
 
 - **Composable**: `ui/screens/WelcomeScreen.kt` – no ViewModel; `App.kt` passes lambdas (`auth.isNameTaken`,
@@ -39,7 +53,7 @@ emulator for the website, the iPad and iPhone shots in the simulators.
 - **Shows**: the first start without a profile: asks only for a name, which creates a profile on this device, or
   restores a backup from another device.
 - **Leads to**: the dashboard, by itself – when the user changes, `App.kt` replaces the back stack (`resetTo`).
-- **Start destination** when no profile exists.
+- **Start destination** when no profile exists and the intro was seen.
 
 ## DashboardRoute
 
@@ -84,6 +98,9 @@ emulator for the website, the iPad and iPhone shots in the simulators.
   tracked), event sheet with recurrence, reminders and a link to a task, export to the device calendar or `.ics`.
   *Tracker* – Clockify-style time tracking: timer bar, this week's total, entries grouped by day, manual entries,
   billable switch per entry, switching challenges and tasks off for the tracker.
+- **Ads**: calendar – one banner (`AdPlacement.CALENDAR`) under the month grid, or fixed under the day/week grid, outside
+  its scroll and drag area. Tracker – one banner (`AdPlacement.TRACKER`) under the week total and one after every 5th
+  day group (never after the last). Not in the Dashboard view's calendar.
 - **Leads to**: `TimeStatsRoute` (reports).
 - **Platforms**: everywhere; dragging works with touch and mouse; the resize cursor differs per platform.
 - **Screenshots**: calendar –
@@ -200,6 +217,7 @@ emulator for the website, the iPad and iPhone shots in the simulators.
   rules in `domain/TimeStats.kt`, `domain/Earnings.kt`.
 - **Shows**: tracked time by day, week, month, year or a custom range: total, bar chart by challenge or task,
   breakdown, a day's entries; with the Billable filter the total earned leads.
+- **Ads**: one banner (`AdPlacement.TIME_STATS`) after the totals, and a second one at the end when there is a breakdown.
 - **Leads to**: `TimeStatsRoute` of a single challenge.
 - **Screenshots**: custom range –
   [web](../store-screenshots/web/premium/13-stats.png) ·
@@ -221,7 +239,7 @@ emulator for the website, the iPad and iPhone shots in the simulators.
 - **Shows**: name and picture, theme (incl. Individualised colours), currency of earnings, reminders, ads and
   privacy options, backup export/import, Clockify import and merge, contact and legal pages, the admin board (admins),
   deleting all data, and "Main view" (Tabs / Dashboard) on desktop and web (`MainViewSetting.kt`, see below).
-- **Leads to**: `SupportRoute`, `ContactRoute`, `AdminRoute`.
+- **Leads to**: `SupportRoute`, `ContactRoute`, `AdminRoute`, `IntroRoute(replay = true)` ("How Challengor works").
 
 ## SupportRoute
 

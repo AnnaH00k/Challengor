@@ -71,6 +71,8 @@ class AppContainer(
 
     init {
         if (seedSamples) seedMillis = TimeSource.Monotonic.measureTime { seedSamples() }.inWholeMilliseconds
+        // Updated installs: someone who already has a profile skips the first-run intro.
+        if (!preferences.tutorialSeen.value && auth.currentUser() != null) preferences.markTutorialSeen()
         // Photo files can be missing after a backup restore (app or Android backup); don't show them as empty.
         backgroundScope.launch { forgetMissingFiles() }
         // A deleted photo must not live on inside an exported timelapse video.

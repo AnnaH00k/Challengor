@@ -59,6 +59,8 @@ import tech.hookin.challengor.ui.screens.timelapse.TimelapseEditorScreen
 import tech.hookin.challengor.ui.screens.timelapse.TimelapseEditorViewModel
 import tech.hookin.challengor.ui.navigation.UserRoute
 import tech.hookin.challengor.ui.navigation.WelcomeRoute
+import tech.hookin.challengor.ui.navigation.IntroRoute
+import tech.hookin.challengor.ui.screens.intro.IntroScreen
 import tech.hookin.challengor.ui.navigation.WorkLapseRoute
 import tech.hookin.challengor.ui.components.worklapse.RecordingBubble
 import tech.hookin.challengor.ui.components.worklapse.WorkLapseLeftovers
@@ -124,12 +126,14 @@ private fun AppContent(initialChallengeId: String?, container: AppContainer) {
             val navController = rememberNavController()
             var pendingChallengeId by remember { mutableStateOf(initialChallengeId) }
             var knownUserId by remember { mutableStateOf(user?.id) }
+            // Fixed for this launch; later changes go through resetTo below.
+            val startDestination = remember { startRoute(user != null, container.preferences.tutorialSeen.value) }
 
             // Creating a profile or deleting all data swaps the whole back stack.
             LaunchedEffect(user?.id) {
                 if (user?.id != knownUserId) {
                     knownUserId = user?.id
-                    navController.resetTo(if (user != null) DashboardRoute else WelcomeRoute)
+                    navController.resetTo(startRoute(user != null, container.preferences.tutorialSeen.value))
                 }
             }
             // A shared link opens its challenge as soon as someone is logged in.
@@ -164,9 +168,22 @@ private fun AppContent(initialChallengeId: String?, container: AppContainer) {
                 ThemeBackdrop(Modifier.fillMaxSize())
                 NavHost(
                     navController = navController,
-                    startDestination = if (user != null) DashboardRoute else WelcomeRoute,
+                    startDestination = startDestination,
                     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
                 ) {
+                    composable<IntroRoute> { entry ->
+                        val replay = entry.toRoute<IntroRoute>().replay
+                        IntroScreen(
+                            onDone = {
+                                container.preferences.markTutorialSeen()
+                                if (replay && navController.previousBackStackEntry != null) {
+                                    navController.popBackStack()
+                                } else {
+                                    navController.resetTo(startRoute(user != null, tutorialSeen = true))
+                                }
+                            },
+                        )
+                    }
                     composable<WelcomeRoute> {
                         WelcomeScreen(
                             isNameTaken = container.auth::isNameTaken,
@@ -306,6 +323,7 @@ private fun AppContent(initialChallengeId: String?, container: AppContainer) {
                                     onOpenContact = { navController.navigate(ContactRoute) },
                                     onOpenAdmin = { navController.navigate(AdminRoute) },
                                     onDeleteAllData = container::deleteAllData,
+                                    onOpenIntro = { navController.navigate(IntroRoute(replay = true)) },
                                 ),
                             )
                         }
@@ -380,6 +398,16 @@ private fun demoDestination(route: ScreenshotRoute, today: LocalDate): Any? = wh
     ScreenshotRoute.STATS -> TimeStatsRoute()
     ScreenshotRoute.TODAY, ScreenshotRoute.STREAK, ScreenshotRoute.MOMENTS, ScreenshotRoute.CALENDAR,
     ScreenshotRoute.TRACKER, ScreenshotRoute.EXPLORE, ScreenshotRoute.DONE -> null
+}
+
+/**
+ * The first screen: the dashboard for someone with a profile, otherwise the intro on a fresh
+ * device and the name entry once the intro was seen.
+ */
+internal fun startRoute(hasUser: Boolean, tutorialSeen: Boolean): Any = when {
+    hasUser -> DashboardRoute
+    !tutorialSeen -> IntroRoute()
+    else -> WelcomeRoute
 }
 
 /**
