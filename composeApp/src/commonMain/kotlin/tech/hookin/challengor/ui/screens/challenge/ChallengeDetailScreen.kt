@@ -267,6 +267,9 @@ fun ChallengeDetailScreen(
                         onPick = viewModel::setColor,
                     )
                 }
+                if (state.countedTasks.isNotEmpty()) item {
+                    CountedFromCard(state.countedTasks, onOpen = viewModel::openCountedFrom)
+                }
                 item {
                     DayStrip(
                         days = checklist.progress.days,
@@ -392,6 +395,14 @@ fun ChallengeDetailScreen(
                 if (!viewModel.restart()) scope.launch { snackbar.showSnackbar("This challenge can't be restarted anymore.") }
             },
             onDismiss = { pendingCatchUp = null },
+        )
+    }
+    state.countedSheet?.let { task ->
+        CountedFromSheet(
+            task = task,
+            options = state.countedOptions,
+            onSave = viewModel::setCountedFrom,
+            onDismiss = viewModel::closeCountedFrom,
         )
     }
     if (confirmLeave) {
