@@ -109,7 +109,7 @@ private fun occurrencesOf(event: CalendarEvent, range: DateWindow, timeZone: Tim
 
     if (event.recurrence == null) {
         val single = occurrenceOn(baseDate)
-        return if (single.lastDay >= range.start && single.firstDay <= range.end) sequenceOf(single) else emptySequence()
+        return if (single.lastDay >= range.start && single.firstDay <= range.end) listOf(single).asSequence() else emptySequence()
     }
     // A repeat starting a few days before the range can still reach into it.
     val from = maxOf(baseDate, range.start.minus(spanDays, DateTimeUnit.DAY))
