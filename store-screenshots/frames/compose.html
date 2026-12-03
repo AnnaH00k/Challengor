@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Challengor store picture</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!--
+  One store picture: compose.html?id=<picture id>&size=<android|ios|ipad>
+  Pictures are described in pictures.json. render.ps1 turns every picture into a PNG with headless Chrome/Edge.
+  To preview in a browser, start it with --allow-file-access-from-files (pictures.json is read with XHR).
+-->
+<div class="canvas" id="canvas">
+  <img class="ring" src="ring.png" alt="">
+  <div class="dots"></div>
+  <div class="header" id="header"></div>
+  <div class="stage" id="stage"></div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var params = new URLSearchParams(location.search);
+  var id = params.get("id") || "today";
+  var size = params.get("size") || "android";
+
+  function loadJson(url) {
+    return new Promise(function (resolve, reject) {
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", url);
+      xhr.overrideMimeType("application/json");
+      xhr.onload = function () {
+        try { resolve(JSON.parse(xhr.responseText)); } catch (e) { reject(e); }
+      };
+      xhr.onerror = function () { reject(new Error("Cannot read " + url + " (start the browser with --allow-file-access-from-files)")); };
+      xhr.send();
+    });
+  }
+
+  // Loads the first source folder that has <screen>.png.
+  function loadShot(folders, screen) {
+    return new Promise(function (resolve) {
+      var i = 0;
+      function next() {
+        if (i >= folders.length) { console.error("missing screenshot " + screen); resolve(null); return; }
+        var src = folders[i++] + "/" + screen + ".png";
+        var img = new Image();
+        img.onload = function () { resolve({ img: img, src: src }); };
+        img.onerror = next;
+        img.src = src;
+      }
+      next();
+    });
+  }
+
+  function el(tag, cls, parent) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+
+  // "*word*" in a headline is drawn in the accent colour.
+  function rich(text) {
+    var safe = text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    return safe.replace(/\*([^*]+)\*/g, "<em>$1</em>").replace(/\n/g, "<br>");
+  }
+
+  function shown(item) { return !item.only || item.only.indexOf(size) >= 0; }
+
+  // Shrinks the font of <e> until it fits in maxLines lines and its width.
+  function fitText(e, maxLines) {
+    var fs = parseFloat(getComputedStyle(e).fontSize);
+    for (var k = 0; k < 40; k++) {
+      var lh = parseFloat(getComputedStyle(e).lineHeight) || fs * 1.1;
+      if (e.scrollWidth <= e.clientWidth + 1 && e.offsetHeight <= lh * maxLines + 2) return;
+      fs *= 0.95;
+      e.style.fontSize = fs + "px";
+    }
+  }
+
+  loadJson("pictures.json").then(function (data) {
+    var dim = data.sizes[size];
+    var W = dim[0], H = dim[1];
+    var u = Math.min(W / 1080, H / 1920);
+    var root = document.documentElement.style;
+    root.setProperty("--w", W + "px");
+    root.setProperty("--h", H + "px");
+    root.setProperty("--u", u + "px");
+
+    var pic = data.pictures.filter(function (p) { return p.id === id; })[0];
+    if (!pic) throw new Error("No picture " + id);
+    var over = (pic.sizes && pic.sizes[size]) || {};
+    function opt(name, fallback) { return over[name] !== undefined ? over[name] : (pic[name] !== undefined ? pic[name] : fallback); }
+
+    // Header.
+    var header = document.getElementById("header");
+    var brand = el("div", "brand", header);
+    var logo = el("img", "", brand);
+    logo.src = "../../iosApp/iosApp/Assets.xcassets/AppIcon.appiconset/AppIcon.png";
+    el("span", "", brand).textContent = "Challengor";
+    var h1 = el("h1", "headline", header);
+    h1.innerHTML = rich(opt("headline", ""));
+    if (opt("sub", "")) el("p", "sub", header).innerHTML = rich(opt("sub", ""));
+    var chips = (opt("chips", []) || []).filter(shown);
+    if (chips.length) {
+      var row = el("div", "chips", header);
+      chips.forEach(function (c) { el("span", "chip", row).textContent = c.text || c; });
+    }
+    fitText(h1, opt("maxLines", 3));
+
+    var ribbon = opt("ribbon", null);
+    if (ribbon && shown(ribbon)) el("div", "ribbon", document.getElementById("canvas")).textContent = ribbon.text;
+
+    var folders = data.sources[size];
+    var devices = opt("devices", []).filter(shown);
+    return Promise.all(devices.map(function (d) { return loadShot(d.from ? data.sources[d.from] : folders, d.screen); })).then(function (shots) {
+      layout(pic, opt, devices, shots, W, H, u, header);
+    });
+  }).catch(function (e) {
+    console.error(e);
+    document.getElementById("header").innerHTML = "<h1 class='headline' style='color:#f66'>" + e.message + "</h1>";
+  });
+
+  function layout(pic, opt, devices, shots, W, H, u, header) {
+    var stage = document.getElementById("stage");
+    var stageTop = header.offsetTop + header.offsetHeight + opt("gap", 70) * u;
+    stage.style.top = stageTop + "px";
+    var stageW = W, stageH = H - stageTop;
+
+    // Lay the devices out in abstract units: the first device is 1000 high.
+    var items = devices.map(function (d, i) {
+      var shot = shots[i];
+      var aspect = shot ? shot.img.naturalWidth / shot.img.naturalHeight : 0.5;
+      var tablet = aspect > 0.62;
+      var bezelF = tablet ? 0.022 : 0.032;          // bezel as part of the device width
+      var h = 1000 * (d.h || 1);
+      var sw = (h / (1 + 2 * bezelF * aspect)) * aspect; // screen width so outer height == h
+      var w = sw * (1 + 2 * bezelF);
+      return { d: d, shot: shot, aspect: aspect, tablet: tablet, bezelF: bezelF, h: h, w: w };
+    });
+    if (!items.length) return;
+    var refW = items[0].w;
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    items.forEach(function (it) {
+      it.cx = (it.d.x || 0) * refW;
+      it.cy = (it.d.y || 0) * 1000 + it.h / 2;
+      var a = Math.abs((it.d.rot || 0) * Math.PI / 180);
+      var tilt = Math.cos((it.d.tilt || 0) * Math.PI / 180);
+      var bw = (it.w * tilt) * Math.cos(a) + it.h * Math.sin(a);
+      var bh = (it.w * tilt) * Math.sin(a) + it.h * Math.cos(a);
+      minX = Math.min(minX, it.cx - bw / 2); maxX = Math.max(maxX, it.cx + bw / 2);
+      minY = Math.min(minY, it.cy - bh / 2); maxY = Math.max(maxY, it.cy + bh / 2);
+    });
+    var gw = maxX - minX, gh = maxY - minY;
+    var bleed = opt("bleed", 0.1);                  // part of the group allowed below the bottom edge
+    var widthUse = opt("widthUse", 1.08);
+    var s = Math.min(stageW * widthUse / gw, stageH / (gh * (1 - bleed)));
+    s *= opt("scale", 1);
+    // Room left above? Grow the group, letting back devices run off the edges a little.
+    var sFill = Math.min(stageH / (gh * (1 - bleed)), stageW * opt("maxWidthUse", 1.15) / gw) * opt("scale", 1);
+    // The front device (highest z) always stays whole on the canvas.
+    var front = items.reduce(function (a, b) { return (b.d.z || 1) > (a.d.z || 1) ? b : a; });
+    var fa = Math.abs((front.d.rot || 0) * Math.PI / 180);
+    var fw = front.w * Math.cos(fa) + front.h * Math.sin(fa);
+    var margin = 30 * u;
+    s = Math.min(Math.max(s, sFill), (stageW - 2 * margin) / fw);
+    // Centre the group, then shift it so the front device is inside the margins.
+    var ox = stageW / 2 - (minX + gw / 2) * s;
+    var fl = ox + (front.cx - fw / 2) * s, fr = ox + (front.cx + fw / 2) * s;
+    if (fl < margin) ox += margin - fl; else if (fr > stageW - margin) ox -= fr - (stageW - margin);
+    var oy = -minY * s;
+    // If the group is shorter than the stage, sit it a little lower.
+    var spare = stageH - gh * s * (1 - bleed);
+    if (spare > 0) oy += spare * 0.35;
+
+    items.forEach(function (it) {
+      var dv = el("div", "device " + (it.tablet ? "tablet" : (it.shot && it.shot.src.indexOf("/ios") >= 0 ? "ios" : "android")), stage);
+      var w = it.w * s, h = it.h * s;
+      var bezel = w * it.bezelF / (1 + 2 * it.bezelF);
+      var sw = w - 2 * bezel;
+      dv.style.width = w + "px";
+      dv.style.height = h + "px";
+      dv.style.left = (ox + it.cx * s - w / 2) + "px";
+      dv.style.top = (oy + it.cy * s - h / 2) + "px";
+      dv.style.zIndex = it.d.z || 1;
+      dv.style.setProperty("--bezel", bezel + "px");
+      dv.style.setProperty("--sw", sw + "px");
+      dv.style.setProperty("--radius", (it.tablet ? sw * 0.055 : sw * 0.15) + bezel + "px");
+      dv.style.transform = "rotateY(" + (it.d.tilt || 0) + "deg) rotateZ(" + (it.d.rot || 0) + "deg)";
+      if (it.d.dim) dv.style.filter = "brightness(" + (1 - it.d.dim) + ")";
+      el("div", "island", dv);
+      var screen = el("div", "screen", dv);
+      if (it.shot) screen.appendChild(it.shot.img);
+    });
+
+    // Stickers and polaroids are placed on the device group: x 0..1 across it, y 0..1 down it.
+    var gx = ox + minX * s, gy = stageTop + oy + minY * s, gW = gw * s, gH = gh * s;
+    var canvas = document.getElementById("canvas");
+    function place(e, item) {
+      var x = gx + item.x * gW, y = gy + item.y * gH;
+      // Keep it on the canvas.
+      e.style.left = x + "px";
+      e.style.top = y + "px";
+      e.style.setProperty("--rot", (item.rot || 0) + "deg");
+      var r = e.getBoundingClientRect(), m = 28 * u;
+      var dx = 0, dy = 0;
+      if (r.left < m) dx = m - r.left; else if (r.right > W - m) dx = W - m - r.right;
+      if (r.top < m) dy = m - r.top; else if (r.bottom > H - m) dy = H - m - r.bottom;
+      e.style.left = (x + dx) + "px";
+      e.style.top = (y + dy) + "px";
+    }
+    (opt("polaroids", []) || []).filter(shown).forEach(function (p) {
+      var e = el("div", "polaroid", canvas);
+      e.style.width = (p.w || 0.3) * gH + "px";
+      var ph = el("div", "photo", e);
+      ph.style.backgroundImage = "url('" + p.src + "')";
+      var cap = el("div", "caption", e);
+      cap.textContent = p.caption || "";
+      cap.style.fontSize = (p.w || 0.3) * gH * 0.085 + "px";
+      if (p.z) e.style.zIndex = p.z;
+      place(e, p);
+    });
+    (opt("stickers", []) || []).filter(shown).forEach(function (st) {
+      var e = el("div", "sticker " + (st.style || ""), canvas);
+      e.innerHTML = rich(st.text).replace(/\|(.*)$/, "<small>$1</small>");
+      if (st.scale) e.style.setProperty("--scale", st.scale);
+      place(e, st);
+    });
+    document.title = "ready";
+  }
+})();
+</script>
+</body>
+</html>

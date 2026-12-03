@@ -87,6 +87,22 @@ kills the app while it starts, so each start gets 90 seconds (`LAUNCH_TIMEOUT`) 
 that the shot is skipped with a warning. To redo only some shots, set `ONLY` (routes) and `MODES`, e.g.
 `MODES=premium ONLY="calendar done" store-screenshots/capture-android.sh --no-seed`.
 
+### Android on Windows
+
+`capture-android.ps1` is the same script for Windows PowerShell 5.1 (keep both in step). It takes the
+same `--no-seed` switch and the same `ONLY`, `MODES`, `SETTLE` and `LAUNCH_TIMEOUT` options as
+environment variables. It finds `adb` on the `PATH` or in `%LOCALAPPDATA%\Android\Sdk\platform-tools`.
+
+```powershell
+.\gradlew.bat :composeApp:installDebug
+powershell -ExecutionPolicy Bypass -File store-screenshots\capture-android.ps1
+$env:MODES = 'premium'; $env:ONLY = 'calendar done'
+powershell -ExecutionPolicy Bypass -File store-screenshots\capture-android.ps1 --no-seed
+```
+
+PowerShell's `>` turns binary output into text, so the script saves `adb exec-out screencap -p`
+through `Start-Process -RedirectStandardOutput` instead. Image sizes come from `System.Drawing`.
+
 ### iOS
 
 ```sh
@@ -120,3 +136,33 @@ xcrun simctl launch booted tech.hookin.challengor \
 When the demo is ready, the app prints `ChallengorDemo: ready` (to logcat on Android, to the console on
 iOS). The scripts wait for this line. Focus mode has no camera in the demo, so its recording bubble
 is faked and shows a frame of the demo's work timelapse.
+
+## Store pictures (marketing frames)
+
+`frames/` turns the screenshots into the pictures the stores show: a headline, a short line, the
+screenshots in drawn phone or tablet frames, stickers and polaroids of the demo photos.
+
+```
+frames/pictures.json   the 8 pictures: headline, sub-line, devices, stickers, polaroids, chips, ribbon
+frames/compose.html    lays out one picture: compose.html?id=<picture id>&size=<android|ios|ipad>
+frames/style.css       colours (brand forest green, sage, a warm orange accent), frames, stickers
+frames/ring.png        the app icon's brush ring on a transparent background, faint in the back
+frames/render.ps1      renders every picture with headless Chrome or Edge
+store/<size>/NN-id.png the result: android 1080 x 1920, ios 1320 x 2868, ipad 2064 x 2752
+```
+
+```powershell
+powershell -ExecutionPolicy Bypass -File store-screenshots\frames\render.ps1
+powershell -ExecutionPolicy Bypass -File store-screenshots\frames\render.ps1 -Sizes ios -Ids today,time
+```
+
+Each size takes its screenshots from the first folder in `sources` that has the file: `android/premium`,
+`ios/premium` or `ios-ipad/premium`, then `web/premium`. A device can name another size's sources with
+`"from": "ios"` (the iPad pictures put an iPhone next to the iPad). Items with `"only": ["android"]` are
+left out elsewhere, and `"sizes": { "ipad": {...} }` overrides fields for one size. The ribbon
+"Friends & groups – coming soon" is Android only: Apple does not allow features that are not in the app
+(guideline 2.3). Google Play takes at most 8 pictures; there are 8.
+
+To look at a picture in a browser, start Chrome with `--allow-file-access-from-files` (the page reads
+`pictures.json`). The polaroids use photos from `demo-media/photos` (Unsplash licence, see its
+`CREDITS.md`).

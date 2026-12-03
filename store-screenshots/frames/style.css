@@ -1,0 +1,308 @@
+/* Marketing pictures for the stores. Sizes come from compose.html (--w, --h, --u). */
+:root {
+  --forest: #1F2C13;
+  --forest-deep: #0E1609;
+  --near-black: #000702;
+  --sage: #C5CDB6;
+  --sage-light: #EEF2E6;
+  --rust: #A94802;
+  --accent: #FF8A3D;
+  --accent-2: #FFC24B;
+  --u: 1px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: var(--w);
+  height: var(--h);
+  overflow: hidden;
+  background: var(--near-black);
+}
+
+body {
+  font-family: "Segoe UI Variable Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--sage-light);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- background ---------- */
+.canvas {
+  position: relative;
+  width: var(--w);
+  height: var(--h);
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 45% at 85% 8%, rgba(255, 138, 61, 0.30), transparent 70%),
+    radial-gradient(ellipse 80% 50% at 0% 100%, rgba(197, 205, 182, 0.16), transparent 70%),
+    radial-gradient(ellipse 90% 60% at 50% 45%, #2E4220 0%, transparent 75%),
+    linear-gradient(170deg, #26361A 0%, var(--forest) 40%, var(--forest-deep) 100%);
+}
+
+/* The brush ring of the app icon, very faint, behind everything. */
+.ring {
+  position: absolute;
+  width: calc(var(--h) * 0.75);
+  height: calc(var(--h) * 0.75);
+  right: calc(var(--h) * -0.22);
+  top: calc(var(--h) * 0.30);
+  opacity: 0.07;
+  transform: rotate(-20deg);
+  pointer-events: none;
+}
+
+/* Fine dots for texture. */
+.dots {
+  position: absolute; inset: 0;
+  background-image: radial-gradient(rgba(238, 242, 230, 0.07) calc(var(--u) * 1.6), transparent calc(var(--u) * 1.8));
+  background-size: calc(var(--u) * 34) calc(var(--u) * 34);
+  -webkit-mask-image: linear-gradient(180deg, black 0%, transparent 55%);
+  pointer-events: none;
+}
+
+/* ---------- header ---------- */
+.header {
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  padding: calc(var(--h) * 0.055) calc(var(--u) * 70) 0;
+  text-align: center;
+  z-index: 50;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--u) * 14);
+  font-size: calc(var(--u) * 30);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--sage);
+  opacity: 0.85;
+  margin-bottom: calc(var(--u) * 26);
+}
+.brand img {
+  width: calc(var(--u) * 46);
+  height: calc(var(--u) * 46);
+  border-radius: 24%;
+  box-shadow: 0 0 0 calc(var(--u) * 2) rgba(197, 205, 182, 0.25);
+}
+
+.headline {
+  font-size: calc(var(--u) * 104);
+  line-height: 1.04;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #F6F8F1;
+  text-wrap: balance;
+  text-shadow: 0 calc(var(--u) * 6) calc(var(--u) * 30) rgba(0, 0, 0, 0.35);
+}
+.headline em {
+  font-style: normal;
+  color: var(--accent);
+  background: linear-gradient(100deg, var(--accent) 10%, var(--accent-2) 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.sub {
+  margin: calc(var(--u) * 26) auto 0;
+  max-width: calc(var(--u) * 900);
+  font-size: calc(var(--u) * 42);
+  line-height: 1.3;
+  font-weight: 400;
+  color: var(--sage);
+  text-wrap: balance;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(var(--u) * 14);
+  margin-top: calc(var(--u) * 30);
+}
+.chip {
+  font-size: calc(var(--u) * 32);
+  font-weight: 600;
+  padding: calc(var(--u) * 12) calc(var(--u) * 26);
+  border-radius: 999px;
+  color: var(--forest);
+  background: var(--sage);
+  box-shadow: 0 calc(var(--u) * 6) calc(var(--u) * 18) rgba(0, 0, 0, 0.25);
+  white-space: nowrap;
+}
+.chip:nth-child(2) { background: var(--accent); color: #2A1405; }
+.chip:nth-child(3) { background: var(--sage-light); }
+
+/* ---------- devices ---------- */
+.stage {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  perspective: calc(var(--h) * 1.6);
+}
+
+.device {
+  position: absolute;
+  transform-origin: 50% 50%;
+  border-radius: var(--radius);
+  padding: var(--bezel);
+  background: linear-gradient(145deg, #3A4433 0%, #11160E 35%, #050704 70%, #2A3125 100%);
+  box-shadow:
+    inset 0 0 0 calc(var(--bezel) * 0.18) #4B5544,
+    inset 0 0 0 calc(var(--bezel) * 0.34) #0A0D08,
+    0 calc(var(--u) * 50) calc(var(--u) * 90) rgba(0, 0, 0, 0.55),
+    0 calc(var(--u) * 14) calc(var(--u) * 30) rgba(0, 0, 0, 0.40);
+}
+.device .screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--radius) - var(--bezel));
+  overflow: hidden;
+  background: var(--forest);
+}
+.device .screen img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* A soft glare across the glass. */
+.device .screen::after {
+  content: "";
+  position: absolute; inset: 0;
+  background: linear-gradient(115deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0) 32%);
+  pointer-events: none;
+}
+.device .island {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #000;
+  z-index: 2;
+}
+.device.ios .island {
+  top: calc(var(--bezel) + var(--sw) * 0.022);
+  width: calc(var(--sw) * 0.29);
+  height: calc(var(--sw) * 0.085);
+  border-radius: 999px;
+}
+.device.android .island {
+  top: calc(var(--bezel) + var(--sw) * 0.028);
+  width: calc(var(--sw) * 0.04);
+  height: calc(var(--sw) * 0.04);
+  border-radius: 50%;
+}
+.device.tablet .island { display: none; }
+/* Side buttons. */
+.device::before {
+  content: "";
+  position: absolute;
+  right: calc(var(--bezel) * -0.22);
+  top: 22%;
+  width: calc(var(--bezel) * 0.3);
+  height: 9%;
+  border-radius: 0 4px 4px 0;
+  background: #2A3125;
+}
+.device.tablet::before { top: 6%; height: 5%; }
+
+/* ---------- stickers ---------- */
+.sticker {
+  position: absolute;
+  z-index: 40;
+  transform: translate(-50%, -50%) rotate(var(--rot, 0deg));
+  font-size: calc(var(--u) * 40 * var(--scale, 1));
+  font-weight: 800;
+  line-height: 1.1;
+  padding: calc(var(--u) * 20) calc(var(--u) * 32);
+  border-radius: calc(var(--u) * 26);
+  white-space: nowrap;
+  box-shadow: 0 calc(var(--u) * 16) calc(var(--u) * 34) rgba(0, 0, 0, 0.40);
+  color: #2A1405;
+  background: linear-gradient(135deg, var(--accent-2), var(--accent));
+}
+.sticker.sage { color: var(--forest); background: linear-gradient(135deg, #F3F6EC, var(--sage)); }
+.sticker.dark {
+  color: var(--sage-light);
+  background: rgba(14, 22, 9, 0.88);
+  box-shadow: inset 0 0 0 calc(var(--u) * 3) rgba(197, 205, 182, 0.35), 0 calc(var(--u) * 16) calc(var(--u) * 34) rgba(0, 0, 0, 0.45);
+}
+.sticker.round {
+  border-radius: 50%;
+  width: calc(var(--u) * 250 * var(--scale, 1));
+  height: calc(var(--u) * 250 * var(--scale, 1));
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+  font-size: calc(var(--u) * 84 * var(--scale, 1));
+}
+.sticker.round small { font-size: calc(var(--u) * 24 * var(--scale, 1)); margin-top: 0.3em; }
+.sticker small {
+  display: block;
+  font-size: 0.55em;
+  font-weight: 600;
+  opacity: 0.8;
+  margin-top: 0.15em;
+}
+
+/* ---------- polaroids ---------- */
+.polaroid {
+  position: absolute;
+  z-index: 30;
+  transform: translate(-50%, -50%) rotate(var(--rot, 0deg));
+  background: #FBFAF5;
+  padding: 5.5% 5.5% 0;
+  box-shadow: 0 calc(var(--u) * 22) calc(var(--u) * 40) rgba(0, 0, 0, 0.50);
+  border-radius: calc(var(--u) * 4);
+}
+.polaroid .photo {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background-size: cover;
+  background-position: center;
+}
+.polaroid .caption {
+  font-family: "Segoe Print", "Ink Free", "Comic Sans MS", cursive;
+  color: #2F3A26;
+  text-align: center;
+  white-space: nowrap;
+  padding: 0.35em 0 0.55em;
+}
+/* A strip of tape on top. */
+.polaroid::before {
+  content: "";
+  position: absolute;
+  top: -4%;
+  left: 50%;
+  width: 38%;
+  height: 9%;
+  transform: translateX(-50%) rotate(-4deg);
+  background: rgba(255, 194, 75, 0.55);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+}
+
+/* ---------- ribbon ---------- */
+.ribbon {
+  position: absolute;
+  z-index: 60;
+  top: calc(var(--u) * 150);
+  right: calc(var(--u) * -220);
+  width: calc(var(--u) * 800);
+  transform: rotate(45deg);
+  text-align: center;
+  font-size: calc(var(--u) * 25);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  padding: calc(var(--u) * 14) 0;
+  color: var(--forest);
+  background: var(--sage-light);
+  box-shadow: 0 calc(var(--u) * 10) calc(var(--u) * 24) rgba(0, 0, 0, 0.35);
+}
