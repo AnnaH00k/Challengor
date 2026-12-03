@@ -31,6 +31,42 @@ class LocalStore(
 
     val current: LocalState get() = _state.value
 
+    private val _corruptCopies = MutableStateFlow(readCorruptCopies())
+
+    /** Keys of the kept copies of stored data that couldn't be read, oldest first. */
+    val corruptCopies: StateFlow<List<String>> = _corruptCopies.asStateFlow()
+
+    private val _corruptionNotice = MutableStateFlow(hasUnseenCorruptCopy())
+
+    /**
+     * True while the user hasn't been told about the newest kept copy: the app then explains once that
+     * the data couldn't be read and a copy was kept. Answered with [deleteCorruptCopies] or [dismissCorruptionNotice].
+     */
+    val corruptionNotice: StateFlow<Boolean> = _corruptionNotice.asStateFlow()
+
+    /** "Not now": the copies stay, and the notice comes back only if another copy is kept. */
+    fun dismissCorruptionNotice() {
+        _corruptCopies.value.lastOrNull()?.let { settings.putString(KEY_CORRUPT_SEEN, it) }
+        _corruptionNotice.value = false
+    }
+
+    /** Deletes the kept copies. Only on the user's explicit request: they are the last trace of the old data. */
+    fun deleteCorruptCopies() {
+        _corruptCopies.value.forEach(settings::remove)
+        settings.remove(KEY_CORRUPT_SEEN)
+        _corruptCopies.value = emptyList()
+        _corruptionNotice.value = false
+    }
+
+    private fun readCorruptCopies(): List<String> =
+        settings.keys.filter { it.startsWith(KEY_CORRUPT_PREFIX) }
+            .sortedBy { it.removePrefix(KEY_CORRUPT_PREFIX).toLongOrNull() ?: 0L }
+
+    private fun hasUnseenCorruptCopy(): Boolean {
+        val newest = _corruptCopies.value.lastOrNull() ?: return false
+        return settings.getStringOrNull(KEY_CORRUPT_SEEN) != newest
+    }
+
     /** Wakes the background writer; conflated, so a burst of changes is written once. */
     private val pendingSave = Channel<Unit>(Channel.CONFLATED)
 
@@ -91,5 +127,8 @@ class LocalStore(
 
         const val KEY_STATE = "state_v2"
         const val KEY_CORRUPT_PREFIX = "state_v2_corrupt_"
+
+        /** The newest kept copy the user was told about (see [corruptionNotice]); not itself a copy. */
+        const val KEY_CORRUPT_SEEN = "corrupt_copy_seen"
     }
 }

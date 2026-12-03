@@ -9,7 +9,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -30,6 +33,7 @@ import androidx.navigation.toRoute
 import kotlinx.datetime.LocalDate
 import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.DemoData
+import tech.hookin.challengor.data.LocalStore
 import tech.hookin.challengor.ui.navigation.DemoLaunch
 import tech.hookin.challengor.ui.navigation.ScreenshotRoute
 import tech.hookin.challengor.ui.LocalAppContainer
@@ -335,10 +339,28 @@ private fun AppContent(initialChallengeId: String?, container: AppContainer) {
                     WorkLapseLeftovers(onFinished = { navController.navigate(WorkLapseRoute(it)) })
                     user?.let { ClockifyMergeOffer(it.id) }
                 }
+                CorruptDataNotice(container.store)
             }
             }
         }
     }
+}
+
+/**
+ * Told once when stored data couldn't be read and a copy of it was kept (see [LocalStore.corruptionNotice]).
+ * The copies are only deleted when the user taps "Delete old copies".
+ */
+@Composable
+private fun CorruptDataNotice(store: LocalStore) {
+    val show by store.corruptionNotice.collectAsStateWithLifecycle()
+    if (!show) return
+    AlertDialog(
+        onDismissRequest = store::dismissCorruptionNotice,
+        title = { Text("Data couldn't be read") },
+        text = { Text("Your data couldn't be read. A backup copy was kept.") },
+        confirmButton = { TextButton(onClick = store::dismissCorruptionNotice) { Text("Not now") } },
+        dismissButton = { TextButton(onClick = store::deleteCorruptCopies) { Text("Delete old copies") } },
+    )
 }
 
 /** The screen a [ScreenshotRoute] opens on top of the dashboard; `null` for the ones on the dashboard itself. */
