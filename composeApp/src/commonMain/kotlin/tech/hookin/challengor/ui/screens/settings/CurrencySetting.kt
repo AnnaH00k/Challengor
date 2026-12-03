@@ -22,15 +22,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.utils.AppCurrency
+import tech.hookin.challengor.ui.utils.rememberCurrency
 
 /** The currency that earnings of billable time are shown in, one for the whole app. */
 @Composable
 internal fun CurrencySetting() {
     val preferences = LocalAppContainer.current.preferences
-    val current = AppCurrency.of(preferences.currency.collectAsStateWithLifecycle().value)
+    val current = rememberCurrency()
     var picking by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -84,6 +84,7 @@ import tech.hookin.challengor.ui.utils.monthName
 import tech.hookin.challengor.ui.utils.monthShort
 import tech.hookin.challengor.ui.utils.short
 import tech.hookin.challengor.ui.utils.weekdayShort
+import tech.hookin.challengor.ui.utils.rememberCurrency
 import kotlin.math.ceil
 
 private const val MILLIS_PER_HOUR = 3_600_000L
@@ -115,6 +116,7 @@ fun TimeStatsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val stats = state.stats
+    val currency = rememberCurrency()
     var rangeOpen by remember { mutableStateOf(false) }
     // The challenge whose colour is being picked from its dot in the breakdown.
     var coloring by remember { mutableStateOf<StatsGroup?>(null) }
@@ -125,6 +127,9 @@ fun TimeStatsScreen(
     ) { padding ->
         ContentList(Modifier.padding(padding)) {
             item { PeriodSelector(stats.period, viewModel::setPeriod, onCustom = { rangeOpen = true }) }
+            if (state.hasBilling || state.billableFilter != BillableFilter.ALL) {
+                item(key = "billable-filter") { BillableFilterRow(state.billableFilter, viewModel::setBillableFilter) }
+            }
             item {
                 PeriodNavigator(
                     stats = stats,
@@ -143,6 +148,14 @@ fun TimeStatsScreen(
                     )
                     if (state.isRunning) {
                         Text("Includes the running timer", style = MaterialTheme.typography.labelSmall)
+                    }
+                    state.earnedCents?.let { cents ->
+                        Text(
+                            "Earned ${currency.format(cents)}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                     if (stats.bars.isNotEmpty()) {
                         BarChart(
@@ -167,6 +180,7 @@ fun TimeStatsScreen(
                             val isChallenge = state.isAllChallenges && group.id != NO_CHALLENGE_GROUP_ID
                             GroupRow(
                                 group = group,
+                                earned = state.earnedByGroup[group.id]?.let(currency::format),
                                 onClick = if (isChallenge) ({ onOpenChallengeStats(group.id) }) else null,
                                 onPickColor = if (isChallenge) ({ coloring = group }) else null,
                             )
@@ -181,6 +195,7 @@ fun TimeStatsScreen(
                     StatsCard {
                         stats.entries.forEach { entry ->
                             val label = state.entryLabels[entry.id]
+                                ?.let { if (entry.id in state.billableEntryIds) "$it · ${currency.short}" else it }
                             TimeEntryRow(
                                 entry = entry,
                                 enabled = entry.id in state.deletableEntryIds,
@@ -296,6 +311,30 @@ private fun PeriodSelector(selected: StatsPeriod?, onSelect: (StatsPeriod) -> Un
             icon = {},
             colors = segmentColors,
         ) { Text("Custom", style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) }
+    }
+}
+
+/** Clockify's "Billable" filter: all entries, only billable or only not billable ones. */
+@Composable
+private fun BillableFilterRow(selected: BillableFilter, onSelect: (BillableFilter) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val count = BillableFilter.entries.size
+    val segmentColors = SegmentedButtonDefaults.colors(
+        activeContainerColor = colors.primary,
+        activeContentColor = colors.onPrimary,
+        inactiveContainerColor = colors.background,
+        inactiveContentColor = colors.onBackground,
+    )
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        BillableFilter.entries.forEachIndexed { index, filter ->
+            SegmentedButton(
+                selected = filter == selected,
+                onClick = { onSelect(filter) },
+                shape = SegmentedButtonDefaults.itemShape(index, count),
+                icon = {},
+                colors = segmentColors,
+            ) { Text(filter.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false) }
+        }
     }
 }
 
@@ -472,7 +511,7 @@ private fun hoursMinutes(millis: Long): String {
 }
 
 @Composable
-private fun GroupRow(group: StatsGroup, onClick: (() -> Unit)?, onPickColor: (() -> Unit)? = null) {
+private fun GroupRow(group: StatsGroup, earned: String?, onClick: (() -> Unit)?, onPickColor: (() -> Unit)? = null) {
     val color = colorOf(group)
     Column(
         modifier = Modifier
@@ -493,6 +532,14 @@ private fun GroupRow(group: StatsGroup, onClick: (() -> Unit)?, onPickColor: (()
             Text(group.title, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(formatDuration(group.millis), fontWeight = FontWeight.SemiBold)
             Text("${(group.share * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
+        }
+        if (earned != null) {
+            Text(
+                earned,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.align(Alignment.End),
+            )
         }
         LinearProgressIndicator(
             progress = { group.share },

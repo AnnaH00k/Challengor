@@ -1,5 +1,14 @@
 package tech.hookin.challengor.ui.utils
 
+import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import tech.hookin.challengor.ui.LocalAppContainer
+
+/** The currency picked in Settings. */
+@Composable
+fun rememberCurrency(): AppCurrency =
+    AppCurrency.of(LocalAppContainer.current.preferences.currency.collectAsStateWithLifecycle().value)
+
 /**
  * The currencies earnings can be shown in, each written the way it is usually written:
  * "1.234,50 €", "$1,234.50", "£1,234.50", "CHF 1'234.50". One is picked for the whole app in Settings.

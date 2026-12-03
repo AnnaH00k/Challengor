@@ -20,6 +20,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import tech.hookin.challengor.domain.DateWindow
+import tech.hookin.challengor.domain.Earnings
 import tech.hookin.challengor.domain.RangePreset
 import tech.hookin.challengor.ui.navigation.DemoLaunch
 import tech.hookin.challengor.domain.StatsBar
@@ -51,8 +52,25 @@ data class TimeStatsUiState(
     val deletableEntryIds: Set<String> = emptySet(),
     /** The colour the user picked per challenge id (all challenges only); missing = automatic. */
     val pickedColors: Map<String, Int> = emptyMap(),
+    /** Which entries are shown: all, only billable or only not billable ones. */
+    val billableFilter: BillableFilter = BillableFilter.ALL,
+    /** The user bills some of the time shown here, so the filter and earnings are offered. */
+    val hasBilling: Boolean = false,
+    /** Earned in the range with the shown billable entries, in cents; `null` if none of them is billable. */
+    val earnedCents: Long? = null,
+    /** Earned per group of [stats] (challenge or task id), in cents; groups without earnings are missing. */
+    val earnedByGroup: Map<String, Long> = emptyMap(),
+    /** Ids of the shown entries that are billable. */
+    val billableEntryIds: Set<String> = emptySet(),
 ) {
     val isAllChallenges: Boolean get() = challengeId == null
+}
+
+/** Clockify's "Billable" filter of reports. */
+enum class BillableFilter(val label: String) {
+    ALL("All"),
+    BILLABLE("Billable"),
+    NOT_BILLABLE("Not billable"),
 }
 
 /** What the statistics cover: a [Period] around an anchor day, or a [Custom] range the user picked. */
@@ -86,10 +104,11 @@ class TimeStatsViewModel(
         },
     )
     private val now = MutableStateFlow(container.clock.nowMillis())
+    private val billableFilter = MutableStateFlow(BillableFilter.ALL)
 
     val uiState = uiStateOf(
-        combine(container.store.state, selection, now) { state, sel, time -> build(state, sel, time) },
-        build(container.store.current, selection.value, now.value),
+        combine(container.store.state, selection, now, billableFilter) { state, sel, time, filter -> build(state, sel, time, filter) },
+        build(container.store.current, selection.value, now.value, billableFilter.value),
         // Off screen (e.g. in the back stack) the per-second tick of a running timer recomputes nothing.
         WhileShown,
     )
@@ -160,8 +179,17 @@ class TimeStatsViewModel(
         container.challenges.deleteTimeEntry(entryId)
     }
 
-    private fun build(state: LocalState, sel: StatsSelection, time: Long): TimeStatsUiState =
-        state.timeStatsUiState(userId, challengeId, sel, container.clock.today(), time)
+    fun setBillableFilter(filter: BillableFilter) {
+        billableFilter.value = filter
+    }
+
+    /** Bills one entry or not, e.g. a call that shouldn't be charged. */
+    fun setEntryBillable(entryId: String, billable: Boolean) {
+        container.challenges.setEntryBillable(userId, entryId, billable)
+    }
+
+    private fun build(state: LocalState, sel: StatsSelection, time: Long, filter: BillableFilter): TimeStatsUiState =
+        state.timeStatsUiState(userId, challengeId, sel, container.clock.today(), time, filter)
 }
 
 /**
@@ -174,6 +202,7 @@ fun LocalState.timeStatsUiState(
     selection: StatsSelection,
     today: LocalDate,
     time: Long,
+    billableFilter: BillableFilter = BillableFilter.ALL,
 ): TimeStatsUiState {
     val state = this
     val mine = state.participations
@@ -199,7 +228,13 @@ fun LocalState.timeStatsUiState(
             description = it.description,
         )
     }?.takeIf(::counts)
-    val entries = state.timeEntries.filter { !it.deleted && counts(it) } + listOfNotNull(running)
+    val tracked = state.timeEntries.filter { !it.deleted && counts(it) } + listOfNotNull(running)
+    fun billable(entry: TimeEntry) = Earnings.isBillable(entry, mine[entry.participationId])
+    val entries = when (billableFilter) {
+        BillableFilter.ALL -> tracked
+        BillableFilter.BILLABLE -> tracked.filter(::billable)
+        BillableFilter.NOT_BILLABLE -> tracked.filterNot(::billable)
+    }
 
     val challengeColors = state.challengeColorsOf(userId)
     val taskOrder = tasks.values
@@ -226,6 +261,14 @@ fun LocalState.timeStatsUiState(
         is StatsSelection.Custom ->
             TimeStatsCalculator.calculateRange(entries, selection.range, ::keyOf, colorOrder, colorIndex)
     }
+    // Each entry at the rate of its own day, so a raise inside the range is counted right.
+    val billableInRange = entries.filter { it.date in stats.range && billable(it) }
+    val earnedByGroup = HashMap<String, Long>()
+    for (entry in billableInRange) {
+        val key = keyOf(entry) ?: continue
+        val cents = Earnings.earnedCents(entry, mine[entry.participationId])
+        earnedByGroup[key.id] = (earnedByGroup[key.id] ?: 0L) + cents
+    }
     return TimeStatsUiState(
         today = today,
         challengeId = challengeId,
@@ -245,6 +288,11 @@ fun LocalState.timeStatsUiState(
         deletableEntryIds = stats.entries
             .filter { it.id != RUNNING_ENTRY_ID && state.canDeleteTimeEntry(it, userId, time) }
             .mapTo(HashSet()) { it.id },
+        billableFilter = billableFilter,
+        hasBilling = mine.values.any { it.billable } || tracked.any { billable(it) },
+        earnedCents = if (billableInRange.isEmpty()) null else earnedByGroup.values.sum(),
+        earnedByGroup = earnedByGroup.filterValues { it > 0 },
+        billableEntryIds = stats.entries.filter(::billable).mapTo(HashSet()) { it.id },
     )
 }
 

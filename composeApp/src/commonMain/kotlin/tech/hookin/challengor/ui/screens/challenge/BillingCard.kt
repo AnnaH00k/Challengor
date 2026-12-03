@@ -32,23 +32,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.CalendarBlank
 import com.adamglin.phosphoricons.regular.X
 import kotlinx.datetime.LocalDate
-import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.screens.calendar.DatePickDialog
 import tech.hookin.challengor.ui.theme.OnCard
 import tech.hookin.challengor.ui.theme.neumorphic
 import tech.hookin.challengor.ui.utils.AppCurrency
 import tech.hookin.challengor.ui.utils.long
-
-/** The currency picked in Settings. */
-@Composable
-internal fun rememberCurrency(): AppCurrency =
-    AppCurrency.of(LocalAppContainer.current.preferences.currency.collectAsStateWithLifecycle().value)
+import tech.hookin.challengor.ui.utils.rememberCurrency
 
 /**
  * Billing of the viewer's time on a challenge, Clockify-style: a "Billable" switch, the hourly rate and

@@ -1,7 +1,12 @@
 package tech.hookin.challengor.data
 
 import kotlinx.datetime.LocalDate
+import tech.hookin.challengor.domain.DateWindow
 import tech.hookin.challengor.domain.Earnings
+import tech.hookin.challengor.domain.StatsPeriod
+import tech.hookin.challengor.ui.screens.stats.BillableFilter
+import tech.hookin.challengor.ui.screens.stats.StatsSelection
+import tech.hookin.challengor.ui.screens.stats.timeStatsUiState
 import tech.hookin.challengor.model.HourlyRate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,6 +51,47 @@ class BillingRatesTest {
         repo.setBillable(anna.id, project.id, false)
         assertFalse(participation.billable)
         assertEquals(listOf(HourlyRate(null, 1700)), participation.rates)
+    }
+
+    @Test
+    fun reportsShowEarningsAtTheRateOfEachDay() {
+        repo.setRate(anna.id, project.id, 1700, from = null)
+        repo.setRate(anna.id, project.id, 1900, from = raiseDay)
+        clock.date = LocalDate(2026, 3, 31)
+        val pools = assertNotNull(repo.taskForDescription(participation.id, "Pools"))
+        val hour = 3_600_000L
+        // Two hours before the raise, one after, and one hour switched off.
+        repo.addManualEntry(anna.id, participation.id, pools, LocalDate(2026, 2, 27), 0, 2 * hour)
+        repo.addManualEntry(anna.id, participation.id, pools, LocalDate(2026, 3, 2), 0, hour)
+        val free = assertNotNull(repo.addManualEntry(anna.id, participation.id, pools, LocalDate(2026, 3, 3), 0, hour))
+        repo.setEntryBillable(anna.id, free.id, false)
+        // Time without a project is never billed.
+        repo.addManualEntry(anna.id, null, null, LocalDate(2026, 3, 4), 0, hour, description = "Emails")
+
+        val range = StatsSelection.Custom(DateWindow(LocalDate(2026, 2, 1), LocalDate(2026, 3, 31)))
+        fun report(filter: BillableFilter) =
+            state.timeStatsUiState(anna.id, null, range, clock.today(), clock.nowMillis(), filter)
+
+        val all = report(BillableFilter.ALL)
+        assertTrue(all.hasBilling)
+        assertEquals(5 * hour, all.stats.total)
+        assertEquals(2 * 1700L + 1900L, all.earnedCents)
+        assertEquals(2 * 1700L + 1900L, all.earnedByGroup[project.id])
+
+        val billable = report(BillableFilter.BILLABLE)
+        assertEquals(3 * hour, billable.stats.total)
+        assertEquals(2 * 1700L + 1900L, billable.earnedCents)
+
+        val notBillable = report(BillableFilter.NOT_BILLABLE)
+        assertEquals(2 * hour, notBillable.stats.total)
+        assertNull(notBillable.earnedCents)
+
+        // Only March: just the hour after the raise.
+        val march = state.timeStatsUiState(
+            anna.id, project.id, StatsSelection.Period(StatsPeriod.MONTH, raiseDay), clock.today(), clock.nowMillis(), BillableFilter.BILLABLE,
+        )
+        assertEquals(1900L, march.earnedCents)
+        assertEquals(1900L, march.earnedByGroup[pools])
     }
 
     @Test
