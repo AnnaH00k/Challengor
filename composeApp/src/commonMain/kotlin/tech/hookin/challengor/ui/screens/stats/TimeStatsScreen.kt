@@ -47,9 +47,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adamglin.PhosphorIcons
@@ -87,6 +91,9 @@ private const val MILLIS_PER_QUARTER_HOUR = 900_000L
 
 /** The narrowest a bar's slot gets, so its hours fit above it. */
 private val MIN_BAR_SLOT = 56.dp
+
+/** Above this many bars, the chart is squeezed to fit, without hours above the bars. */
+private const val MAX_ROOMY_BARS = 12
 
 private val StatsPeriod.label: String
     get() = when (this) {
@@ -323,8 +330,10 @@ private fun PeriodNavigator(stats: TimeStats, showToday: Boolean, onShift: (Int)
 }
 
 /**
- * Stacked bars per day (week, month) or per month (year), each with its hours above and its date
- * below; tap a bar to open it. Bars keep a minimum width, so with many of them the chart scrolls sideways.
+ * Stacked bars per day (week, month) or per month (year); tap a bar to open it.
+ * Up to [MAX_ROOMY_BARS] bars each get their hours above and their date below, with a minimum width
+ * (scrolling sideways if needed). More bars (a month) are squeezed to fit, without hours and with a
+ * slanted date under every 6th bar.
  */
 @Composable
 private fun BarChart(stats: TimeStats, onSelect: (StatsBar) -> Unit, modifier: Modifier = Modifier) {
@@ -337,17 +346,19 @@ private fun BarChart(stats: TimeStats, onSelect: (StatsBar) -> Unit, modifier: M
     val scale = if (maxMillis <= 0) MILLIS_PER_HOUR else (ceil(maxMillis.toDouble() / step) * step).toLong()
     val grid = MaterialTheme.colorScheme.outlineVariant
     val track = grid.copy(alpha = 0.3f)
+    val compact = bars.size > MAX_ROOMY_BARS
 
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(formatDuration(scale), style = MaterialTheme.typography.labelSmall)
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val slot = maxOf(MIN_BAR_SLOT, maxWidth / bars.size)
+        // Room on the left for the first slanted date.
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(start = if (compact) 32.dp else 0.dp)) {
+            val slot = if (compact) maxWidth / bars.size else maxOf(MIN_BAR_SLOT, maxWidth / bars.size)
             val chartWidth = slot * bars.size
             Column(
                 modifier = Modifier.horizontalScroll(rememberScrollState()).width(chartWidth),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Row {
+                if (!compact) Row {
                     bars.forEach { bar ->
                         Text(
                             hoursMinutes(bar.total),
@@ -394,7 +405,9 @@ private fun BarChart(stats: TimeStats, onSelect: (StatsBar) -> Unit, modifier: M
                         }
                     }
                 }
-                Row {
+                if (compact) {
+                    SlantedLabels(bars, stats.bucket, slot, chartWidth)
+                } else Row {
                     bars.forEach { bar ->
                         val date = bar.range.start
                         val text = if (stats.bucket == StatsBucket.MONTH) {
@@ -412,6 +425,39 @@ private fun BarChart(stats: TimeStats, onSelect: (StatsBar) -> Unit, modifier: M
                     }
                 }
             }
+        }
+    }
+}
+
+/** Dates under every 6th bar, slanting down to the left from the middle of their bar. */
+@Composable
+private fun SlantedLabels(bars: List<StatsBar>, bucket: StatsBucket, slot: Dp, width: Dp) {
+    Box(modifier = Modifier.width(width).height(64.dp)) {
+        bars.forEachIndexed { i, bar ->
+            if (i % 6 != 0) return@forEachIndexed
+            val date = bar.range.start
+            val text = if (bucket == StatsBucket.MONTH) {
+                "${monthShort(date.month.ordinal + 1)} ${date.year}"
+            } else {
+                "${date.weekdayShort()}, ${date.short()}"
+            }
+            Text(
+                text,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.layout { measurable, _ ->
+                    val placeable = measurable.measure(Constraints())
+                    val center = ((slot * i) + slot / 2).roundToPx()
+                    layout(0, 0) {
+                        // The text's right end sits under the bar; it turns around that point.
+                        placeable.placeWithLayer(center - placeable.width, 4.dp.roundToPx()) {
+                            rotationZ = -45f
+                            transformOrigin = TransformOrigin(1f, 0f)
+                        }
+                    }
+                },
+            )
         }
     }
 }
