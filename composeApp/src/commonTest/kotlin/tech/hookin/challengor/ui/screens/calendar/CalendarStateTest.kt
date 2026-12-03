@@ -2,9 +2,12 @@ package tech.hookin.challengor.ui.screens.calendar
 
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import tech.hookin.challengor.data.CalendarRepository
+import tech.hookin.challengor.data.EventInput
 import tech.hookin.challengor.data.FakeClock
 import tech.hookin.challengor.data.testContainer
 import tech.hookin.challengor.domain.ChallengeDraft
@@ -13,8 +16,11 @@ import tech.hookin.challengor.model.Timing
 import tech.hookin.challengor.ui.screens.today.todayUiState
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 
 class CalendarStateTest {
     private val clock = FakeClock(LocalDate(2026, 11, 30)) // a Monday
@@ -207,5 +213,43 @@ class CalendarStateTest {
         )
         assertTrue(timed.hasTimeOfDay)
         assertEquals(listOf(typed.id), state().trackedOn(today).map { it.entry.id })
+    }
+
+    @Test
+    fun trackedTimeOfTheLinkedTaskCoversThePlannedEvent() {
+        val today = clock.today()
+        val midnight = today.toEpochDays() * 24 * hour
+        val minute = 60_000L
+        val tasks = app.store.current.calendarTasksOn(anna.id, today, today)
+        val run = tasks.first { it.title == "Run 5 km" }
+        val stretch = tasks.first { it.title == "Stretch" }
+        // Running is planned 09:00–10:00.
+        val calendar = CalendarRepository(app.store, clock) { TimeZone.UTC }
+        assertNotNull(calendar.scheduleTask(anna.id, run.participation.id, run.dayTask.task.id, today, LocalTime(9, 0), 60.minutes))
+        clock.advanceMillis(9 * hour + 30 * minute) // 09:30
+        // 09:00–09:15 running, 09:15–09:30 stretching, and running again from 09:30 with the timer.
+        assertNotNull(app.challenges.addManualEntry(anna.id, run.participation.id, run.dayTask.task.id, today, midnight + 9 * hour, 15 * minute))
+        assertNotNull(app.challenges.addManualEntry(anna.id, stretch.participation.id, stretch.dayTask.task.id, today, midnight + 9 * hour + 15 * minute, 15 * minute))
+        assertTrue(app.challenges.startTimer(run.participation.id, run.dayTask.task.id, today))
+        clock.advanceMillis(15 * minute) // 09:45
+
+        val state = app.store.current.calendarUiState(anna.id, today, CalendarMode.DAY, today, TimeZone.UTC, clock.nowMillis())
+        val planned = state.occurrencesOn(today).single()
+
+        val now = assertNotNull(state.coverageOf(planned, clock.nowMillis()))
+        assertEquals(0.5, now.share, 1e-3, "stretching doesn't count, the running timer counts up to now")
+        assertEquals(2, now.spans.size)
+        val later = assertNotNull(state.coverageOf(planned, clock.nowMillis() + 15 * minute))
+        assertEquals(0.75, later.share, 1e-3, "the timer keeps filling the event")
+        assertFalse(later.hit, "not yet 80 %")
+    }
+
+    @Test
+    fun eventsWithoutATaskHaveNoCoverage() {
+        val today = clock.today()
+        val calendar = CalendarRepository(app.store, clock) { TimeZone.UTC }
+        assertNotNull(calendar.create(anna.id, EventInput(title = "Dentist", date = today)))
+        val state = app.store.current.calendarUiState(anna.id, today, CalendarMode.DAY, today, TimeZone.UTC, clock.nowMillis())
+        assertNull(state.coverageOf(state.occurrencesOn(today).single(), clock.nowMillis()))
     }
 }

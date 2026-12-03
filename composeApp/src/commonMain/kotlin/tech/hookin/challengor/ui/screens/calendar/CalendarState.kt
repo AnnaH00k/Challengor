@@ -17,6 +17,9 @@ import tech.hookin.challengor.data.canDeleteTimeEntry
 import tech.hookin.challengor.data.canEditTimeEntry
 import tech.hookin.challengor.data.runningTimerOf
 import tech.hookin.challengor.data.timeEntriesOfUser
+import tech.hookin.challengor.domain.Coverage
+import tech.hookin.challengor.domain.TimeSpan
+import tech.hookin.challengor.domain.coverage
 import tech.hookin.challengor.domain.dayBounds
 import tech.hookin.challengor.model.TimeEntry
 import tech.hookin.challengor.ui.screens.stats.NO_CHALLENGE_TITLE
@@ -140,6 +143,18 @@ data class CalendarUiState(
     fun trackedMillisOn(date: LocalDate): Long = trackedMillisByDate[date] ?: 0L
 
     fun occurrencesOn(date: LocalDate): List<EventOccurrence> = occurrences.filter { it.covers(date) }
+
+    /**
+     * How much of a timed event linked to a task the time tracked for that task covered, the running
+     * timer up to [nowMillis]; `null` for all-day events and events without a task.
+     */
+    fun coverageOf(occurrence: EventOccurrence, nowMillis: Long): Coverage? {
+        val link = occurrence.event.link?.takeUnless { occurrence.allDay } ?: return null
+        val spans = tracked
+            .filter { it.entry.participationId == link.participationId && it.entry.taskTemplateId == link.taskTemplateId }
+            .map { TimeSpan(it.startMillis, it.endMillis(nowMillis)) }
+        return coverage(occurrence.start.toEpochMilliseconds(), occurrence.end.toEpochMilliseconds(), spans)
+    }
 
     fun tasksOn(date: LocalDate): List<CalendarTask> = tasksByDate[date].orEmpty()
 

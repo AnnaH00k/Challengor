@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,11 +44,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
@@ -71,9 +78,12 @@ import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
-import tech.hookin.challengor.domain.DragTarget
+import tech.hookin.challengor.domain.Coverage
+import tech.hookin.challengor.domain.Edge
 import tech.hookin.challengor.domain.EventOccurrence
+import tech.hookin.challengor.domain.MinuteSpan
 import tech.hookin.challengor.domain.dragTarget
+import tech.hookin.challengor.domain.resizeTarget
 import tech.hookin.challengor.domain.dayBounds
 import tech.hookin.challengor.domain.layoutLanes
 import tech.hookin.challengor.ui.theme.ChallengorColors
@@ -95,23 +105,28 @@ internal class CalendarActions(
     val onOpenTracked: (TrackedBlock) -> Unit = {},
     /** A planned event was dragged: its repeat shown starting at `from` should start at `to`. */
     val onMoveEvent: (EventOccurrence, from: LocalDateTime, to: LocalDateTime) -> Unit = { _, _, _ -> },
+    /** An edge of a planned event was dragged: its repeat shown starting at `from` should run from `start` to `end`. */
+    val onResizeEvent: (EventOccurrence, from: LocalDateTime, start: LocalDateTime, end: LocalDateTime) -> Unit = { _, _, _, _ -> },
     /** Tracked time was dragged to start at `startedAt`, `dayOffset` days later (earlier if negative). */
     val onMoveTracked: (TrackedBlock, startedAt: Long, dayOffset: Int) -> Unit = { _, _, _ -> },
+    /** An edge of tracked time was dragged: it should run from `startedAt` to `endedAt`. */
+    val onResizeTracked: (TrackedBlock, startedAt: Long, endedAt: Long) -> Unit = { _, _, _ -> },
     /** Copies an event, once, to start at `start`. */
     val onDuplicateEvent: (EventOccurrence, start: LocalDateTime) -> Unit = { _, _ -> },
-    /** Asks for a day to copy an event to, at the same time. */
-    val onPickDuplicateDay: (EventOccurrence) -> Unit = {},
+    /** Gives an event a colour of [EventPalette] (`null` = the default). */
+    val onSetEventColor: (EventOccurrence, colorIndex: Int?) -> Unit = { _, _ -> },
     /** Opens an event's form right away. */
     val onEditEvent: (EventOccurrence) -> Unit = {},
 )
 
-/** Where a dragged block would land, shown as a translucent block with its day and time. */
-private data class DropPreview(val date: LocalDate, val dayIndex: Int, val startMinute: Int, val lengthMinutes: Int, val color: Color)
+/** Where a dragged block (or edge) would land, shown as a translucent block with its day, times and length. */
+private data class DropPreview(val date: LocalDate, val dayIndex: Int, val span: MinuteSpan, val color: Color)
 
 /**
  * The day or week view: day headers (week only), the all-day strip with all-day events and one task
  * count badge per day, and a scrolling 24-hour grid with timed events side by side where they overlap.
- * Timed events and tracked time that can still be changed move by long-pressing and dragging them.
+ * Timed events and tracked time that can still be changed move by dragging them (a finger holds them
+ * briefly first) and change length by dragging their top or bottom edge.
  */
 @Composable
 internal fun TimeGrid(
@@ -154,11 +169,11 @@ internal fun TimeGrid(
 
 @Composable
 private fun DropPreviewBlock(preview: DropPreview, modifier: Modifier = Modifier) {
-    val time = LocalTime(preview.startMinute / 60, preview.startMinute % 60)
+    val span = preview.span
     Box(
         modifier = modifier
-            .offset(y = HourHeight * preview.startMinute / 60)
-            .height(HourHeight * maxOf(preview.lengthMinutes, MIN_BLOCK_MINUTES) / 60)
+            .offset(y = HourHeight * span.startMinute / 60)
+            .height(HourHeight * maxOf(span.lengthMinutes, MIN_BLOCK_MINUTES) / 60)
             .padding(1.dp)
             .clip(RoundedCornerShape(4.dp))
             .background(preview.color.copy(alpha = 0.35f))
@@ -166,11 +181,12 @@ private fun DropPreviewBlock(preview: DropPreview, modifier: Modifier = Modifier
             .padding(horizontal = 4.dp, vertical = 2.dp),
     ) {
         Text(
-            "${preview.date.weekdayShort()} ${time.hhmm()}",
+            "${preview.date.weekdayShort()} ${span.timesLabel()}",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 1,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -324,15 +340,52 @@ private class Tracked(val block: TrackedBlock, val startMinute: Int, val endMinu
 /** Minutes after the day's midnight in wall-clock time, so DST days still fit the 24-hour grid. */
 private fun minuteOfDay(instant: Instant, dayStart: Instant, dayEnd: Instant, timeZone: TimeZone): Int = when {
     instant <= dayStart -> 0
-    instant >= dayEnd -> 24 * 60
+    instant >= dayEnd -> MINUTES_PER_DAY
     else -> instant.toLocalDateTime(timeZone).let { it.hour * 60 + it.minute }
 }
 
 private const val MIN_BLOCK_MINUTES = 20
 
+private const val MINUTES_PER_DAY = 24 * 60
+
 /**
- * Long-press-and-drag for the blocks of one day column ([dayIndex] of [days]): shows where a block would
- * land while it is dragged, and reports the drop in local times.
+ * How long a finger rests on a block before it can be dragged: short, but not instant, because a finger
+ * that moves right away scrolls the grid. A mouse or pen drags at once.
+ */
+private const val TOUCH_HOLD_MILLIS = 200L
+
+/** How tall the top and bottom edges of a block are that resize it. */
+private val EdgeZone = 8.dp
+
+/** The resizing edges of a block [blockHeight] tall: thinner on short blocks, so their middle still moves them. */
+private fun edgeZoneOf(blockHeight: Dp): Dp = minOf(EdgeZone, blockHeight / 4)
+
+/** "14:30 – 16:00 · 1 h 30 min"; the end of the day reads 24:00. */
+private fun MinuteSpan.timesLabel(): String =
+    "${clockText(startMinute)} – ${clockText(endMinute)} · ${formatDuration(lengthMinutes * 60_000L)}"
+
+private fun clockText(minute: Int): String =
+    "${(minute / 60).toString().padStart(2, '0')}:${(minute % 60).toString().padStart(2, '0')}"
+
+/** The local time [minute] minutes after [date]'s midnight; a whole day's minutes are the next midnight. */
+private fun localAt(date: LocalDate, minute: Int): LocalDateTime =
+    LocalDateTime(date.plus(minute / MINUTES_PER_DAY, DateTimeUnit.DAY), LocalTime(minute % MINUTES_PER_DAY / 60, minute % 60))
+
+private fun millisAt(date: LocalDate, minute: Int, timeZone: TimeZone): Long =
+    localAt(date, minute).toInstant(timeZone).toEpochMilliseconds()
+
+/** Whether a press at [y] on a block [height] tall is on this edge, [zone] tall. */
+private fun Edge.isAt(y: Float, height: Float, zone: Float): Boolean = when (this) {
+    Edge.TOP -> y < zone
+    Edge.BOTTOM -> y > height - zone
+}
+
+/** Where a dragged block lands: [dayOffset] columns away, at [span]. */
+private data class Landing(val dayOffset: Int, val span: MinuteSpan)
+
+/**
+ * Dragging the blocks of one day column ([dayIndex] of [days]) or their top and bottom edges: shows
+ * where a block would land while it is dragged, and reports the result in local times.
  */
 private class ColumnDrag(
     private val date: LocalDate,
@@ -343,74 +396,102 @@ private class ColumnDrag(
     private val onPreview: (DropPreview?) -> Unit,
 ) {
     /**
-     * All touch handling of a block shown from [startMinute] to [endMinute], in one place so a gesture is
-     * only ever one thing: a quick tap calls [onTap]; a long press let go without moving calls [onHold];
-     * a long press then drag shows where it lands and calls [onDrop] with the local start it was shown at
-     * and the one it landed on (not when it lands where it was). Moving before the long press is left to
-     * the scrolling grid. Replaces the block's `clickable`, so a drag can't also open the block.
+     * All pointer handling of a block shown at [span], in one place so a gesture is only ever one thing:
+     * a click or quick tap calls [onTap]; a drag moves the block and calls [onDrop] with the local start
+     * it was shown at and the one it landed on; a drag that starts on one of its [edges] ([edgeZonePx]
+     * tall) moves just that end and calls [onResize]. Nothing is called when it lands where it was.
+     *
+     * A mouse or pen drags as soon as it moves, and its right button calls [onHold]. A finger first rests
+     * on the block for [TOUCH_HOLD_MILLIS] (moving sooner is left to the scrolling grid), and calls
+     * [onHold] when it is let go without moving. Replaces the block's `clickable`, so a drag can't also
+     * open the block.
      */
     fun modifier(
         key: String,
-        startMinute: Int,
-        endMinute: Int,
+        span: MinuteSpan,
         color: Color,
+        edges: Set<Edge>,
+        edgeZonePx: Float,
         onTap: () -> Unit,
         onDrop: (from: LocalDateTime, to: LocalDateTime) -> Unit,
+        onResize: (Edge, MinuteSpan) -> Unit,
         onHold: () -> Unit,
     ): Modifier = Modifier
         .semantics { onClick { onTap(); true } }
-        .pointerInput(key, startMinute, endMinute, color, dayIndex, days.size, hourHeightPx, columnWidthPx) {
-            val length = endMinute - startMinute
-            fun targetAfter(moved: Offset) =
-                dragTarget(startMinute, length, dayIndex, days.size, moved.x, moved.y, hourHeightPx, columnWidthPx)
-            fun show(target: DragTarget) {
-                val index = dayIndex + target.dayOffset
-                onPreview(DropPreview(days[index], index, target.startMinute, length, color))
+        .pointerInput(key, span, color, edges, edgeZonePx, dayIndex, days.size, hourHeightPx, columnWidthPx) {
+            fun landingAfter(edge: Edge?, moved: Offset): Landing = if (edge == null) {
+                val target = dragTarget(span.startMinute, span.lengthMinutes, dayIndex, days.size, moved.x, moved.y, hourHeightPx, columnWidthPx)
+                Landing(target.dayOffset, MinuteSpan(target.startMinute, target.startMinute + span.lengthMinutes))
+            } else {
+                Landing(0, resizeTarget(span.startMinute, span.endMinute, edge, moved.y, hourHeightPx))
+            }
+
+            fun show(landing: Landing) {
+                val index = dayIndex + landing.dayOffset
+                onPreview(DropPreview(days[index], index, landing.span, color))
+            }
+
+            // From here on the block (or its edge) follows the pointer until it is let go.
+            suspend fun AwaitPointerEventScope.follow(down: PointerInputChange, edge: Edge?, alreadyMoved: Offset, canHold: Boolean) {
+                var moved = alreadyMoved
+                show(landingAfter(edge, moved))
+                while (true) {
+                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                    if (change == null || !change.pressed) {
+                        change?.consume()
+                        break
+                    }
+                    moved += change.positionChange()
+                    change.consume()
+                    show(landingAfter(edge, moved))
+                }
+                onPreview(null)
+                val landed = landingAfter(edge, moved)
+                when {
+                    canHold && moved.getDistance() < viewConfiguration.touchSlop -> onHold()
+                    landed == Landing(0, span) -> Unit
+                    edge == null -> onDrop(localAt(date, span.startMinute), localAt(date.plus(landed.dayOffset, DateTimeUnit.DAY), landed.span.startMinute))
+                    else -> onResize(edge, landed.span)
+                }
             }
 
             awaitEachGesture {
                 val down = awaitFirstDown()
-                val press = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { awaitShortPress(down) }
-                when (press) {
-                    ShortPress.TAP -> onTap()
-                    ShortPress.MOVED -> Unit
-                    null -> {
-                        // Held long enough: from here on the block follows the pointer until it is let go.
-                        var moved = Offset.Zero
-                        show(targetAfter(moved))
-                        while (true) {
-                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
-                            if (change == null || !change.pressed) {
-                                change?.consume()
-                                break
-                            }
-                            moved += change.positionChange()
-                            change.consume()
-                            show(targetAfter(moved))
+                if (currentEvent.buttons.isSecondaryPressed) {
+                    down.consume()
+                    onHold()
+                    return@awaitEachGesture
+                }
+                val edge = edges.firstOrNull { it.isAt(down.position.y, size.height.toFloat(), edgeZonePx) }
+                if (down.type == PointerType.Mouse || down.type == PointerType.Stylus) {
+                    if (awaitShortPress(down) == ShortPress.TAP) {
+                        onTap()
+                    } else {
+                        // Moved past the slop: claim the move, so the grid doesn't scroll instead.
+                        val moving = currentEvent.changes.firstOrNull { it.id == down.id && it.pressed && !it.isConsumed }
+                        if (moving != null) {
+                            moving.consume()
+                            follow(down, edge, moving.position - down.position, canHold = false)
                         }
-                        onPreview(null)
-                        val landed = targetAfter(moved)
-                        when {
-                            moved.getDistance() < viewConfiguration.touchSlop -> onHold()
-                            landed != DragTarget(0, startMinute) ->
-                                onDrop(localStart(0, startMinute), localStart(landed.dayOffset, landed.startMinute))
-                        }
+                    }
+                } else {
+                    when (withTimeoutOrNull(TOUCH_HOLD_MILLIS) { awaitShortPress(down) }) {
+                        ShortPress.TAP -> onTap()
+                        ShortPress.MOVED -> Unit
+                        null -> follow(down, edge, Offset.Zero, canHold = true)
                     }
                 }
             }
         }
-
-    private fun localStart(dayOffset: Int, minute: Int) =
-        LocalDateTime(date.plus(dayOffset, DateTimeUnit.DAY), LocalTime(minute / 60, minute % 60))
 }
 
-/** How a press on a block ended before it became a long press. */
+/** How a press on a block ended before it became a hold. */
 private enum class ShortPress { TAP, MOVED }
 
 /**
  * Waits until the press of [down] is let go ([ShortPress.TAP], the up is consumed so the grid below
  * doesn't also create an event) or moves past the touch slop or is taken by another gesture such as
- * scrolling ([ShortPress.MOVED]). Runs until the caller's long-press timeout cuts it off.
+ * scrolling ([ShortPress.MOVED]). For touch, runs until the caller's hold timeout cuts it off.
  */
 private suspend fun AwaitPointerEventScope.awaitShortPress(down: PointerInputChange): ShortPress {
     while (true) {
@@ -429,7 +510,7 @@ private suspend fun AwaitPointerEventScope.awaitShortPress(down: PointerInputCha
 private fun movedStart(startMillis: Long, from: LocalDateTime, to: LocalDateTime, timeZone: TimeZone): Long =
     startMillis + (to.toInstant(timeZone) - from.toInstant(timeZone)).inWholeMilliseconds
 
-/** The menu of a long-pressed event: copy it to the next day or a picked one, or edit it. */
+/** The menu of a held or right-clicked event: copy it (it shows beside itself), give it a colour, or edit it. */
 @Composable
 private fun EventMenu(
     occurrence: EventOccurrence,
@@ -444,18 +525,72 @@ private fun EventMenu(
     }
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         DropdownMenuItem(
-            text = { Text("Duplicate to tomorrow") },
-            onClick = {
-                choose {
-                    val start = occurrence.start.toLocalDateTime(timeZone)
-                    actions.onDuplicateEvent(occurrence, LocalDateTime(start.date.plus(1, DateTimeUnit.DAY), start.time))
-                }
-            },
+            text = { Text("Duplicate") },
+            onClick = { choose { actions.onDuplicateEvent(occurrence, occurrence.start.toLocalDateTime(timeZone)) } },
         )
-        DropdownMenuItem(text = { Text("Duplicate…") }, onClick = { choose { actions.onPickDuplicateDay(occurrence) } })
+        MenuColorRow(selected = occurrence.event.colorIndex, onSelect = { index -> choose { actions.onSetEventColor(occurrence, index) } })
         DropdownMenuItem(text = { Text("Edit") }, onClick = { choose { actions.onEditEvent(occurrence) } })
     }
 }
+
+/** The event colours as dots, the default first; picking one applies it right away. */
+@Composable
+private fun MenuColorRow(selected: Int?, onSelect: (Int?) -> Unit) {
+    val options: List<Int?> = listOf(null) + EventPalette.indices
+    Row(
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        options.forEach { index ->
+            val (color, _) = eventColors(index)
+            val label = if (index == null) "Default colour" else "Colour ${index + 1}"
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(color)
+                    .border(if (index == selected) 3.dp else 0.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
+                    .clickable(onClickLabel = label) { onSelect(index) }
+                    .semantics { contentDescription = label },
+            )
+        }
+    }
+}
+
+/**
+ * A block's place in its day column with its pointer handling: [gestures], or without them a plain
+ * click on [onClick]. Its resizable [edges] show the resize pointer, [edgeZone] tall.
+ */
+@Composable
+private fun BlockFrame(
+    gestures: Modifier?,
+    onClick: () -> Unit,
+    edges: Set<Edge>,
+    edgeZone: Dp,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    Box(modifier = modifier.padding(1.dp).then(gestures ?: Modifier.clip(BlockShape).clickable(onClick = onClick))) {
+        content()
+        if (gestures != null) {
+            edges.forEach { edge ->
+                Box(
+                    Modifier
+                        .align(if (edge == Edge.TOP) Alignment.TopCenter else Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(edgeZone)
+                        .pointerHoverIcon(ResizeCursor),
+                )
+            }
+        }
+    }
+}
+
+private val BlockShape = RoundedCornerShape(4.dp)
+
+/** The glow of a planned event whose time was mostly spent on it. */
+private val HitGlow = Color(0xFFFFD54F)
 
 @Composable
 private fun DayColumn(
@@ -488,7 +623,10 @@ private fun DayColumn(
     val currentActions by rememberUpdatedState(actions)
     // The event whose long-press menu is open, by occurrence key.
     var menuFor by remember { mutableStateOf<String?>(null) }
-    val hourHeightPx = with(LocalDensity.current) { HourHeight.toPx() }
+    val density = LocalDensity.current
+    val hourHeightPx = with(density) { HourHeight.toPx() }
+    val dayStartMillis = dayStart.toEpochMilliseconds()
+    val dayEndMillis = dayEnd.toEpochMilliseconds()
 
     BoxWithConstraints(
         modifier = modifier
@@ -509,13 +647,41 @@ private fun DayColumn(
             val placement = lanes[index]
             val width: Dp = columnWidth / placement.lanes
             val minutes = maxOf(block.endMinute - block.startMinute, MIN_BLOCK_MINUTES)
+            val height = HourHeight * minutes / 60
             val occurrence = block.occurrence
             val linkedDone = occurrence.event.link?.let { link -> tasksOfDay.find { it.link == link }?.isComplete } == true
-            Box(
+            // Only the real start and end can be dragged, not where a long event is cut off at midnight.
+            val edges = setOfNotNull(Edge.TOP.takeIf { occurrence.firstDay == date }, Edge.BOTTOM.takeIf { occurrence.lastDay == date })
+            val edgeZone = edgeZoneOf(height)
+            val coverage = state.coverageOf(occurrence, nowMillis)
+            BlockFrame(
+                gestures = drag.modifier(
+                    key = occurrence.key,
+                    span = MinuteSpan(block.startMinute, block.endMinute),
+                    color = eventColors(occurrence.event.colorIndex).first,
+                    edges = edges,
+                    edgeZonePx = with(density) { edgeZone.toPx() },
+                    onTap = { currentActions.onOpenEvent(occurrence) },
+                    onDrop = { from, to -> currentActions.onMoveEvent(occurrence, from, to) },
+                    onResize = { edge, resized ->
+                        val start = occurrence.start.toLocalDateTime(zone)
+                        val end = occurrence.end.toLocalDateTime(zone)
+                        currentActions.onResizeEvent(
+                            occurrence,
+                            start,
+                            if (edge == Edge.TOP) localAt(date, resized.startMinute) else start,
+                            if (edge == Edge.BOTTOM) localAt(date, resized.endMinute) else end,
+                        )
+                    },
+                    onHold = { menuFor = occurrence.key },
+                ),
+                onClick = { currentActions.onOpenEvent(occurrence) },
+                edges = edges,
+                edgeZone = edgeZone,
                 modifier = Modifier
                     .offset(x = width * placement.lane, y = HourHeight * block.startMinute / 60)
                     .width(width)
-                    .height(HourHeight * minutes / 60),
+                    .height(height),
             ) {
                 EventBlock(
                     occurrence = occurrence,
@@ -523,16 +689,11 @@ private fun DayColumn(
                     compact = compact,
                     showTime = minutes >= 45,
                     timeZone = zone,
-                    onClick = { currentActions.onOpenEvent(occurrence) },
-                    gestures = drag.modifier(
-                        key = occurrence.key,
-                        startMinute = block.startMinute,
-                        endMinute = block.endMinute,
-                        color = eventColors(occurrence.event.colorIndex).first,
-                        onTap = { currentActions.onOpenEvent(occurrence) },
-                        onDrop = { from, to -> currentActions.onMoveEvent(occurrence, from, to) },
-                        onHold = { menuFor = occurrence.key },
-                    ),
+                    coverage = coverage,
+                    coveredParts = coverage?.partsOf(
+                        maxOf(occurrence.start.toEpochMilliseconds(), dayStartMillis),
+                        minOf(occurrence.end.toEpochMilliseconds(), dayEndMillis),
+                    ).orEmpty(),
                     modifier = Modifier.fillMaxSize(),
                 )
                 EventMenu(
@@ -548,32 +709,50 @@ private fun DayColumn(
             val placement = lanes[blocks.size + index]
             val width: Dp = columnWidth / placement.lanes
             val minutes = maxOf(item.endMinute - item.startMinute, MIN_BLOCK_MINUTES)
+            val height = HourHeight * minutes / 60
             val block = item.block
             val movable = block.editable && !block.running
-            TrackedTimeBlock(
-                block = block,
-                nowMillis = nowMillis,
-                compact = compact,
-                showTime = minutes >= 45,
-                timeZone = zone,
-                onClick = { currentActions.onOpenTracked(block) },
+            val edges = setOfNotNull(
+                Edge.TOP.takeIf { block.startMillis >= dayStartMillis },
+                Edge.BOTTOM.takeIf { block.endMillis(nowMillis) <= dayEndMillis },
+            )
+            val edgeZone = edgeZoneOf(height)
+            BlockFrame(
                 gestures = if (!movable) null else drag.modifier(
                     key = "${block.entry.id}@$date",
-                    startMinute = item.startMinute,
-                    endMinute = item.endMinute,
+                    span = MinuteSpan(item.startMinute, item.endMinute),
                     color = block.colorIndex?.let { challengeColor(it) } ?: NoChallengeColor,
+                    edges = edges,
+                    edgeZonePx = with(density) { edgeZone.toPx() },
                     onTap = { currentActions.onOpenTracked(block) },
                     onDrop = { from, to ->
                         val startedAt = movedStart(block.startMillis, from, to, zone)
                         currentActions.onMoveTracked(block, startedAt, from.date.daysUntil(to.date))
                     },
+                    onResize = { edge, resized ->
+                        val startedAt = if (edge == Edge.TOP) millisAt(date, resized.startMinute, zone) else block.startMillis
+                        val endedAt = if (edge == Edge.BOTTOM) millisAt(date, resized.endMinute, zone) else block.endMillis(nowMillis)
+                        currentActions.onResizeTracked(block, startedAt, endedAt)
+                    },
                     onHold = { currentActions.onOpenTracked(block) },
                 ),
+                onClick = { currentActions.onOpenTracked(block) },
+                edges = edges,
+                edgeZone = edgeZone,
                 modifier = Modifier
                     .offset(x = width * placement.lane, y = HourHeight * item.startMinute / 60)
                     .width(width)
-                    .height(HourHeight * minutes / 60),
-            )
+                    .height(height),
+            ) {
+                TrackedTimeBlock(
+                    block = block,
+                    nowMillis = nowMillis,
+                    compact = compact,
+                    showTime = minutes >= 45,
+                    timeZone = zone,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
         }
         if (date == state.today) {
             val now = Instant.fromEpochMilliseconds(nowMillis)
@@ -590,6 +769,22 @@ private fun DayColumn(
     }
 }
 
+/** The parts of a block showing [from] to [to] (epoch milliseconds) that are covered, as fractions of its height. */
+private fun Coverage.partsOf(from: Long, to: Long): List<ClosedFloatingPointRange<Float>> {
+    val length = to - from
+    if (length <= 0) return emptyList()
+    return spans.mapNotNull { span ->
+        val top = (maxOf(span.start, from) - from).toFloat() / length
+        val bottom = (minOf(span.end, to) - from).toFloat() / length
+        (top..bottom).takeIf { bottom > top }
+    }
+}
+
+/**
+ * A planned event, filled in its colour. For an event linked to a task, the parts that time tracked for
+ * the task covered ([coveredParts], fractions of its height) light up, like hitting the notes in a
+ * singing game; [coverage] adds the share as a badge, and a glow once most of it was hit.
+ */
 @Composable
 private fun EventBlock(
     occurrence: EventOccurrence,
@@ -597,35 +792,69 @@ private fun EventBlock(
     compact: Boolean,
     showTime: Boolean,
     timeZone: TimeZone,
-    onClick: () -> Unit,
+    coverage: Coverage?,
+    coveredParts: List<ClosedFloatingPointRange<Float>>,
     modifier: Modifier = Modifier,
-    /** Touch handling that replaces the plain tap on [onClick], e.g. tap, hold and drag together. */
-    gestures: Modifier? = null,
 ) {
     val (background, content) = eventColors(occurrence.event.colorIndex)
-    Column(
+    val lit = lerp(background, Color.White, 0.35f)
+    val hit = coverage?.hit == true
+    Box(
         modifier = modifier
-            .padding(1.dp)
-            .clip(RoundedCornerShape(4.dp))
+            .then(if (hit) Modifier.shadow(6.dp, BlockShape, ambientColor = HitGlow, spotColor = HitGlow) else Modifier)
+            .clip(BlockShape)
             .background(background)
-            .then(gestures ?: Modifier.clickable(onClick = onClick))
-            .padding(horizontal = if (compact) 2.dp else 6.dp, vertical = 2.dp),
+            .drawBehind {
+                coveredParts.forEach { part ->
+                    drawRect(lit, topLeft = Offset(0f, part.start * size.height), size = Size(size.width, (part.endInclusive - part.start) * size.height))
+                }
+            }
+            .then(if (hit) Modifier.border(2.dp, HitGlow, BlockShape) else Modifier),
     ) {
-        Text(
-            occurrence.event.title,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = content,
-            textDecoration = if (done) TextDecoration.LineThrough else null,
-            maxLines = if (compact) 3 else 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (showTime && !compact) {
-            val start = occurrence.start.toLocalDateTime(timeZone).time
-            val end = occurrence.end.toLocalDateTime(timeZone).time
-            Text("${start.hhmm()} – ${end.hhmm()}", style = MaterialTheme.typography.labelSmall, color = content.copy(alpha = 0.85f), maxLines = 1)
+        Column(modifier = Modifier.padding(horizontal = if (compact) 2.dp else 6.dp, vertical = 2.dp)) {
+            Text(
+                occurrence.event.title,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = content,
+                textDecoration = if (done) TextDecoration.LineThrough else null,
+                maxLines = if (compact) 3 else 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (showTime) {
+                val duration = formatDuration((occurrence.end - occurrence.start).inWholeMilliseconds)
+                val start = occurrence.start.toLocalDateTime(timeZone).time
+                val end = occurrence.end.toLocalDateTime(timeZone).time
+                Text(
+                    if (compact) duration else "${start.hhmm()} – ${end.hhmm()} · $duration",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = content.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (coverage != null && coverage.share > 0) {
+            CoverageBadge(coverage, Modifier.align(Alignment.TopEnd).padding(2.dp))
         }
     }
+}
+
+/** "✓ Hit!" once most of an event was spent on its task, else the share so far, "60 %". */
+@Composable
+private fun CoverageBadge(coverage: Coverage, modifier: Modifier = Modifier) {
+    val hit = coverage.hit
+    Text(
+        if (hit) "✓ Hit!" else "${coverage.percent.coerceAtLeast(1)} %",
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        color = if (hit) Color.Black else Color.White,
+        maxLines = 1,
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(if (hit) HitGlow else Color.Black.copy(alpha = 0.4f))
+            .padding(horizontal = 4.dp),
+    )
 }
 
 /**
@@ -639,20 +868,15 @@ private fun TrackedTimeBlock(
     compact: Boolean,
     showTime: Boolean,
     timeZone: TimeZone,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Touch handling that replaces the plain tap on [onClick], e.g. tap, hold and drag together. */
-    gestures: Modifier? = null,
 ) {
     val color = block.colorIndex?.let { challengeColor(it) } ?: NoChallengeColor
     val content = MaterialTheme.colorScheme.onBackground
     val end = block.endMillis(nowMillis)
     Row(
         modifier = modifier
-            .padding(1.dp)
-            .clip(RoundedCornerShape(4.dp))
+            .clip(BlockShape)
             .background(color.copy(alpha = 0.22f))
-            .then(gestures ?: Modifier.clickable(onClick = onClick))
             .semantics { contentDescription = "Tracked: ${block.title}, ${formatDuration(end - block.startMillis)}" },
     ) {
         Box(Modifier.width(3.dp).fillMaxHeight().background(color))

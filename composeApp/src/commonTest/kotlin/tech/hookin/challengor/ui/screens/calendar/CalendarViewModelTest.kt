@@ -91,6 +91,31 @@ class CalendarViewModelTest {
     }
 
     @Test
+    fun resizingTrackedTimeChangesItsTimes() {
+        val entry = trackedThisMorning()
+
+        // The bottom edge dragged to 10:00, then the top edge to 08:30.
+        assertNull(viewModel.resizeEntry(entry, entry.startedAt, minutes(60)))
+        assertNull(viewModel.resizeEntry(stored(entry), dayStart + minutes(8 * 60 + 30), minutes(90)))
+
+        val resized = stored(entry)
+        assertEquals(dayStart + minutes(8 * 60 + 30), resized.startedAt)
+        assertEquals(minutes(90), resized.durationMillis)
+        assertEquals(journal.id, resized.taskTemplateId, "it still counts for its task")
+    }
+
+    @Test
+    fun resizingTrackedTimeIntoTheFutureIsRefused() {
+        val entry = trackedThisMorning()
+
+        // Its end dragged to 13:00, an hour from now.
+        val problem = viewModel.resizeEntry(entry, entry.startedAt, minutes(4 * 60))
+
+        assertEquals("The end can't be in the future", problem)
+        assertEquals(minutes(25), stored(entry).durationMillis, "it keeps its length")
+    }
+
+    @Test
     fun droppingTrackedTimeBeforeTheChallengeIsRefused() {
         val entry = trackedThisMorning()
         val dayBefore = clock.today().minus(1, DateTimeUnit.DAY)

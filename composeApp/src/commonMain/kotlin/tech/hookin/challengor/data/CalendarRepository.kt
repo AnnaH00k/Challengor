@@ -113,19 +113,38 @@ class CalendarRepository(
 
     /**
      * Moves an event of [ownerId] so that its repeat starting at [from] starts at [to] instead, keeping its
-     * length. A repeating event moves as a whole: every repeat shifts by the same days and minutes (and
-     * a weekday rule moves to the new weekdays). `null` if it isn't theirs or the moved event isn't valid.
+     * length. See [reschedule], which this is with the end moving along.
      */
     fun move(ownerId: String, eventId: String, from: LocalDateTime, to: LocalDateTime): CalendarEvent? {
         val existing = eventOf(ownerId, eventId) ?: return null
-        val zone = timeZone()
-        val input = EventInput.from(existing, zone)
+        val input = EventInput.from(existing, timeZone())
+        val length = wallClockShift(LocalDateTime(input.date, input.startTime), LocalDateTime(input.endDate, input.endTime))
+        return reschedule(ownerId, eventId, from, newStart = to, newEnd = to.plusWallClock(length))
+    }
+
+    /**
+     * Gives an event of [ownerId] new times: its repeat starting at [from] then runs from [newStart] to
+     * [newEnd] (local times), e.g. after dragging it or one of its edges. A repeating event changes as a
+     * whole: every repeat shifts by the same days and minutes and gets the new length (and a weekday rule
+     * moves to the new weekdays). All-day events keep whole days. `null` if it isn't theirs or the
+     * changed event isn't valid, e.g. ends before it starts.
+     */
+    fun reschedule(ownerId: String, eventId: String, from: LocalDateTime, newStart: LocalDateTime, newEnd: LocalDateTime): CalendarEvent? {
+        val existing = eventOf(ownerId, eventId) ?: return null
+        val input = EventInput.from(existing, timeZone())
         val firstStart = LocalDateTime(input.date, input.startTime)
-        val newStart = firstStart.plusWallClock(wallClockShift(from, to))
-        val moved = input
-            .startingAt(newStart, existing.end - existing.start, zone)
-            .copy(recurrence = input.recurrence?.shiftedByDays(firstStart.date.daysUntil(newStart.date)))
-        return update(ownerId, eventId, moved)
+        val start = firstStart.plusWallClock(wallClockShift(from, newStart))
+        val end = start.plusWallClock(wallClockShift(newStart, newEnd))
+        val changed = input
+            .spanning(start, end)
+            .copy(recurrence = input.recurrence?.shiftedByDays(firstStart.date.daysUntil(start.date)))
+        return update(ownerId, eventId, changed)
+    }
+
+    /** Gives an event of [ownerId] the colour [colorIndex] (`null` = the default); `null` if it isn't theirs. */
+    fun setColor(ownerId: String, eventId: String, colorIndex: Int?): CalendarEvent? {
+        val existing = eventOf(ownerId, eventId) ?: return null
+        return update(ownerId, eventId, EventInput.from(existing, timeZone()).copy(colorIndex = colorIndex))
     }
 
     /**
@@ -221,6 +240,14 @@ private fun EventInput.startingAt(start: LocalDateTime, length: Duration, zone: 
     val end = (start.toInstant(zone) + length).toLocalDateTime(zone)
     return copy(date = start.date, startTime = start.time, endDate = end.date, endTime = end.time)
 }
+
+/** The same event from [start] to [end]; an all-day one covers the days from [start]'s to [end]'s. */
+private fun EventInput.spanning(start: LocalDateTime, end: LocalDateTime): EventInput =
+    if (allDay) {
+        copy(date = start.date, endDate = end.date)
+    } else {
+        copy(date = start.date, startTime = start.time, endDate = end.date, endTime = end.time)
+    }
 
 /** How far the wall clock moves from [from] to [to], ignoring daylight-saving changes. */
 private fun wallClockShift(from: LocalDateTime, to: LocalDateTime): Duration = to.toInstant(TimeZone.UTC) - from.toInstant(TimeZone.UTC)

@@ -82,24 +82,47 @@ class CalendarViewModel(
     fun move(eventId: String, from: LocalDateTime, to: LocalDateTime): Boolean =
         container.calendar.move(userId, eventId, from, to) != null
 
+    /**
+     * Gives the event's repeat starting at [from] the new times [start] to [end], e.g. after dragging an
+     * edge; a repeating event changes as a whole. `false` if it can't.
+     */
+    fun reschedule(eventId: String, from: LocalDateTime, start: LocalDateTime, end: LocalDateTime): Boolean =
+        container.calendar.reschedule(userId, eventId, from, start, end) != null
+
     /** Copies an event, once, to start at [start]; `false` if it can't. */
     fun duplicate(eventId: String, start: LocalDateTime): Boolean =
         container.calendar.duplicate(userId, eventId, start) != null
+
+    /** Gives an event the colour [colorIndex] (`null` = the default); `false` if it can't. */
+    fun setColor(eventId: String, colorIndex: Int?): Boolean =
+        container.calendar.setColor(userId, eventId, colorIndex) != null
 
     /**
      * Moves tracked time to start at [startedAt] and count for [date], keeping its length and task.
      * Returns why it can't move there (it would end in the future, or the day can't be changed), or `null` once moved.
      */
-    fun moveEntry(entry: TimeEntry, startedAt: Long, date: LocalDate): String? {
-        timeEntryProblem(startedAt, entry.durationMillis, nowMillis())?.let { return it }
-        val moved = container.challenges.updateTimeEntry(
+    fun moveEntry(entry: TimeEntry, startedAt: Long, date: LocalDate): String? =
+        retime(entry, startedAt, entry.durationMillis, date, refused = "Tracked time can only move to days that can still be changed")
+
+    /**
+     * Gives tracked time new times, from [startedAt] for [durationMillis], keeping its day and task, e.g.
+     * after dragging an edge. Returns why it can't (it would end in the future, or its day can't be
+     * changed any more), or `null` once changed.
+     */
+    fun resizeEntry(entry: TimeEntry, startedAt: Long, durationMillis: Long): String? =
+        retime(entry, startedAt, durationMillis, entry.date, refused = "This tracked time can't be changed any more")
+
+    /** Saves new times of tracked time, keeping its task; why it can't ([refused] if the store says no), or `null`. */
+    private fun retime(entry: TimeEntry, startedAt: Long, durationMillis: Long, date: LocalDate, refused: String): String? {
+        timeEntryProblem(startedAt, durationMillis, nowMillis())?.let { return it }
+        val saved = container.challenges.updateTimeEntry(
             userId = userId,
             entryId = entry.id,
             startedAt = startedAt,
-            durationMillis = entry.durationMillis,
+            durationMillis = durationMillis,
             date = date,
         )
-        return if (moved == null) "Tracked time can only move to days that can still be changed" else null
+        return if (saved == null) refused else null
     }
 
     /** Ticks a task off (or logs its full amount, for measurable ones), like the button in a notification. */

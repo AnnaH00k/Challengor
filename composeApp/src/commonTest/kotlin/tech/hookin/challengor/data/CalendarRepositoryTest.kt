@@ -192,6 +192,69 @@ class CalendarRepositoryTest {
     }
 
     @Test
+    fun rescheduleGivesNewTimes() {
+        val event = assertNotNull(calendar.create(anna.id, EventInput(title = "Dentist", date = LocalDate(2026, 12, 1), startTime = LocalTime(14, 0), endTime = LocalTime(15, 0))))
+
+        // The bottom edge dragged to 16:30.
+        val longer = assertNotNull(calendar.reschedule(anna.id, event.id, from = at(1, 14), newStart = at(1, 14), newEnd = at(1, 16, 30)))
+        assertEquals(at(1, 14).toInstant(utc), longer.start)
+        assertEquals(at(1, 16, 30).toInstant(utc), longer.end)
+
+        // Then the top edge dragged to 13:15.
+        val earlier = assertNotNull(calendar.reschedule(anna.id, event.id, from = at(1, 14), newStart = at(1, 13, 15), newEnd = at(1, 16, 30)))
+        assertEquals(at(1, 13, 15).toInstant(utc), earlier.start)
+        assertEquals(at(1, 16, 30).toInstant(utc), earlier.end)
+        assertEquals(earlier, app.store.current.calendarEventsOf(anna.id).single())
+    }
+
+    @Test
+    fun rescheduleRefusesAnEndBeforeTheStart() {
+        val event = assertNotNull(calendar.create(anna.id, EventInput(title = "Call", date = LocalDate(2026, 12, 1), startTime = LocalTime(9, 0), endTime = LocalTime(10, 0))))
+
+        assertNull(calendar.reschedule(anna.id, event.id, from = at(1, 9), newStart = at(1, 9), newEnd = at(1, 8)))
+        assertNull(calendar.reschedule(ben.id, event.id, from = at(1, 9), newStart = at(1, 9), newEnd = at(1, 11)), "only the owner may change it")
+        assertEquals(event, app.store.current.calendarEventsOf(anna.id).single(), "unchanged")
+    }
+
+    @Test
+    fun resizingARepeatResizesTheWholeSeries() {
+        // Every day from Mon 30 Nov, 08:00–09:00.
+        val event = assertNotNull(
+            calendar.create(anna.id, EventInput(title = "Gym", date = today, startTime = LocalTime(8, 0), endTime = LocalTime(9, 0), recurrence = Recurrence.Daily)),
+        )
+
+        // Thursday's repeat gets its top edge dragged to 07:30.
+        val resized = assertNotNull(calendar.reschedule(anna.id, event.id, from = at(3, 8), newStart = at(3, 7, 30), newEnd = at(3, 9)))
+
+        assertEquals(LocalDateTime(today, LocalTime(7, 30)).toInstant(utc), resized.start, "the series still starts on its first day")
+        assertEquals(90.minutes, resized.end - resized.start, "every repeat gets the new length")
+        assertEquals(Recurrence.Daily, resized.recurrence)
+    }
+
+    @Test
+    fun duplicateAtTheSameTimeAddsACopyBesideIt() {
+        val original = assertNotNull(calendar.create(anna.id, EventInput(title = "Read", date = today, startTime = LocalTime(20, 0), endTime = LocalTime(20, 45))))
+
+        val copy = assertNotNull(calendar.duplicate(anna.id, original.id, LocalDateTime(today, LocalTime(20, 0))))
+
+        assertEquals(original.start to original.end, copy.start to copy.end)
+        assertEquals(2, app.store.current.calendarEventsOf(anna.id).size)
+    }
+
+    @Test
+    fun setColorChangesOnlyTheColour() {
+        val event = assertNotNull(
+            calendar.create(anna.id, EventInput(title = "Read", date = today, startTime = LocalTime(20, 0), endTime = LocalTime(20, 45), recurrence = Recurrence.Daily)),
+        )
+
+        val rust = assertNotNull(calendar.setColor(anna.id, event.id, 0))
+        assertEquals(event.copy(colorIndex = 0, updatedAt = rust.updatedAt), rust, "only the colour changes")
+
+        assertNull(assertNotNull(calendar.setColor(anna.id, event.id, null)).colorIndex, "back to the default")
+        assertNull(calendar.setColor(ben.id, event.id, 1), "only the owner may change it")
+    }
+
+    @Test
     fun eventsSurviveABackup() {
         assertNotNull(calendar.scheduleTask(anna.id, participation.id, task.id, today, LocalTime(7, 0)))
         val backup = app.transfer.exportBackup()

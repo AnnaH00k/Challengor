@@ -48,7 +48,6 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
-import tech.hookin.challengor.domain.EventOccurrence
 import tech.hookin.challengor.model.TaskLink
 import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.components.MaxContentWidth
@@ -129,8 +128,9 @@ private fun TabModeRow(selected: CalendarTabMode, onSelect: (CalendarTabMode) ->
 /**
  * The calendar view: the user's events in a day, week or month view, with each day's challenge tasks as
  * one count badge. Tapping an empty hour plans an event there; the badge opens the day's tasks, to tick
- * them off and plan them into the day. Events and tracked time move by long-pressing and dragging them;
- * a long press without moving offers to copy an event. A short message says when something can't move.
+ * them off and plan them into the day. Events and tracked time move by dragging them and change length
+ * by dragging an edge; holding an event (or right-clicking it) offers to copy it, recolour or edit it.
+ * A short message says when something can't change.
  * Focus mode opens through [LocalFocusLauncher], like on Today.
  */
 @Composable
@@ -180,8 +180,6 @@ private fun CalendarView(userId: String, modifier: Modifier = Modifier) {
     fun tell(message: String) {
         scope.launch { snackbar.showSnackbar(message) }
     }
-    // The event whose copy waits for a day to be picked, from its long-press menu.
-    var duplicating by remember { mutableStateOf<EventOccurrence?>(null) }
     fun duplicate(eventId: String, start: LocalDateTime): Boolean =
         viewModel.duplicate(eventId, start).also { copied ->
             tell(if (copied) "Copied to ${start.date.dayLabel()}" else "This event can't be copied there")
@@ -196,12 +194,20 @@ private fun CalendarView(userId: String, modifier: Modifier = Modifier) {
         onMoveEvent = { occurrence, from, to ->
             if (!viewModel.move(occurrence.event.id, from, to)) tell("This event can't be moved there")
         },
-        // A refused move leaves the block where it was; the message says why.
+        onResizeEvent = { occurrence, from, start, end ->
+            if (!viewModel.reschedule(occurrence.event.id, from, start, end)) tell("This event can't be changed like that")
+        },
+        // A refused move or resize leaves the block where it was; the message says why.
         onMoveTracked = { block, startedAt, dayOffset ->
             viewModel.moveEntry(block.entry, startedAt, block.entry.date.plus(dayOffset, DateTimeUnit.DAY))?.let(::tell)
         },
+        onResizeTracked = { block, startedAt, endedAt ->
+            viewModel.resizeEntry(block.entry, startedAt, endedAt - startedAt)?.let(::tell)
+        },
         onDuplicateEvent = { occurrence, start -> duplicate(occurrence.event.id, start) },
-        onPickDuplicateDay = { duplicating = it },
+        onSetEventColor = { occurrence, colorIndex ->
+            if (!viewModel.setColor(occurrence.event.id, colorIndex)) tell("This event's colour can't be changed")
+        },
         onEditEvent = { sheet = SheetTarget.Existing(it.event.id, it.firstDay, editing = true) },
     )
 
@@ -231,17 +237,6 @@ private fun CalendarView(userId: String, modifier: Modifier = Modifier) {
         SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
     }
 
-    duplicating?.let { occurrence ->
-        val time = occurrence.start.toLocalDateTime(state.timeZone).time
-        DatePickDialog(
-            initial = occurrence.firstDay,
-            onPick = { date ->
-                duplicating = null
-                duplicate(occurrence.event.id, LocalDateTime(date, time))
-            },
-            onDismiss = { duplicating = null },
-        )
-    }
     sheet?.let { target ->
         EventSheet(
             target = target,
