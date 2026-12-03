@@ -18,10 +18,8 @@ import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.dialogs.init
 import java.lang.ref.WeakReference
 import tech.hookin.challengor.data.AppContainer
-import tech.hookin.challengor.data.AppPreferences
 import tech.hookin.challengor.data.billing.BillingActivity
 import tech.hookin.challengor.data.initAppContext
-import tech.hookin.challengor.data.provideSettings
 import tech.hookin.challengor.demo.DemoLauncher
 import tech.hookin.challengor.demo.DemoOptions
 import tech.hookin.challengor.ui.navigation.ScreenshotRoute
@@ -96,8 +94,8 @@ class MainActivity : ComponentActivity() {
         applyLauncherIcon(this, storedLightPage())
     }
 
-    private fun storedLightPage(): Boolean {
-        val preferences = AppPreferences(provideSettings())
-        return isLightPage(preferences.theme.value, preferences.customTheme.value)
-    }
+    /** From the loaded data if it is there, else from the small flag file (see [LightPageFlag]). */
+    private fun storedLightPage(): Boolean =
+        AppContainer.loaded?.preferences?.let { isLightPage(it.theme.value, it.customTheme.value) }
+            ?: LightPageFlag.read(this)
 }
