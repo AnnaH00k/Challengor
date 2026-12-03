@@ -40,7 +40,9 @@ Site images live in `docs/img/` (ad-free app) and `docs/img/ads/` (the free vers
 the "Free, paid for by ads" section). They are made from the screenshots in `store-screenshots/web/`.
 
 Once the store listings are live, put their URLs into `STORE_URLS` at the bottom of `docs/index.html`.
-Preview locally with `python3 -m http.server -d docs`.
+Preview locally with `python -m http.server 8000 -d docs`, then open `http://localhost:8000/` (landing
+page) or `http://localhost:8000/app/` (web app). Don't run `jsBrowserDistribution` while
+`jsBrowserDevelopmentRun` is running: they share a build folder and get in each other's way.
 
 ### Releasing to the stores
 
