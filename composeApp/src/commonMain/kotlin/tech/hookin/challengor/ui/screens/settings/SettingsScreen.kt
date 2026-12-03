@@ -65,6 +65,7 @@ import tech.hookin.challengor.ui.utils.rememberFileSender
 /** The parts of the Settings screen, top to bottom. */
 enum class SettingsSection(val title: String) {
     ACCOUNT("Account"),
+    HELP("Help"),
     APPEARANCE("Appearance"),
     NOTIFICATIONS("Reminders & notifications"),
     BILLING("Billing"),
@@ -207,13 +208,20 @@ fun SettingsScreen(
                     item(key = "clockify") { ClockifyImportSetting() }
                 }
 
-                SettingsSection.ABOUT -> {
-                    item(key = "intro") {
+                SettingsSection.HELP -> item(key = "intro") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "Watch the short tour again: challenge types, calendar, saving and sharing.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
                         OutlinedButton(onClick = actions.onOpenIntro) {
                             Icon(PhosphorIcons.Regular.Question, contentDescription = null)
                             Text("How Challengor works", modifier = Modifier.padding(start = 8.dp))
                         }
                     }
+                }
+
+                SettingsSection.ABOUT -> {
                     item(key = "contact") {
                         OutlinedButton(onClick = actions.onOpenContact) {
                             Icon(PhosphorIcons.Regular.Info, contentDescription = null)

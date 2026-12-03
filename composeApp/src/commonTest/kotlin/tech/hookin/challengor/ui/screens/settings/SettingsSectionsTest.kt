@@ -19,6 +19,11 @@ class SettingsSectionsTest {
     }
 
     @Test
+    fun helpWithTheIntroComesRightAfterTheAccount() {
+        assertEquals(SettingsSection.HELP, settingsSections(isAdmin = false)[1])
+    }
+
+    @Test
     fun remindersHiddenWhereThePlatformCantNotify() {
         assertTrue(SettingsSection.NOTIFICATIONS in settingsSections(isAdmin = false))
         assertFalse(SettingsSection.NOTIFICATIONS in settingsSections(isAdmin = false, notificationsSupported = false))

@@ -42,7 +42,7 @@ emulator for the website, the iPad and iPhone shots in the simulators.
   "Let's go": Create challenges, Calendar & time, Save & share, Support the future. Each page has a small looping
   drawing made of shapes and icons.
 - **Leads to**: on first start `WelcomeRoute` (the intro is removed from the back stack); with `replay = true`
-  (Settings → "How Challengor works") back to Settings. Finish and Skip both set `AppPreferences.tutorialSeen`.
+  (Settings → Help → "How Challengor works", right under Account) back to Settings. Finish and Skip both set `AppPreferences.tutorialSeen`.
 - **Start destination** on a fresh device: no profile and `tutorialSeen` is false (`startRoute()` in `App.kt`).
   `AppContainer` sets `tutorialSeen` for devices that already have a profile, so updated installs skip it.
 
