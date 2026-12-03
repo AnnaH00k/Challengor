@@ -30,7 +30,7 @@ emulator for the website, the iPad and iPhone shots in the simulators.
 | [`SupportRoute`](#supportroute) | `SupportScreen` | `SupportViewModel` | 08 |
 | [`ContactRoute`](#contactroute) | `ContactScreen` | – | – |
 | [`AdminRoute`](#adminroute) | `AdminBoardScreen` | `AdminViewModel` | – |
-| *(planned)* [Dashboard view](#dashboard-view-overviewscreen) | `OverviewScreen` | – | – |
+| [Dashboard view](#dashboard-view-overviewscreen) | `OverviewScreen` | `TodayViewModel`, `CalendarViewModel`, `TrackerViewModel`, `TimeStatsViewModel`, `ExploreViewModel` | – |
 
 ## WelcomeRoute
 
@@ -220,7 +220,7 @@ emulator for the website, the iPad and iPhone shots in the simulators.
   `ClockifyImportSetting.kt`, `support/AdFreeSetting.kt`). **ViewModel**: `ProfileViewModel` + `SettingsActions`.
 - **Shows**: name and picture, theme (incl. Individualised colours), currency of earnings, reminders, ads and
   privacy options, backup export/import, Clockify import and merge, contact and legal pages, the admin board (admins),
-  deleting all data. *Planned in this release*: "Main view" on desktop and web (see below).
+  deleting all data, and "Main view" (Tabs / Dashboard) on desktop and web (`MainViewSetting.kt`, see below).
 - **Leads to**: `SupportRoute`, `ContactRoute`, `AdminRoute`.
 
 ## SupportRoute
@@ -253,11 +253,21 @@ server. Until then `WelcomeScreen` creates a local profile.
 
 ## Dashboard view (OverviewScreen)
 
-*Planned, landing in this release.* A new main view for wide screens: `ui/screens/overview/OverviewScreen.kt` shows
-the day at a glance on one page instead of the tabbed dashboard. Desktop and web users choose it in Settings with
-**"Main view"**; phones keep the tabbed `DashboardScreen`. Once it is merged, the generator lists it in
-[generated/pages.md](generated/pages.md) automatically (as a route or as a screen shown inside another screen) –
-update this entry with its route, ViewModel and screenshots then.
+Not a route: a layout of the home screen. `ui/screens/overview/OverviewScreen.kt` shows the day at a glance on one
+page instead of the tabs.
+
+- **When**: `AppPreferences.mainView == MainView.DASHBOARD`, on desktop or web (`isDesktopOrWeb`), and the window is at
+  least `OVERVIEW_MIN_WIDTH_DP` (1000dp) wide. The rule is `resolveHomeLayout()` in `overview/HomeLayout.kt`; otherwise
+  the usual tabs show. Phones never see the setting.
+- **Shell**: `DashboardScreen` keeps the top bar ("Dashboard"), the FAB and the snackbar; the rail shows
+  Dashboard / Explore / Profile.
+- **Shows**: a challenge search across the top (`SearchField` + its own `ExploreViewModel`, results in a dropdown);
+  below it three columns: Today with the day arrows (shares the shell's `TodayViewModel`), the calendar's week
+  (`CalendarView` with its own key, so the Calendar tab keeps its view), and the tracker (same `tracker-$userId`
+  ViewModel as the tab) above a "This week" report card (`ReportSummary` in `overview/ReportSummary.kt`: hours,
+  earnings when billable, top 3 challenges).
+- **Leads to**: `ChallengeRoute` (search result, Today), `TimeStatsRoute` ("Open full report", tracker).
+- **Tests**: `HomeLayoutTest`, `ReportSummaryTest`, `MainViewPreferenceTest`, `MainViewSettingTest`.
 
 ## Floating elements (above every screen)
 

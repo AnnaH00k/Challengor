@@ -57,8 +57,9 @@ Details in `App.kt`:
 - `LocalFocusLauncher` (CompositionLocal) lets any component open focus mode without passing callbacks down.
 - The dashboard tabs are **not** routes of their own but `DashboardSection` entries inside `DashboardScreen`.
 - `LandingRoute`, `LoginRoute` and `RegisterRoute` exist in `Routes.kt` but are not in the NavHost yet (accounts come with the server).
-- **Dashboard view** *(planned, landing in this release)*: a new "Overview" main view (`ui/screens/overview/OverviewScreen.kt`)
-  that desktop and web users can pick in Settings ("Main view"); see [9. Pages](09-pages.md#dashboard-view-overviewscreen).
+- **Dashboard view**: the one-page "Overview" main view (`ui/screens/overview/OverviewScreen.kt`) that desktop and web
+  users pick in Settings → Appearance → "Main view". `resolveHomeLayout()` (`overview/HomeLayout.kt`) decides when
+  `DashboardScreen` shows it instead of the tabs; see [9. Pages](09-pages.md#dashboard-view-overviewscreen).
 
 ## 5.2 Screens ↔ ViewModels ↔ repositories
 

@@ -85,8 +85,8 @@ Version and build number: `iosApp/Configuration/Config.xcconfig`.
 `main.kt` opens a window with `App(container)`; the window icon follows the theme. Settings are kept in a properties
 file `~/.challengor/settings.properties` (Java `Preferences`, used before, refuse values over 8 KB; old values are
 copied over once). Ads = placeholder, no purchases, no notifications, no video export. Photos work (FileKit file
-system). Start: `./gradlew :composeApp:run`. Wide windows get the navigation rail; the planned *Dashboard view*
-(`OverviewScreen`, setting "Main view") is aimed at desktop and web, see [9. Pages](09-pages.md#dashboard-view-overviewscreen).
+system). Start: `./gradlew :composeApp:run`. Wide windows get the navigation rail; the *Dashboard view*
+(`OverviewScreen`, setting "Main view", windows ≥ 1000dp) is available on desktop and web only (`isDesktopOrWeb`), see [9. Pages](09-pages.md#dashboard-view-overviewscreen).
 
 ## Web (`webMain`, `jsMain`, `wasmJsMain`)
 

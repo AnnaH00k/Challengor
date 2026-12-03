@@ -35,7 +35,7 @@ no third-party SDK).
 | Ads | `ui/components/Ads*.kt`, `AdSlot.kt`, `RewardedAd.kt` | `AdsConfig` |
 | Purchases (ad-free, support) | `ui/screens/support/` | `EntitlementRepository`, `data/billing/` |
 | Admin board | `ui/screens/admin/` | only for `Role.ADMIN` |
-| Dashboard view *(planned, landing in this release)* | `ui/screens/overview/OverviewScreen.kt` | desktop and web setting "Main view", see [9. Pages](09-pages.md#dashboard-view-overviewscreen) |
+| Dashboard view | `ui/screens/overview/OverviewScreen.kt` | desktop and web setting "Main view", see [9. Pages](09-pages.md#dashboard-view-overviewscreen) |
 
 ## Gradle modules
 

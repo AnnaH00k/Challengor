@@ -1,0 +1,148 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:Markdown.kt$Markdown$i &lt; lines.size &amp;&amp; (Regex("""^\s*([-*+]|\d+\.)\s""").containsMatchIn(lines[i]) || (lines[i].startsWith(" ") &amp;&amp; lines[i].isNotBlank()))</ID>
+    <ID>ComplexCondition:SourceText.kt$ch == c &amp;&amp; !(c == '&gt;' &amp;&amp; i &gt; 0 &amp;&amp; text[i - 1] == '-')</ID>
+    <ID>ComplexCondition:SourceText.kt$j &lt; text.length &amp;&amp; (text[j].isLetterOrDigit() || text[j] == '.' || text[j] == '_' || text[j] == ':')</ID>
+    <ID>CyclomaticComplexMethod:Main.kt$fun generate(root: File): Result</ID>
+    <ID>CyclomaticComplexMethod:Markdown.kt$Markdown$fun toHtml(md: String): String</ID>
+    <ID>CyclomaticComplexMethod:MindMap.kt$fun buildMindMap(f: Facts): Node</ID>
+    <ID>CyclomaticComplexMethod:Models.kt$private fun findBodyStart(text: String, from: Int, to: Int): Int</ID>
+    <ID>CyclomaticComplexMethod:Models.kt$private fun parseDeclarations(f: SourceFile, from: Int, to: Int, parent: String?, out: MutableList&lt;ModelClass&gt;)</ID>
+    <ID>CyclomaticComplexMethod:Navigation.kt$fun parseNavigation(repo: Repo): Navigation</ID>
+    <ID>CyclomaticComplexMethod:Repositories.kt$fun parseContainer(repo: Repo, modelNames: Set&lt;String&gt;): ContainerInfo</ID>
+    <ID>CyclomaticComplexMethod:SourceText.kt$fun mask(text: String): String</ID>
+    <ID>CyclomaticComplexMethod:Writers.kt$fun modelsMermaid(models: List&lt;ModelClass&gt;): String</ID>
+    <ID>CyclomaticComplexMethod:Writers.kt$fun pagesMarkdown(f: Facts): String</ID>
+    <ID>EmptyElseBlock:Json.kt$Json.Arr$if (i &gt; 0) sb.append(',')</ID>
+    <ID>ImplicitDefaultLocale:Json.kt$Json.Str$String.format("\\u%04x", c.code)</ID>
+    <ID>LongMethod:Markdown.kt$Markdown$fun toHtml(md: String): String</ID>
+    <ID>LongMethod:MindMap.kt$fun buildMindMap(f: Facts): Node</ID>
+    <ID>LongMethod:Navigation.kt$fun parseNavigation(repo: Repo): Navigation</ID>
+    <ID>LongMethod:Repositories.kt$fun parseContainer(repo: Repo, modelNames: Set&lt;String&gt;): ContainerInfo</ID>
+    <ID>LongMethod:Writers.kt$fun pagesMarkdown(f: Facts): String</ID>
+    <ID>LongParameterList:Main.kt$( root: File, facts: Facts, mind: Node, wall: WallMap, generated: Map&lt;String, String&gt;, password: String, writer: Writer, warnings: MutableList&lt;String&gt;, )</ID>
+    <ID>LongParameterList:Navigation.kt$Navigation$( val routes: List&lt;Route&gt;, val destinations: List&lt;Destination&gt;, val edges: List&lt;NavEdge&gt;, val startRoutes: List&lt;String&gt;, val tabs: List&lt;DashboardTab&gt;, val embedded: List&lt;EmbeddedScreen&gt;, val routesFile: String?, val hostFile: String?, )</ID>
+    <ID>LongParameterList:WallMap.kt$WallMap.Placed$(val node: Node, var x: Double, var y: Double, val width: Double, val font: Double, val depth: Int, val branch: Int, val side: Int)</ID>
+    <ID>LongParameterList:Writers.kt$Facts$( val repo: Repo, var commit: String?, val models: List&lt;ModelClass&gt;, val nav: Navigation, val expects: List&lt;ExpectDecl&gt;, val container: ContainerInfo, val viewModels: List&lt;ViewModelInfo&gt;, val structure: List&lt;ModuleInfo&gt;, )</ID>
+    <ID>LoopWithTooManyJumpStatements:Markdown.kt$Markdown$while</ID>
+    <ID>MagicNumber:Main.kt$20</ID>
+    <ID>MagicNumber:Main.kt$8</ID>
+    <ID>MagicNumber:Markdown.kt$Markdown$3</ID>
+    <ID>MagicNumber:Models.kt$3</ID>
+    <ID>MagicNumber:Navigation.kt$3</ID>
+    <ID>MagicNumber:Navigation.kt$300</ID>
+    <ID>MagicNumber:Navigation.kt$6</ID>
+    <ID>MagicNumber:Platforms.kt$3</ID>
+    <ID>MagicNumber:Platforms.kt$4</ID>
+    <ID>MagicNumber:Platforms.kt$5</ID>
+    <ID>MagicNumber:Repositories.kt$3</ID>
+    <ID>MagicNumber:Repositories.kt$4</ID>
+    <ID>MagicNumber:SourceText.kt$3</ID>
+    <ID>MagicNumber:SourceText.kt$SourceFile$3</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$0.22</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$0.3</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$0.35</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$0.6</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$0.9</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$2.6</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$26.0</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$3</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$3.2</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$4</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$4.0</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$5.0</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$6</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$6.0</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$60.0</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap$8.0</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap.Companion$0.28</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap.Companion$0.36</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap.Companion$0.55</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap.Companion$0.66</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap.Companion$0.86</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap.Companion$0.9</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap.Companion$1.75</ID>
+    <ID>MagicNumber:WallMap.kt$WallMap.Companion$26</ID>
+    <ID>MatchingDeclarationName:MindMap.kt$Node</ID>
+    <ID>MatchingDeclarationName:Platforms.kt$ExpectDecl</ID>
+    <ID>MaxLineLength:Crypto.kt$Crypto$cipher.init(Cipher.DECRYPT_MODE, deriveKey(password, b64.decode(envelope.salt), envelope.iterations), GCMParameterSpec(TAG_BITS, b64.decode(envelope.iv)))</ID>
+    <ID>MaxLineLength:Crypto.kt$Crypto$fun gzip(bytes: ByteArray): ByteArray</ID>
+    <ID>MaxLineLength:Main.kt$DOCS.forEach { (file, title) -&gt; File(root, "documentation/$file").takeIf { it.isFile }?.let { docs += PortalDoc("documentation/$file", title, it.readText()) } }</ID>
+    <ID>MaxLineLength:Main.kt$File(root, "documentation/testing.md").takeIf { it.isFile }?.let { docs += PortalDoc("documentation/testing.md", "Testing", it.readText()) }</ID>
+    <ID>MaxLineLength:Main.kt$GENERATED.forEach { (file, title) -&gt; generated[file]?.let { docs += PortalDoc("documentation/generated/$file", "$title (generated)", it) } }</ID>
+    <ID>MaxLineLength:Main.kt$if (missing.isNotEmpty()) { warnings += "missing vendored scripts in tools/docgen/vendor: $missing; skipped docs/dev/index.html."; return }</ID>
+    <ID>MaxLineLength:Markdown.kt$Markdown$"&lt;a href=\"${esc(target)}\"${if (ext) " target=\"_blank\" rel=\"noopener\"" else ""}&gt;${m.groupValues[1].replace("\\]", "]").replace("\\[", "[")}&lt;/a&gt;"</ID>
+    <ID>MaxLineLength:Markdown.kt$Markdown$cells(lines[i].trim()).forEachIndexed { k, c -&gt; out.append(th("td", aligns.getOrElse(k) { "" })).append(inline(c)).append("&lt;/td&gt;") }</ID>
+    <ID>MaxLineLength:Markdown.kt$Markdown$s = Regex("""!\[([^\]]*)]\(([^)\s]+)\)""").replace(s) { m -&gt; "&lt;img alt=\"${m.groupValues[1]}\" src=\"${esc(link(unesc(m.groupValues[2])))}\"&gt;" }</ID>
+    <ID>MaxLineLength:Markdown.kt$Markdown$while (i &lt; lines.size &amp;&amp; lines[i].trim().startsWith("&gt;")) { body += lines[i].trim().removePrefix("&gt;").removePrefix(" "); i++ }</ID>
+    <ID>MaxLineLength:MindMap.kt$.</ID>
+    <ID>MaxLineLength:MindMap.kt$add</ID>
+    <ID>MaxLineLength:MindMap.kt$append(". Do not edit: run ./gradlew :tools:docgen:run. Open with the markmap VS Code extension or https://markmap.js.org/repl, or use the portal docs/dev/. --&gt;\n\n")</ID>
+    <ID>MaxLineLength:MindMap.kt$f.nav.edges.filter { it.from == d.route }.map { it.to }.distinct().sorted().forEach { add("→ $it", "pages.md#${anchor(it)}") }</ID>
+    <ID>MaxLineLength:MindMap.kt$f.repo.files.filter { it.module == "composeApp" &amp;&amp; !it.sourceSet.endsWith("Test") &amp;&amp; it.sourceSet != "commonMain" &amp;&amp; it.sourceSet.isNotEmpty() }</ID>
+    <ID>MaxLineLength:MindMap.kt$if (d.route == "DashboardRoute") f.nav.tabs.forEach { t -&gt; add("Tab ${t.label}" + (t.composable?.let { " → $it" } ?: ""), "pages.md#dashboard-tabs") }</ID>
+    <ID>MaxLineLength:MindMap.kt$list.forEach { e -&gt; add("${e.name}: ${e.platforms.joinToString(", ").ifEmpty { "no platform" }}", "platforms.md#${anchor(":" + e.module)}") }</ID>
+    <ID>MaxLineLength:MindMap.kt$shared.filter { it.relPackage == "domain" }.forEach { add(it.name.removeSuffix(".kt"), "../07-change-guide.md#72-change-a-rule-domain") }</ID>
+    <ID>MaxLineLength:MindMap.kt$vm.uses.forEach { p -&gt; add("$p: ${f.container.typeOf(p) ?: "?"}", f.container.typeOf(p)?.let { "repositories.md#${anchor(it)}" }) }</ID>
+    <ID>MaxLineLength:Models.kt$val</ID>
+    <ID>MaxLineLength:Navigation.kt$?:</ID>
+    <ID>MaxLineLength:Navigation.kt$EmbeddedScreen$data</ID>
+    <ID>MaxLineLength:Navigation.kt$callRe.findAll(other.masked).any { c -&gt; !Regex("""fun\s+$""").containsMatchIn(other.masked.substring(maxOf(0, c.range.first - 6), c.range.first)) }</ID>
+    <ID>MaxLineLength:Platforms.kt$"ios" to listOf("iosMain", "iosArm64Main", "iosSimulatorArm64Main", "iosX64Main", "nonWebMain", "mobileMain", "appleMain", "nativeMain")</ID>
+    <ID>MaxLineLength:Platforms.kt$private val expectRe = Regex("""(?m)^[ \t]*((?:@\w+\s+)*)((?:public|internal|private)\s+)?expect\s+(fun|val|var|class|object|interface|annotation class|enum class)\s+((?:[A-Z]\w*(?:&lt;[^&gt;]*&gt;)?\.)?)(`?\w+`?)""")</ID>
+    <ID>MaxLineLength:Platforms.kt$val</ID>
+    <ID>MaxLineLength:Portal.kt$Portal$list += obj("doc" to d.path.json, "docTitle" to d.title.json, "title" to title.json, "code" to block.toString().json)</ID>
+    <ID>MaxLineLength:Portal.kt$Portal$val tiles = (0 until wall.rows).flatMap { r -&gt; (0 until wall.cols).map { c -&gt; obj("label" to wall.label(c, r).json, "svg" to wall.tileSvg(c, r).json) } }</ID>
+    <ID>MaxLineLength:Portal.kt$Portal.Companion$val m = Regex("""&lt;script id="payload" type="application/json"&gt;(.*?)&lt;/script&gt;""", RegexOption.DOT_MATCHES_ALL).find(text) ?: return null</ID>
+    <ID>MaxLineLength:Repositories.kt$.</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;g clip-path=\"url(#").append(id).append(")\"&gt;&lt;g transform=\"translate(").append(n(MARGIN - x0)).append(' ').append(n(MARGIN - y0)).append(")\"&gt;")</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;g font-size=\"").append(n(labelSize)).append("\" font-weight=\"bold\" fill=\"#3f6c2e\" fill-opacity=\"0.55\" text-anchor=\"middle\"&gt;")</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;g transform=\"translate(").append(n(areaX)).append(' ').append(n(areaY)).append(") scale(").append(n4(scale)).append(")\"&gt;")</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;line x1=\"").append(n(cx + dx * 1.0)).append("\" y1=\"").append(n(cy)).append("\" x2=\"").append(n(cx + dx * 6.0)).append("\" y2=\"").append(n(cy)).append("\"/&gt;")</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;line x1=\"").append(n(cx)).append("\" y1=\"").append(n(cy + dy * 1.0)).append("\" x2=\"").append(n(cx)).append("\" y2=\"").append(n(cy + dy * 6.0)).append("\"/&gt;")</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;rect width=\"").append(n(gridW)).append("\" height=\"").append(n(gridH)).append("\" fill=\"#fafbf8\" stroke=\"#bbb\" stroke-width=\"").append(n(0.3 / scale)).append("\"/&gt;")</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;rect x=\"").append(n(c * STEP_X)).append("\" y=\"").append(n(r * STEP_Y)).append("\" width=\"").append(n(STEP_X)).append("\" height=\"").append(n(STEP_Y)).append("\"/&gt;")</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;text x=\"").append(n(MARGIN)).append("\" y=\"5.6\" font-weight=\"bold\" font-size=\"4.6\"&gt;").append(label(col, row)).append("&lt;/text&gt;")</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;text x=\"").append(n(c * STEP_X + STEP_X / 2)).append("\" y=\"").append(n(r * STEP_Y + STEP_Y / 2 + labelSize / 3)).append("\"&gt;").append(label(c, r)).append("&lt;/text&gt;")</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$append("&lt;text x=\"").append(n(p.x + TEXT_PAD)).append("\" y=\"").append(n(p.y)).append("\" font-size=\"").append(n(p.font)).append('"')</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$if (col &lt; cols - 1) append("&lt;text transform=\"translate(").append(n(PAGE_W - 3.2)).append(' ').append(n(PAGE_H / 2)).append(") rotate(90)\" text-anchor=\"middle\"&gt;▲ ").append(label(col + 1, row)).append("&lt;/text&gt;")</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$if (col &gt; 0) append("&lt;text transform=\"translate(5.6 ").append(n(PAGE_H / 2)).append(") rotate(-90)\" text-anchor=\"middle\"&gt;▲ ").append(label(col - 1, row)).append("&lt;/text&gt;")</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$if (rightSum &lt;= leftSum) { sides[i] = 1; rightSum += heights[i] + BRANCH_GAP } else { sides[i] = -1; leftSum += heights[i] + BRANCH_GAP }</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$if (row &lt; rows - 1) append("&lt;text x=\"").append(n(PAGE_W / 2)).append("\" y=\"").append(n(PAGE_H - 2.6)).append("\" text-anchor=\"middle\"&gt;▼ ").append(label(col, row + 1)).append("&lt;/text&gt;")</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$if (row &gt; 0) append("&lt;text x=\"").append(n(PAGE_W / 2)).append("\" y=\"5.6\" text-anchor=\"middle\"&gt;▲ ").append(label(col, row - 1)).append("&lt;/text&gt;")</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap$info.forEachIndexed { i, s -&gt; append("&lt;text x=\"").append(n(MARGIN)).append("\" y=\"").append(n(26.0 + i * 6)).append("\"&gt;").append(xml(s)).append("&lt;/text&gt;") }</ID>
+    <ID>MaxLineLength:WallMap.kt$WallMap.Placed$class</ID>
+    <ID>MaxLineLength:Writers.kt$"when one of the source sets compiling into it has an `actual`, even a no-op one such as `NoBilling` (`nonWebMain` = Android, iOS, desktop; "</ID>
+    <ID>MaxLineLength:Writers.kt$.</ID>
+    <ID>MaxLineLength:Writers.kt$SourceSetInfo(set, list.groupBy { it.relPackage.ifEmpty { "(base)" } }.toSortedMap().map { PackageInfo(it.key.replace('/', '.'), it.value.size) })</ID>
+    <ID>MaxLineLength:Writers.kt$append(" ").append(mid("tab_" + t.name)).append("[/\"").append(mlabel("${t.label} tab" + (t.composable?.let { "&lt;br/&gt;$it" } ?: "")).replace("&amp;lt;br/&amp;gt;", "&lt;br/&gt;")).append("\"/]\n")</ID>
+    <ID>MaxLineLength:Writers.kt$append(" ").append(mid(comp.property)).append(shape.first).append(mlabel("${comp.property}&lt;br/&gt;${comp.type}").replace("&amp;lt;br/&amp;gt;", "&lt;br/&gt;")).append(shape.second).append('\n')</ID>
+    <ID>MaxLineLength:Writers.kt$append("| :").append(module).append(" | ").append(list.size).append(" | ").append(list.flatMap { it.actualFiles }.distinct().size).append(" |\n")</ID>
+    <ID>MaxLineLength:Writers.kt$append("| &lt;a id=\"").append(anchor(comp.type)).append("\"&gt;&lt;/a&gt;`").append(comp.property).append("` | `").append(comp.type).append("`")</ID>
+    <ID>MaxLineLength:Writers.kt$append("| &lt;a id=\"").append(anchor(vm.name)).append("\"&gt;&lt;/a&gt;`").append(vm.name).append("` | `").append(shortPath(vm.file.path)).append("` | ")</ID>
+    <ID>MaxLineLength:Writers.kt$c.params.forEach { p -&gt; append(" ").append(mid("p_" + p.name)).append("[\"").append(mlabel("${p.name}: ${p.type}")).append("\"]\n") }</ID>
+    <ID>MaxLineLength:Writers.kt$c.params.forEach { p -&gt; append("| `").append(p.name).append("` | `").append(p.type).append("` | ").append(p.default?.let { "`$it`" } ?: "–").append(" |\n") }</ID>
+    <ID>MaxLineLength:Writers.kt$f.structure.forEach { m -&gt; append("| `").append(m.name).append("` | ").append(m.sourceSets.size).append(" | ").append(m.files).append(" |\n") }</ID>
+    <ID>MaxLineLength:Writers.kt$if (into.isNotEmpty()) append("- Reached from: ").append(into.map { it.from }.distinct().sorted().joinToString(", ") { "`$it`" }).append('\n')</ID>
+    <ID>MaxLineLength:Writers.kt$nav.tabs.forEach { t -&gt; append("| ").append(t.label).append(" | `").append(t.name).append("` | ").append(t.composable?.let { "`$it`" } ?: "–").append(" |\n") }</ID>
+    <ID>MaxLineLength:Writers.kt$repos.flatMap { it.models }.distinct().sorted().forEach { m -&gt; append(" ").append(mid("m_$m")).append("([\"").append(m).append("\"])\n") }</ID>
+    <ID>MaxLineLength:Writers.kt$result += ModuleInfo("iosApp", "iosApp", listOf(SourceSetInfo("swift", groups.map { PackageInfo(it.key, it.value.size) })), "Xcode project, not a Gradle module")</ID>
+    <ID>MaxLineLength:Writers.kt$val file = f.repo.files.firstOrNull { Regex("""fun\s+$c\s*\(""").containsMatchIn(it.masked) &amp;&amp; it.module == "composeApp" } ?: return emptyList()</ID>
+    <ID>NestedBlockDepth:Models.kt$private fun parseDeclarations(f: SourceFile, from: Int, to: Int, parent: String?, out: MutableList&lt;ModelClass&gt;)</ID>
+    <ID>NestedBlockDepth:Platforms.kt$fun parseExpects(repo: Repo): List&lt;ExpectDecl&gt;</ID>
+    <ID>NestedBlockDepth:SourceText.kt$fun mask(text: String): String</ID>
+    <ID>NestedBlockDepth:SourceText.kt$fun stripAnnotations(text: String): String</ID>
+    <ID>ReturnCount:Crypto.kt$Crypto.Envelope.Companion$fun fromJson(json: String): Envelope?</ID>
+    <ID>ReturnCount:Models.kt$private fun findBodyStart(text: String, from: Int, to: Int): Int</ID>
+    <ID>ReturnCount:Models.kt$private fun parseParam(text: String): Field?</ID>
+    <ID>ReturnCount:Portal.kt$Portal$fun resolveLink(fromPath: String, target: String, docs: Set&lt;String&gt;): String</ID>
+    <ID>ReturnCount:Portal.kt$Portal.Companion$fun envelopeOf(page: File): Crypto.Envelope?</ID>
+    <ID>ReturnCount:Repositories.kt$fun parseContainer(repo: Repo, modelNames: Set&lt;String&gt;): ContainerInfo</ID>
+    <ID>ReturnCount:SourceText.kt$SourceFile$fun kdocBefore(index: Int): String?</ID>
+    <ID>ReturnCount:SourceText.kt$fun matchingClose(text: String, open: Int): Int</ID>
+    <ID>ReturnCount:Writers.kt$fun pageViewModels(f: Facts, d: Destination): List&lt;String&gt;</ID>
+    <ID>TooManyFunctions:Writers.kt$tech.hookin.challengor.docgen.Writers.kt</ID>
+  </CurrentIssues>
+</SmellBaseline>
