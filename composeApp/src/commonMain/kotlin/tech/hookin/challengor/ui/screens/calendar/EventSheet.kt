@@ -26,6 +26,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -57,10 +59,12 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.Bell
 import com.adamglin.phosphoricons.regular.CalendarBlank
+import com.adamglin.phosphoricons.regular.Copy
 import com.adamglin.phosphoricons.regular.Play
 import com.adamglin.phosphoricons.regular.Target
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
@@ -97,6 +101,8 @@ internal class SheetActions(
     val onToggleTask: (CalendarTask, Boolean) -> Unit,
     /** Starts the linked timed task's timer and opens focus mode; `null` where focus isn't offered. */
     val onStartTimer: ((TaskLink, LocalDate) -> Unit)?,
+    /** Copies an event, once, to start at a local time; `false` if it couldn't. */
+    val onDuplicate: (eventId: String, start: LocalDateTime) -> Boolean = { _, _ -> false },
 )
 
 @Composable
@@ -155,7 +161,7 @@ internal fun EventSheet(
                             state = state,
                             actions = actions,
                             onEdit = { onTargetChange(target.copy(editing = true)) },
-                            onDeleted = { onTargetChange(null) },
+                            onClose = { onTargetChange(null) },
                         )
                     }
                 }
@@ -172,7 +178,8 @@ private fun EventDetails(
     state: CalendarUiState,
     actions: SheetActions,
     onEdit: () -> Unit,
-    onDeleted: () -> Unit,
+    /** Closes the sheet, once the event is deleted or copied. */
+    onClose: () -> Unit,
 ) {
     var confirmingDelete by remember { mutableStateOf(false) }
     val stored = EventInput.from(event, state.timeZone)
@@ -199,6 +206,7 @@ private fun EventDetails(
     HorizontalDivider()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = onEdit) { Text("Edit") }
+        DuplicateButton(from = shown) { start -> if (actions.onDuplicate(event.id, start)) onClose() }
         OutlinedButton(onClick = { actions.onExport(event) }) {
             Icon(PhosphorIcons.Regular.CalendarBlank, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(if (isWebPlatform) "Download .ics file" else "Add to device calendar", modifier = Modifier.padding(start = 6.dp))
@@ -211,9 +219,48 @@ private fun EventDetails(
             onConfirm = {
                 confirmingDelete = false
                 actions.onDelete(event.id)
-                onDeleted()
+                onClose()
             },
             onDismiss = { confirmingDelete = false },
+        )
+    }
+}
+
+/**
+ * "Duplicate": copies the event shown as [from] to tomorrow, next week or a picked day, at the same time.
+ * [onDuplicate] gets the copy's local start.
+ */
+@Composable
+private fun DuplicateButton(from: EventInput, onDuplicate: (LocalDateTime) -> Unit) {
+    var menuOpen by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
+    fun copyTo(date: LocalDate) = onDuplicate(LocalDateTime(date, from.startTime))
+
+    Box {
+        OutlinedButton(onClick = { menuOpen = true }) {
+            Icon(PhosphorIcons.Regular.Copy, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text("Duplicate", modifier = Modifier.padding(start = 6.dp))
+        }
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(text = { Text("Tomorrow") }, onClick = {
+                menuOpen = false
+                copyTo(from.date.plus(1, DateTimeUnit.DAY))
+            })
+            DropdownMenuItem(text = { Text("Next week") }, onClick = {
+                menuOpen = false
+                copyTo(from.date.plus(7, DateTimeUnit.DAY))
+            })
+            DropdownMenuItem(text = { Text("Pick a day…") }, onClick = {
+                menuOpen = false
+                picking = true
+            })
+        }
+    }
+    if (picking) {
+        DatePickDialog(
+            initial = from.date,
+            onPick = { picking = false; copyTo(it) },
+            onDismiss = { picking = false },
         )
     }
 }
@@ -480,17 +527,22 @@ private fun DateField(label: String, date: LocalDate, onPick: (LocalDate) -> Uni
         Icon(PhosphorIcons.Regular.CalendarBlank, contentDescription = null, modifier = Modifier.size(18.dp))
         Text("$label: ${date.dayLabel()}, ${date.year}", modifier = Modifier.padding(start = 6.dp))
     }
-    if (!open) return
-    val pickerState = rememberDatePickerState(initialSelectedDateMillis = date.toEpochMillis())
+    if (open) DatePickDialog(initial = date, onPick = { open = false; onPick(it) }, onDismiss = { open = false })
+}
+
+/** A date picker in a dialog, starting at [initial]; [onPick] gets the day confirmed with OK. */
+@Composable
+internal fun DatePickDialog(initial: LocalDate, onPick: (LocalDate) -> Unit, onDismiss: () -> Unit) {
+    val pickerState = rememberDatePickerState(initialSelectedDateMillis = initial.toEpochMillis())
     DatePickerDialog(
-        onDismissRequest = { open = false },
+        onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(onClick = {
-                pickerState.selectedDateMillis?.let { onPick(LocalDate.fromEpochMillis(it)) }
-                open = false
+                val picked = pickerState.selectedDateMillis
+                if (picked != null) onPick(LocalDate.fromEpochMillis(picked)) else onDismiss()
             }) { Text("OK") }
         },
-        dismissButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
         colors = DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         DatePicker(state = pickerState, colors = DatePickerDefaults.colors(containerColor = MaterialTheme.colorScheme.surface))

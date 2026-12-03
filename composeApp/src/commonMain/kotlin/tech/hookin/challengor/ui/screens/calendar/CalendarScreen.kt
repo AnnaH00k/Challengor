@@ -17,6 +17,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,8 +42,13 @@ import com.adamglin.phosphoricons.regular.CaretLeft
 import com.adamglin.phosphoricons.regular.CaretRight
 import com.adamglin.phosphoricons.regular.CalendarPlus
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
+import tech.hookin.challengor.domain.EventOccurrence
 import tech.hookin.challengor.model.TaskLink
 import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.components.MaxContentWidth
@@ -121,7 +129,8 @@ private fun TabModeRow(selected: CalendarTabMode, onSelect: (CalendarTabMode) ->
 /**
  * The calendar view: the user's events in a day, week or month view, with each day's challenge tasks as
  * one count badge. Tapping an empty hour plans an event there; the badge opens the day's tasks, to tick
- * them off and plan them into the day.
+ * them off and plan them into the day. Events and tracked time move by long-pressing and dragging them;
+ * a long press without moving offers to copy an event. A short message says when something can't move.
  * Focus mode opens through [LocalFocusLauncher], like on Today.
  */
 @Composable
@@ -166,37 +175,73 @@ private fun CalendarView(userId: String, modifier: Modifier = Modifier) {
         dayTasks = null
         sheet = SheetTarget.New(newEventFor(task, state.linkable, nowHourIfToday(task.date)))
     }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    fun tell(message: String) {
+        scope.launch { snackbar.showSnackbar(message) }
+    }
+    // The event whose copy waits for a day to be picked, from its long-press menu.
+    var duplicating by remember { mutableStateOf<EventOccurrence?>(null) }
+    fun duplicate(eventId: String, start: LocalDateTime): Boolean =
+        viewModel.duplicate(eventId, start).also { copied ->
+            tell(if (copied) "Copied to ${start.date.dayLabel()}" else "This event can't be copied there")
+        }
+
     val actions = CalendarActions(
         onCreateAt = { date, hour -> sheet = SheetTarget.New(newEventAt(date, hour)) },
         onOpenEvent = { sheet = SheetTarget.Existing(it.event.id, it.firstDay) },
         onOpenDay = viewModel::openDay,
         onOpenDayTasks = { dayTasks = it },
         onOpenTracked = { tracked = it },
+        onMoveEvent = { occurrence, from, to ->
+            if (!viewModel.move(occurrence.event.id, from, to)) tell("This event can't be moved there")
+        },
+        // A refused move leaves the block where it was; the message says why.
+        onMoveTracked = { block, startedAt, dayOffset ->
+            viewModel.moveEntry(block.entry, startedAt, block.entry.date.plus(dayOffset, DateTimeUnit.DAY))?.let(::tell)
+        },
+        onDuplicateEvent = { occurrence, start -> duplicate(occurrence.event.id, start) },
+        onPickDuplicateDay = { duplicating = it },
+        onEditEvent = { sheet = SheetTarget.Existing(it.event.id, it.firstDay, editing = true) },
     )
 
-    Column(modifier = modifier.fillMaxSize()) {
-        CalendarHeader(
-            title = state.title,
-            mode = state.mode,
-            onModeChange = viewModel::setMode,
-            onShift = viewModel::shift,
-            onToday = viewModel::goToToday,
-            onNew = {
-                val date = state.anchor
-                sheet = SheetTarget.New(newEventAt(date, nowHourIfToday(date)?.let { (it + 1).coerceAtMost(23) } ?: 9))
-            },
-        )
-        when (state.mode) {
-            CalendarMode.DAY, CalendarMode.WEEK -> TimeGrid(state, nowMillis, actions, Modifier.weight(1f))
-            CalendarMode.MONTH -> MonthGrid(
-                state,
-                onOpenDay = viewModel::openDay,
-                onOpenDayTasks = { dayTasks = it },
-                modifier = Modifier.weight(1f),
+    Box(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            CalendarHeader(
+                title = state.title,
+                mode = state.mode,
+                onModeChange = viewModel::setMode,
+                onShift = viewModel::shift,
+                onToday = viewModel::goToToday,
+                onNew = {
+                    val date = state.anchor
+                    sheet = SheetTarget.New(newEventAt(date, nowHourIfToday(date)?.let { (it + 1).coerceAtMost(23) } ?: 9))
+                },
             )
+            when (state.mode) {
+                CalendarMode.DAY, CalendarMode.WEEK -> TimeGrid(state, nowMillis, actions, Modifier.weight(1f))
+                CalendarMode.MONTH -> MonthGrid(
+                    state,
+                    onOpenDay = viewModel::openDay,
+                    onOpenDayTasks = { dayTasks = it },
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
+        SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
     }
 
+    duplicating?.let { occurrence ->
+        val time = occurrence.start.toLocalDateTime(state.timeZone).time
+        DatePickDialog(
+            initial = occurrence.firstDay,
+            onPick = { date ->
+                duplicating = null
+                duplicate(occurrence.event.id, LocalDateTime(date, time))
+            },
+            onDismiss = { duplicating = null },
+        )
+    }
     sheet?.let { target ->
         EventSheet(
             target = target,
@@ -208,6 +253,7 @@ private fun CalendarView(userId: String, modifier: Modifier = Modifier) {
                 onExport = export,
                 onToggleTask = viewModel::setTaskDone,
                 onStartTimer = startTimer,
+                onDuplicate = ::duplicate,
             ),
             onTargetChange = { sheet = it },
         )

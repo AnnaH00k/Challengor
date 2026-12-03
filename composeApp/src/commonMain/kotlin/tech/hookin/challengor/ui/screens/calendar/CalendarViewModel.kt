@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
@@ -21,6 +22,7 @@ import tech.hookin.challengor.ui.screens.today.tracker.TrackerTask
 import tech.hookin.challengor.ui.screens.today.tracker.trackerTasksOn
 import tech.hookin.challengor.model.CalendarEvent
 import tech.hookin.challengor.model.TaskLink
+import tech.hookin.challengor.model.TimeEntry
 import tech.hookin.challengor.ui.WhileShown
 import tech.hookin.challengor.ui.uiStateOf
 
@@ -74,6 +76,30 @@ class CalendarViewModel(
 
     fun delete(eventId: String) {
         container.calendar.delete(userId, eventId)
+    }
+
+    /** Moves the event's repeat starting at [from] to [to]; a repeating event moves as a whole. `false` if it can't. */
+    fun move(eventId: String, from: LocalDateTime, to: LocalDateTime): Boolean =
+        container.calendar.move(userId, eventId, from, to) != null
+
+    /** Copies an event, once, to start at [start]; `false` if it can't. */
+    fun duplicate(eventId: String, start: LocalDateTime): Boolean =
+        container.calendar.duplicate(userId, eventId, start) != null
+
+    /**
+     * Moves tracked time to start at [startedAt] and count for [date], keeping its length and task.
+     * Returns why it can't move there (it would end in the future, or the day can't be changed), or `null` once moved.
+     */
+    fun moveEntry(entry: TimeEntry, startedAt: Long, date: LocalDate): String? {
+        timeEntryProblem(startedAt, entry.durationMillis, nowMillis())?.let { return it }
+        val moved = container.challenges.updateTimeEntry(
+            userId = userId,
+            entryId = entry.id,
+            startedAt = startedAt,
+            durationMillis = entry.durationMillis,
+            date = date,
+        )
+        return if (moved == null) "Tracked time can only move to days that can still be changed" else null
     }
 
     /** Ticks a task off (or logs its full amount, for measurable ones), like the button in a notification. */

@@ -2,6 +2,7 @@
 
 package tech.hookin.challengor.data
 
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -108,6 +109,86 @@ class CalendarRepositoryTest {
             calendar.create(anna.id, EventInput(title = "Long run", date = today, recurrence = Recurrence.EveryNDays(3, LocalDate(2000, 1, 1)))),
         )
         assertEquals(Recurrence.EveryNDays(3, today), event.recurrence)
+    }
+
+    private fun at(day: Int, hour: Int, minute: Int = 0) = LocalDateTime(2026, 12, day, hour, minute)
+
+    @Test
+    fun moveKeepsTheLength() {
+        val input = EventInput(title = "Dentist", date = LocalDate(2026, 12, 1), startTime = LocalTime(14, 0), endTime = LocalTime(15, 30))
+        val event = assertNotNull(calendar.create(anna.id, input))
+
+        val moved = assertNotNull(calendar.move(anna.id, event.id, from = at(1, 14), to = at(3, 9, 15)))
+
+        assertEquals(event.id, moved.id)
+        assertEquals(at(3, 9, 15).toInstant(utc), moved.start)
+        assertEquals(90.minutes, moved.end - moved.start)
+        assertEquals("Dentist", moved.title)
+        assertEquals(moved, app.store.current.calendarEventsOf(anna.id).single())
+    }
+
+    @Test
+    fun movingARepeatShiftsTheWholeSeries() {
+        val weekly = Recurrence.Weekdays(setOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY))
+        // Mondays and Wednesdays from Mon 30 Nov, 08:00–09:00.
+        val event = assertNotNull(
+            calendar.create(anna.id, EventInput(title = "Gym", date = today, startTime = LocalTime(8, 0), endTime = LocalTime(9, 0), recurrence = weekly)),
+        )
+
+        // Wednesday's repeat is dragged to Thursday 10:00: one day and two hours later.
+        val moved = assertNotNull(calendar.move(anna.id, event.id, from = at(2, 8), to = at(3, 10)))
+
+        assertEquals(at(1, 10).toInstant(utc), moved.start, "the first repeat moves by the same amount")
+        assertEquals(60.minutes, moved.end - moved.start)
+        assertEquals(Recurrence.Weekdays(setOf(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY)), moved.recurrence)
+    }
+
+    @Test
+    fun invalidMovesAreRejected() {
+        val event = assertNotNull(calendar.create(anna.id, EventInput(title = "Call", date = today)))
+
+        assertNull(calendar.move(ben.id, event.id, from = at(1, 9), to = at(2, 9)), "only the owner may move it")
+        assertNull(calendar.move(anna.id, "missing", from = at(1, 9), to = at(2, 9)))
+        assertNull(calendar.duplicate(ben.id, event.id, at(2, 9)), "nor copy it")
+        assertEquals(event, app.store.current.calendarEventsOf(anna.id).single(), "unchanged")
+    }
+
+    @Test
+    fun duplicateMakesAOneOffCopy() {
+        val input = EventInput(
+            title = "Read",
+            date = today,
+            startTime = LocalTime(20, 0),
+            endTime = LocalTime(20, 45),
+            recurrence = Recurrence.Daily,
+            link = TaskLink(participation.id, task.id),
+            notes = "Chapter 3",
+            reminderMinutes = 10,
+            colorIndex = 2,
+        )
+        val original = assertNotNull(calendar.create(anna.id, input))
+
+        val copy = assertNotNull(calendar.duplicate(anna.id, original.id, at(5, 7, 30)))
+
+        assertTrue(copy.id != original.id)
+        assertEquals(at(5, 7, 30).toInstant(utc), copy.start)
+        assertEquals(45.minutes, copy.end - copy.start)
+        assertNull(copy.recurrence, "the copy happens once")
+        assertEquals(listOf("Read", "Chapter 3"), listOf(copy.title, copy.notes))
+        assertEquals(Triple(input.link, 10, 2), Triple(copy.link, copy.reminderMinutes, copy.colorIndex))
+        assertEquals(original, app.store.current.calendarEvents.single { it.id == original.id }, "the original is unchanged")
+    }
+
+    @Test
+    fun duplicatingAnAllDayEventKeepsItsDays() {
+        val trip = assertNotNull(
+            calendar.create(anna.id, EventInput(title = "Trip", date = LocalDate(2026, 12, 24), endDate = LocalDate(2026, 12, 26), allDay = true)),
+        )
+
+        val copy = assertNotNull(calendar.duplicate(anna.id, trip.id, at(28, 0)))
+
+        assertTrue(copy.allDay)
+        assertEquals(LocalDate(2026, 12, 28) to LocalDate(2026, 12, 30), EventInput.from(copy, utc).let { it.date to it.endDate })
     }
 
     @Test

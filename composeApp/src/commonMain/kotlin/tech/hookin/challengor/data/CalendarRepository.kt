@@ -3,12 +3,14 @@
 package tech.hookin.challengor.data
 
 import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.daysUntil
+import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -109,6 +111,37 @@ class CalendarRepository(
         return event
     }
 
+    /**
+     * Moves an event of [ownerId] so that its repeat starting at [from] starts at [to] instead, keeping its
+     * length. A repeating event moves as a whole: every repeat shifts by the same days and minutes (and
+     * a weekday rule moves to the new weekdays). `null` if it isn't theirs or the moved event isn't valid.
+     */
+    fun move(ownerId: String, eventId: String, from: LocalDateTime, to: LocalDateTime): CalendarEvent? {
+        val existing = eventOf(ownerId, eventId) ?: return null
+        val zone = timeZone()
+        val input = EventInput.from(existing, zone)
+        val firstStart = LocalDateTime(input.date, input.startTime)
+        val newStart = firstStart.plusWallClock(wallClockShift(from, to))
+        val moved = input
+            .startingAt(newStart, existing.end - existing.start, zone)
+            .copy(recurrence = input.recurrence?.shiftedByDays(firstStart.date.daysUntil(newStart.date)))
+        return update(ownerId, eventId, moved)
+    }
+
+    /**
+     * Copies an event of [ownerId] to start at [start] (local time), with the same title, notes, length,
+     * task, colour and reminder. The copy happens once, even if the original repeats.
+     * `null` if it isn't theirs or the copy isn't valid.
+     */
+    fun duplicate(ownerId: String, eventId: String, start: LocalDateTime): CalendarEvent? {
+        val existing = eventOf(ownerId, eventId) ?: return null
+        val zone = timeZone()
+        val copy = EventInput.from(existing, zone)
+            .copy(recurrence = null)
+            .startingAt(start, existing.end - existing.start, zone)
+        return create(ownerId, copy)
+    }
+
     /** Marks an event of [ownerId] deleted (all of its repeats). */
     fun delete(ownerId: String, eventId: String): Boolean {
         eventOf(ownerId, eventId) ?: return false
@@ -181,6 +214,26 @@ class CalendarRepository(
         val DEFAULT_TASK_DURATION: Duration = 30.minutes
     }
 }
+
+/** The same event starting at [start]: a timed one lasting [length], an all-day one over as many days. */
+private fun EventInput.startingAt(start: LocalDateTime, length: Duration, zone: TimeZone): EventInput {
+    if (allDay) return copy(date = start.date, endDate = endDate.plus(date.daysUntil(start.date), DateTimeUnit.DAY))
+    val end = (start.toInstant(zone) + length).toLocalDateTime(zone)
+    return copy(date = start.date, startTime = start.time, endDate = end.date, endTime = end.time)
+}
+
+/** How far the wall clock moves from [from] to [to], ignoring daylight-saving changes. */
+private fun wallClockShift(from: LocalDateTime, to: LocalDateTime): Duration = to.toInstant(TimeZone.UTC) - from.toInstant(TimeZone.UTC)
+
+private fun LocalDateTime.plusWallClock(shift: Duration): LocalDateTime = (toInstant(TimeZone.UTC) + shift).toLocalDateTime(TimeZone.UTC)
+
+/** The rule for a series moved by [days]: weekdays move along; the other rules follow the start by themselves. */
+private fun Recurrence.shiftedByDays(days: Int): Recurrence = when (this) {
+    is Recurrence.Weekdays -> Recurrence.Weekdays(this.days.map { it.plusDays(days) }.toSet())
+    else -> this
+}
+
+private fun DayOfWeek.plusDays(days: Int): DayOfWeek = DayOfWeek(((isoDayNumber - 1 + days) % 7 + 7) % 7 + 1)
 
 /** [userId]'s non-deleted calendar events. */
 fun LocalState.calendarEventsOf(userId: String): List<CalendarEvent> =
