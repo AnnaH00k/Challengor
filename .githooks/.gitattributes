@@ -1,0 +1,2 @@
+# Hooks run with sh (Git Bash on Windows): keep LF line endings even with core.autocrlf=true.
+* text eol=lf
