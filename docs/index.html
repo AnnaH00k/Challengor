@@ -7,6 +7,7 @@
     <script>
         // Challenge links shared before the web app moved to app/ look like /Challengor/#/challenge/<id>.
         if (location.hash.indexOf("#/") === 0) location.replace("app/" + location.hash);
+        document.documentElement.classList.add("js");
     </script>
     <meta name="description" content="Challengor helps you take on challenges and stick with them: daily check-ins, streaks, a calendar with time tracking, focus mode, work timelapses and a photo diary of your journey. Free on Android and iPhone.">
     <meta name="theme-color" content="#000702">
@@ -18,14 +19,19 @@
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="stylesheet" href="site.css">
+    <link rel="stylesheet" href="landing.css">
+    <script type="module" src="js/landing.js"></script>
 </head>
 <body>
 
+<a class="skip" href="#main">Skip to content</a>
+
 <header class="site-header">
     <div class="wrap">
-        <a class="brand" href="./"><img src="img/logo.png" alt="">Challengor</a>
-        <nav class="nav">
+        <a class="brand" href="./"><img src="img/logo.png" alt="" width="34" height="34">Challengor</a>
+        <nav class="nav" aria-label="Main">
             <a class="hide-sm" href="#features">Features</a>
+            <a class="hide-sm" href="#try">Try it</a>
             <a class="hide-sm" href="#pricing">Pricing</a>
             <a href="#faq">FAQ</a>
             <a href="support.html">Support</a>
@@ -33,10 +39,14 @@
     </div>
 </header>
 
-<main>
-    <section class="hero">
+<main id="main">
+<div class="stage" id="stage">
+    <canvas class="stage-canvas" id="stage-canvas" aria-hidden="true"></canvas>
+
+    <section class="lp-hero">
         <div class="wrap">
-            <div>
+            <div class="lp-hero-text">
+                <img class="lp-hero-logo" src="img/logo.png" alt="" width="72" height="72">
                 <p class="eyebrow">Challenge or be challenged</p>
                 <h1>Find and create your <span>next challenge.</span></h1>
                 <p class="lead">
@@ -56,221 +66,415 @@
                 </div>
                 <p class="note">Free with ads · no account needed · your data stays on your phone</p>
             </div>
-            <div class="phone"><img src="img/01-today.jpg" alt="The Today screen of Challengor with the day's challenges, streak and countdown" width="506" height="1100"></div>
+            <div class="lp-hero-visual" aria-hidden="true">
+                <div class="phone"><img src="img/01-today.jpg" alt="" width="506" height="1012" fetchpriority="high"></div>
+            </div>
         </div>
     </section>
 
-    <section id="features">
+    <section class="story" id="features" aria-label="Features">
         <div class="wrap">
-            <p class="eyebrow">Features</p>
-            <h2>Everything you need to keep going</h2>
-            <p class="section-lead">Pick a challenge from Explore or make your own, choose how long it runs, and check in every day.</p>
+            <div class="story-intro reveal">
+                <p class="eyebrow">Features</p>
+                <h2>Everything you need to keep going</h2>
+                <p class="section-lead">Pick a challenge from Explore or make your own, choose how long it runs, and check in every day.</p>
+            </div>
 
-            <div class="feature">
-                <div class="feature-img"><div class="phone"><img src="img/01-today.jpg" alt="Today dashboard" loading="lazy" width="506" height="1100"></div></div>
-                <div>
-                    <h3>Your day at a glance</h3>
-                    <p>Today shows every challenge you're doing, what's still open and how much of the day is left.</p>
+            <article class="step" data-shot="img/01-today.jpg">
+                <figure class="step-shot"><div class="phone"><img src="img/01-today.jpg" alt="The Today screen with the day's tasks, streak and countdown" loading="lazy" width="506" height="1012"></div></figure>
+                <div class="step-text reveal">
+                    <p class="step-num">01 · Today</p>
+                    <h3>Your day, as one checklist</h3>
+                    <p>Today collects the tasks of every challenge you're doing: tick a box, log an amount or time a session. Personal everyday tasks sit right next to them.</p>
                     <ul>
-                        <li>A good-morning overview and reminders as notifications</li>
-                        <li>An end-of-day countdown, so no day slips by</li>
+                        <li>Streaks that forgive a bad day: hold up to two streak freezes</li>
+                        <li>A small celebration when the whole day is done</li>
+                        <li>Reminders, a good-morning overview and an end-of-day countdown</li>
                         <li>A Live Activity countdown on iPhone</li>
-                        <li>Personal everyday tasks next to your challenges</li>
                     </ul>
                 </div>
-            </div>
+            </article>
 
-            <div class="feature flip">
-                <div class="feature-img"><div class="phone"><img src="img/02-challenge-journey.jpg" alt="A challenge with its journey of progress photos" loading="lazy" width="506" height="1100"></div></div>
-                <div>
-                    <h3>See your whole journey</h3>
-                    <p>Every challenge keeps a diary of your progress photos and the days you showed up. Turn your photos into a timelapse and watch yourself get better.</p>
-                </div>
-            </div>
-
-            <div class="feature">
-                <div class="feature-img"><div class="phone"><img src="img/03-focus-recording.jpg" alt="Focus mode with the timer running" loading="lazy" width="506" height="1100"></div></div>
-                <div>
-                    <h3>Focus mode and work timelapses</h3>
-                    <p>Start a timed session on a calm black-and-white flip clock and stay with it (on Android, Challengor can turn on Do Not Disturb for you). If you like, it films you while you work and turns the session into a short timelapse video.</p>
+            <article class="step" data-shot="img/09-calendar.jpg">
+                <figure class="step-shot"><div class="phone"><img src="img/09-calendar.jpg" alt="The calendar in week view with events, task badges and tracked time" loading="lazy" width="506" height="1012"></div></figure>
+                <div class="step-text reveal">
+                    <p class="step-num">02 · Calendar</p>
+                    <h3>Plan your week around it</h3>
+                    <p>See your challenges by month, week or day next to your own events. Badges show which tasks are done, and tracked time shows up as blocks.</p>
                     <ul>
-                        <li>The recording keeps going while you use other apps</li>
-                        <li>Videos are saved on your phone only</li>
-                        <li>Time statistics show where your hours went</li>
-                    </ul>
-                </div>
-            </div>
-
-            <div class="feature flip">
-                <div class="feature-img"><div class="phone"><img src="img/09-calendar.jpg" alt="The calendar in week view with events, task badges and tracked time" loading="lazy" width="506" height="1100"></div></div>
-                <div>
-                    <h3>Calendar and time tracking</h3>
-                    <p>See your challenges by day, week or month, next to your own events. Badges show which tasks are done, and tracked time shows up as blocks.</p>
-                    <ul>
-                        <li>Switch Today to Tracker mode for a simple start/stop timer with a weekly total</li>
-                        <li>Edit or fix any time entry afterwards</li>
-                    <li>Projects you only track time for, without a daily checklist</li>
-                    <li>Bring your history along: import Clockify reports as CSV or PDF</li>
+                        <li>Drag events and tracked time to move them, drag the edges to resize</li>
+                        <li>Repeating events with reminders, linked to a task if you like</li>
                         <li>Export to your phone's calendar or as an .ics file</li>
                     </ul>
                 </div>
-            </div>
+            </article>
 
-            <div class="feature">
-                <div class="feature-img"><div class="phone"><img src="img/05-streak-freezes.jpg" alt="Streak sheet with two streak freezes" loading="lazy" width="506" height="1100"></div></div>
-                <div>
-                    <h3>Streaks that forgive a bad day</h3>
-                    <p>Keep your streak alive day after day. Missed one? A streak freeze protects it. You can hold up to two.</p>
-                </div>
-            </div>
-
-            <div class="feature flip">
-                <div class="feature-img"><div class="phone"><img src="img/06-share-card.jpg" alt="A share card of a challenge journey" loading="lazy" width="506" height="1100"></div></div>
-                <div>
-                    <h3>Share what you've done</h3>
-                    <p>Make a share card of your progress or your whole journey, or send friends a link so they can join your challenge.</p>
-                </div>
-            </div>
-
-            <div class="feature">
-                <div class="feature-img"><div class="phone"><img src="img/11-explore.jpg" alt="Explore with your challenges, challenges to join and people" loading="lazy" width="506" height="1100"></div></div>
-                <div>
-                    <h3>Explore</h3>
-                    <p>One place for everything: your own challenges under Mine, ready-made ones to join under Challenges, and the people you do them with under People. In December, advent challenges count down to Christmas, one small task a day.</p>
-                </div>
-            </div>
-
-            <div class="feature-cards">
-                <div class="card">
-                    <div class="phone"><img src="img/12-create.jpg" alt="Creating a challenge with a day plan of repeating tasks" loading="lazy" width="506" height="1100"></div>
-                    <h4>Plans that repeat</h4>
-                    <p>Build a day plan once and let tasks repeat on the days you choose.</p>
-                </div>
-                <div class="card">
-                    <div class="phone"><img src="img/13-stats.jpg" alt="Stats for a custom date range" loading="lazy" width="506" height="1100"></div>
-                    <h4>Stats</h4>
-                    <p>See your time and check-ins for a week, a month or any range you pick.</p>
-                </div>
-                <div class="card">
-                    <div class="phone"><img src="img/14-done.jpg" alt="Today with every task done" loading="lazy" width="506" height="1100"></div>
-                    <h4>Make it yours</h4>
-                    <p>Give each challenge a colour and an icon, tune things in Settings, and enjoy a small celebration when the day is done.</p>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section class="alt">
-        <div class="wrap">
-            <p class="eyebrow">Private by design</p>
-            <h2>Your challenges are yours</h2>
-            <div class="cards">
-                <div class="card"><div class="icon">📱</div><h4>Stored on your device</h4><p>Your challenges, photos, videos and stats stay on your phone. There's no Challengor server and no cloud upload.</p></div>
-                <div class="card"><div class="icon">🙅</div><h4>No account</h4><p>Pick a name and start. No email, no password, no sign-up.</p></div>
-                <div class="card"><div class="icon">💾</div><h4>Export any time</h4><p>Save your data to a file to back it up or move it to another phone.</p></div>
-                <div class="card"><div class="icon">🎛️</div><h4>You choose about ads</h4><p>Where the law requires it, you're asked before ads are personalised, and you can change that later in your profile.</p></div>
-            </div>
-        </div>
-    </section>
-
-    <section id="ads">
-        <div class="wrap">
-            <p class="eyebrow">Free, paid for by ads</p>
-            <h2>Every feature, free</h2>
-            <p class="section-lead">Nothing in Challengor is locked. Ads pay for its development, so they show up in a few places. If you'd rather not see them, you can go ad-free.</p>
-            <div class="shots">
-                <figure><div class="phone"><img src="img/ads/today.jpg" alt="Today in the free version with a banner ad" loading="lazy" width="506" height="1100"></div><figcaption>A banner on Today</figcaption></figure>
-                <figure><div class="phone"><img src="img/ads/challenge.jpg" alt="A challenge in the free version with a banner ad" loading="lazy" width="506" height="1100"></div><figcaption>A banner on a challenge</figcaption></figure>
-                <figure><div class="phone"><img src="img/ads/support.jpg" alt="The Support Challengor screen with the ad-free option" loading="lazy" width="506" height="1100"></div><figcaption>Go ad-free any time</figcaption></figure>
-            </div>
-        </div>
-    </section>
-
-    <section id="pricing">
-        <div class="wrap">
-            <p class="eyebrow">Pricing</p>
-            <h2>Free, with an ad-free option</h2>
-            <p class="section-lead">Same app either way. The only difference is the ads.</p>
-            <div class="plans">
-                <div class="plan">
-                    <h3>Free</h3>
-                    <div class="price">€0</div>
+            <article class="step" data-shot="img/10-tracker.jpg">
+                <figure class="step-shot"><div class="phone"><img src="img/10-tracker.jpg" alt="The tracker with a running timer, this week's total and today's entries" loading="lazy" width="506" height="1012"></div></figure>
+                <div class="step-text reveal">
+                    <p class="step-num">03 · Tracker</p>
+                    <h3>Track time like a pro</h3>
+                    <p>Switch the calendar to Tracker for a simple start/stop timer. Entries are grouped by day, with this week's total on top.</p>
                     <ul>
-                        <li>All challenges and features</li>
-                        <li>Calendar, time tracking, focus mode, timelapses, streaks, stats</li>
-                        <li>Banner ads, and short videos before some actions, like exporting or earning a streak freeze</li>
-                        <li>Watch one video to hide the ads on Today until midnight</li>
+                        <li>Mark entries billable and set hourly rates per project</li>
+                        <li>Reports by day, week, month, year or any range, with earnings</li>
+                        <li>Projects you only track time for, without a daily checklist</li>
+                        <li>Bring your history along: import Clockify reports as CSV or PDF</li>
                     </ul>
                 </div>
-                <div class="plan featured">
-                    <h3>Ad-free</h3>
-                    <div class="price">€1.99 <small>/ month</small></div>
+            </article>
+
+            <article class="step" data-shot="img/02-challenge-journey.jpg">
+                <figure class="step-shot"><div class="phone"><img src="img/02-challenge-journey.jpg" alt="A challenge with its journey of diary lines and progress photos" loading="lazy" width="506" height="1012"></div></figure>
+                <div class="step-text reveal">
+                    <p class="step-num">04 · Journey</p>
+                    <h3>See your whole journey</h3>
+                    <p>Every challenge keeps a diary of the days you showed up, with a line of text and progress photos.</p>
                     <ul>
-                        <li>Everything in Free</li>
-                        <li>No ads anywhere in the app</li>
-                        <li>No videos before actions</li>
-                        <li>Timelapse videos without the watermark</li>
+                        <li>Turn your photos into a timelapse and watch yourself get better</li>
+                        <li>Work timelapse: the camera films you while you work</li>
+                        <li>Share a day or the whole journey as a card</li>
                     </ul>
                 </div>
-            </div>
-            <p class="plans-note">
-                The subscription renews every month until you cancel it in your Google Play or Apple ID settings.
-                Prices may differ by country. You can also leave a one-time tip to support development. Tips don't unlock anything extra.
-                See the <a href="terms.html">Terms of Use</a>.
-            </p>
-        </div>
-    </section>
+            </article>
 
-    <section id="faq" class="alt">
-        <div class="wrap">
-            <p class="eyebrow">FAQ</p>
-            <h2>Questions</h2>
-            <div class="faq">
-                <details>
-                    <summary>Do I need an account?</summary>
-                    <p>No. On first start you pick a name and get a profile on your device. That's it.</p>
-                </details>
-                <details>
-                    <summary>Where is my data stored?</summary>
-                    <p>Only on your device. Challengor has no server of its own. If you delete the app, its data is deleted too, so export a backup first if you want to keep it. Details are in the <a href="privacy.html">Privacy Policy</a>.</p>
-                </details>
-                <details>
-                    <summary>Why does the app want the camera?</summary>
-                    <p>For progress photos and work timelapses, and only when you start one of them. Photos and videos stay on your phone unless you share them yourself.</p>
-                </details>
-                <details>
-                    <summary>How do I cancel ad-free?</summary>
-                    <p>Android: Google Play → Profile → Payments &amp; subscriptions → Subscriptions. iPhone: Settings → your name → Subscriptions. You keep ad-free until the end of the month you've paid for.</p>
-                </details>
-                <details>
-                    <summary>I got a new phone. How do I get ad-free back?</summary>
-                    <p>Open Support Challengor in the app and tap Restore purchases. Sign in with the same Google or Apple account you used to buy it.</p>
-                </details>
-                <details>
-                    <summary>Is there a web version?</summary>
-                    <p>Yes, you can <a href="app/">use Challengor in your browser</a>, without ads: challenges and repeating tasks, Today, the tracker, the calendar (with .ics export), Explore, stats and the focus timer all work there. Your data is stored in that browser only, so export a backup now and then. Progress photos, timelapse videos, reminders and going ad-free need the phone app.</p>
-                </details>
-            </div>
+            <article class="step" data-shot="img/11-explore.jpg">
+                <figure class="step-shot"><div class="phone"><img src="img/11-explore.jpg" alt="Explore with challenges to join, your own challenges and people" loading="lazy" width="506" height="1012"></div></figure>
+                <div class="step-text reveal">
+                    <p class="step-num">05 · Explore</p>
+                    <h3>Find your next challenge</h3>
+                    <p>One place for everything: ready-made challenges under Challenges, your own under Mine, and the people you do them with under People.</p>
+                    <ul>
+                        <li>Search by topic, from reading and fitness to languages</li>
+                        <li>In December, advent challenges count down to Christmas, one small task a day</li>
+                        <li>Send a link so a friend can join your challenge</li>
+                    </ul>
+                </div>
+            </article>
         </div>
     </section>
+</div>
 
-    <section class="cta">
-        <div class="wrap">
-            <img src="img/logo.png" alt="">
-            <h2>Ready for your next challenge?</h2>
-            <p class="section-lead" style="margin-left:auto;margin-right:auto">Free on Android and iPhone.</p>
-            <div class="buttons" id="store-buttons-bottom">
-                <a class="btn btn-primary" data-store="play" href="#"><span>Google Play</span></a>
-                <a class="btn btn-primary" data-store="appStore" href="#"><span>App Store</span></a>
+<section class="screens" id="screens" aria-label="Screenshots">
+    <div class="wrap">
+        <p class="eyebrow">A look inside</p>
+        <h2>Swipe through the app</h2>
+    </div>
+    <div class="carousel" tabindex="0" aria-label="Screenshots, scroll sideways">
+        <figure><img src="img/01-today.jpg" alt="Today with the day's tasks and streak" loading="lazy" width="506" height="1012"><figcaption>Today</figcaption></figure>
+        <figure><img src="img/09-calendar.jpg" alt="The calendar in week view" loading="lazy" width="506" height="1012"><figcaption>Calendar</figcaption></figure>
+        <figure><img src="img/10-tracker.jpg" alt="The tracker with a running timer" loading="lazy" width="506" height="1012"><figcaption>Tracker</figcaption></figure>
+        <figure><img src="img/02-challenge-journey.jpg" alt="A challenge journey with photos" loading="lazy" width="506" height="1012"><figcaption>Journey</figcaption></figure>
+        <figure><img src="img/03-focus-recording.jpg" alt="Focus mode with the split-flap clock" loading="lazy" width="506" height="1012"><figcaption>Focus mode</figcaption></figure>
+        <figure><img src="img/04-work-timelapse.jpg" alt="A finished work timelapse" loading="lazy" width="506" height="1012"><figcaption>Work timelapse</figcaption></figure>
+        <figure><img src="img/07-moments.jpg" alt="The profile with a mosaic of moments" loading="lazy" width="506" height="1012"><figcaption>Moments</figcaption></figure>
+        <figure><img src="img/11-explore.jpg" alt="Explore with challenges to join" loading="lazy" width="506" height="1012"><figcaption>Explore</figcaption></figure>
+        <figure><img src="img/13-stats.jpg" alt="Time stats for a custom range" loading="lazy" width="506" height="1012"><figcaption>Reports</figcaption></figure>
+        <figure><img src="img/06-share-card.jpg" alt="A share card of a journey" loading="lazy" width="506" height="1012"><figcaption>Share cards</figcaption></figure>
+    </div>
+</section>
+
+<section class="try alt" id="try">
+    <div class="wrap">
+        <p class="eyebrow">Try it</p>
+        <h2>Have a go, right here</h2>
+        <p class="section-lead">These little phones are a quick taste with Mia's demo data. For the real thing, <a href="app/">open the web app</a>.</p>
+
+        <div class="try-tabs" role="tablist" aria-label="Demos">
+            <button role="tab" id="tab-today" aria-controls="demo-today" aria-selected="true">Today</button>
+            <button role="tab" id="tab-tracker" aria-controls="demo-tracker" aria-selected="false" tabindex="-1">Tracker</button>
+            <button role="tab" id="tab-create" aria-controls="demo-create" aria-selected="false" tabindex="-1">Create</button>
+            <button role="tab" id="tab-import" aria-controls="demo-import" aria-selected="false" tabindex="-1">Clockify import</button>
+            <button role="tab" id="tab-share" aria-controls="demo-share" aria-selected="false" tabindex="-1">Share card</button>
+        </div>
+
+        <!-- Today -->
+        <div class="demo" id="demo-today" role="tabpanel" aria-labelledby="tab-today">
+            <div class="demo-copy">
+                <h3>Tick off Mia's day</h3>
+                <p>Tap the tasks. The ring fills up, and when everything is done the streak grows by one.</p>
+                <button class="link-btn" type="button" data-reset="today">Start the day again</button>
+            </div>
+            <div class="vphone">
+                <div class="vscreen" id="today-screen">
+                    <div class="vstatus"><span>9:41</span></div>
+                    <div class="vbar"><img src="img/logo.png" alt="" width="26" height="26"><strong>Today</strong>
+                        <span class="vstreak" title="Streak"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-6.5 1-9.5z"/></svg><span id="today-streak">41</span><span class="sr-only"> day streak</span></span>
+                    </div>
+                    <div class="vring-row">
+                        <svg class="vring" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18"/><circle id="today-ring" cx="22" cy="22" r="18"/></svg>
+                        <div><strong id="today-count">2 of 6 done</strong><span class="vsub">Wednesday, 3 December · 2 freezes left</span></div>
+                    </div>
+                    <ul class="vtasks" id="today-tasks"></ul>
+                    <p class="vdone-msg" id="today-msg" role="status" aria-live="polite"></p>
+                </div>
             </div>
         </div>
-    </section>
+
+        <!-- Tracker -->
+        <div class="demo" id="demo-tracker" role="tabpanel" aria-labelledby="tab-tracker" hidden>
+            <div class="demo-copy">
+                <h3>Start a timer</h3>
+                <p>Pick what you're working on and press Start. In this demo the clock runs 60 times faster, so one second is one minute.</p>
+            </div>
+            <div class="vphone">
+                <div class="vscreen">
+                    <div class="vstatus"><span>9:41</span></div>
+                    <div class="vseg" aria-hidden="true"><span>Calendar</span><span class="on">Tracker</span></div>
+                    <div class="vcard">
+                        <label class="vlabel" for="trk-task">Tracking</label>
+                        <select id="trk-task" class="vselect"></select>
+                        <div class="vtimer-row">
+                            <span class="vtimer" id="trk-time" aria-live="off">00:00:00</span>
+                            <button class="vbtn" id="trk-btn" type="button">Start</button>
+                        </div>
+                        <label class="vcheck"><input type="checkbox" id="trk-bill"> Billable</label>
+                    </div>
+                    <div class="vweek"><span>This week</span><strong id="trk-week" aria-live="polite">2 h 08 min</strong></div>
+                    <div class="vcard vlist">
+                        <div class="vlist-head"><strong>Today</strong><span id="trk-total">Total 12 min</span></div>
+                        <ul id="trk-entries" aria-live="polite"></ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Create -->
+        <div class="demo" id="demo-create" role="tabpanel" aria-labelledby="tab-create" hidden>
+            <div class="demo-copy">
+                <h3>Create a challenge</h3>
+                <p>Choose what kind of challenge it is and how long it runs. The card shows what you'd get.</p>
+            </div>
+            <div class="vphone">
+                <div class="vscreen">
+                    <div class="vstatus"><span>9:41</span></div>
+                    <div class="vbar"><strong>New challenge</strong></div>
+                    <label class="vlabel" for="cr-title">Title</label>
+                    <input class="vinput" id="cr-title" type="text" value="Spanish in 30 days" maxlength="40">
+                    <fieldset class="vchips" id="cr-type">
+                        <legend class="vlabel">Type</legend>
+                        <button type="button" data-v="daily" aria-pressed="false">Daily repeat</button>
+                        <button type="button" data-v="plan" aria-pressed="true">Day plan</button>
+                        <button type="button" data-v="track" aria-pressed="false">Time tracking only</button>
+                    </fieldset>
+                    <fieldset class="vchips" id="cr-timing">
+                        <legend class="vlabel">Timing</legend>
+                        <button type="button" data-v="relative" aria-pressed="true">30 days</button>
+                        <button type="button" data-v="fixed" aria-pressed="false">Fixed dates</button>
+                        <button type="button" data-v="ongoing" aria-pressed="false">Ongoing</button>
+                    </fieldset>
+                    <div class="vpreview" id="cr-preview" aria-live="polite"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Clockify import -->
+        <div class="demo" id="demo-import" role="tabpanel" aria-labelledby="tab-import" hidden>
+            <div class="demo-copy">
+                <h3>Bring your Clockify history</h3>
+                <p>Export a report from Clockify as CSV or PDF and import it in Settings. Each project becomes a tracking-only challenge with all its hours.</p>
+                <button class="link-btn" type="button" data-reset="import">Reset</button>
+            </div>
+            <div class="vphone">
+                <div class="vscreen">
+                    <div class="vstatus"><span>9:41</span></div>
+                    <div class="vbar"><strong>Clockify import</strong></div>
+                    <pre class="vcsv" id="imp-csv" aria-label="Sample CSV file"></pre>
+                    <button class="vbtn wide" id="imp-btn" type="button">Import sample CSV</button>
+                    <ul class="vimport" id="imp-out" aria-live="polite"></ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Share -->
+        <div class="demo" id="demo-share" role="tabpanel" aria-labelledby="tab-share" hidden>
+            <div class="demo-copy">
+                <h3>Share your progress</h3>
+                <p>Make a card of one day or of the whole journey, as a Story or a Square, and send it anywhere.</p>
+            </div>
+            <div class="vphone">
+                <div class="vscreen">
+                    <div class="vstatus"><span>9:41</span></div>
+                    <div class="vbar"><strong>Share</strong></div>
+                    <div class="vtoggle" role="group" aria-label="Format">
+                        <button type="button" data-fmt="story" aria-pressed="true">Story</button>
+                        <button type="button" data-fmt="square" aria-pressed="false">Square</button>
+                    </div>
+                    <div class="vtoggle" role="group" aria-label="Content">
+                        <button type="button" data-what="day" aria-pressed="false">Day</button>
+                        <button type="button" data-what="journey" aria-pressed="true">Journey</button>
+                    </div>
+                    <div class="vshare-wrap"><div class="vshare story" id="share-card" aria-live="polite"></div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="more" id="more">
+    <div class="wrap">
+        <p class="eyebrow">And much more</p>
+        <h2>Built for the long run</h2>
+        <div class="fgrid">
+            <div class="fcard big reveal">
+                <div class="fcard-img"><img src="img/04-work-timelapse.jpg" alt="A finished work timelapse ready to save or share" loading="lazy" width="506" height="1012"></div>
+                <div><h3>Work timelapse</h3><p>Let the camera film you while you work. The recording keeps going while you use other apps, and the session becomes a short video, saved on your phone only.</p></div>
+            </div>
+            <div class="fcard big reveal">
+                <div class="fcard-img"><img src="img/03-focus-recording.jpg" alt="Focus mode with the split-flap clock" loading="lazy" width="506" height="1012"></div>
+                <div><h3>Focus mode</h3><p>A calm black-and-white split-flap clock counts down to your daily target. On Android, Challengor can turn on Do Not Disturb for you.</p></div>
+            </div>
+            <div class="fcard big reveal">
+                <div class="fcard-img"><img src="img/07-moments.jpg" alt="The profile with a photo mosaic of moments" loading="lazy" width="506" height="1012"></div>
+                <div><h3>Moments</h3><p>Your profile turns the photos of all your challenges into one mosaic, next to your numbers and badges.</p></div>
+            </div>
+            <div class="fcard reveal"><h3>Dashboard view</h3><p>On a computer or in the browser, see Today, this week's calendar, the tracker and a weekly report on one page.</p></div>
+            <div class="fcard reveal"><h3>Billing and earnings</h3><p>Hourly rates per project, a billable switch per entry, and the total earned in your reports, in your currency.</p></div>
+            <div class="fcard reveal"><h3>Clockify import</h3><p>Import Clockify reports as CSV or PDF. Projects become tracking-only challenges with all their hours.</p></div>
+            <div class="fcard reveal"><h3>Three kinds of challenges</h3><p>Daily repeat, a day plan, or time tracking only. Runs for a set number of days, between fixed dates, or ongoing.</p></div>
+            <div class="fcard reveal"><h3>Streak freezes</h3><p>Missed a day? A freeze keeps your streak alive. You can hold up to two.</p></div>
+            <div class="fcard reveal"><h3>Share cards and links</h3><p>Story or Square cards of a day or a whole journey, and links that let friends join your challenge.</p></div>
+            <div class="fcard reveal"><h3>Themes</h3><p>Pick a theme or your own colours, and give every challenge a colour and an icon.</p></div>
+            <div class="fcard reveal"><h3>Explore and advent</h3><p>Ready-made challenges to join, and in December an advent challenge with one small task a day.</p></div>
+            <div class="fcard reveal"><h3>Reports</h3><p>Tracked time by day, week, month, year or a custom range, by challenge or by task.</p></div>
+            <div class="fcard reveal"><h3>Backup</h3><p>Export everything to one file and import it on another phone, or in the browser.</p></div>
+        </div>
+    </div>
+</section>
+
+<section class="alt" id="private">
+    <div class="wrap">
+        <p class="eyebrow">Private by design</p>
+        <h2>Your challenges are yours</h2>
+        <div class="cards">
+            <div class="card reveal"><h4>Stored on your device</h4><p>Your challenges, photos, videos and stats stay on your phone. There's no Challengor server and no cloud upload.</p></div>
+            <div class="card reveal"><h4>No account</h4><p>Pick a name and start. No email, no password, no sign-up.</p></div>
+            <div class="card reveal"><h4>Export any time</h4><p>Save your data to a file to back it up or move it to another phone.</p></div>
+            <div class="card reveal"><h4>You choose about ads</h4><p>Where the law requires it, you're asked before ads are personalised, and you can change that later in your profile.</p></div>
+        </div>
+    </div>
+</section>
+
+<section id="ads">
+    <div class="wrap">
+        <p class="eyebrow">Free, paid for by ads</p>
+        <h2>Every feature, free</h2>
+        <p class="section-lead">Nothing in Challengor is locked. Ads pay for its development, so they show up in a few places. If you'd rather not see them, you can go ad-free.</p>
+        <div class="shots">
+            <figure><div class="phone"><img src="img/ads/today.jpg" alt="Today in the free version with a banner ad" loading="lazy" width="506" height="1012"></div><figcaption>A banner on Today</figcaption></figure>
+            <figure><div class="phone"><img src="img/ads/challenge.jpg" alt="A challenge in the free version with a banner ad" loading="lazy" width="506" height="1012"></div><figcaption>A banner on a challenge</figcaption></figure>
+            <figure><div class="phone"><img src="img/ads/support.jpg" alt="The Support Challengor screen with the ad-free option" loading="lazy" width="506" height="1012"></div><figcaption>Go ad-free any time</figcaption></figure>
+        </div>
+    </div>
+</section>
+
+<section id="pricing">
+    <div class="wrap">
+        <p class="eyebrow">Pricing</p>
+        <h2>Free, with an ad-free option</h2>
+        <p class="section-lead">Same app either way. The only difference is the ads.</p>
+        <div class="plans">
+            <div class="plan">
+                <h3>Free</h3>
+                <div class="price">€0</div>
+                <ul>
+                    <li>All challenges and features</li>
+                    <li>Calendar, time tracking, focus mode, timelapses, streaks, stats</li>
+                    <li>Banner ads, and short videos before some actions, like exporting or earning a streak freeze</li>
+                    <li>Watch one video to hide the ads on Today until midnight</li>
+                </ul>
+            </div>
+            <div class="plan featured">
+                <h3>Ad-free</h3>
+                <div class="price">€1.99 <small>/ month</small></div>
+                <ul>
+                    <li>Everything in Free</li>
+                    <li>No ads anywhere in the app</li>
+                    <li>No videos before actions</li>
+                    <li>Timelapse videos without the watermark</li>
+                </ul>
+            </div>
+        </div>
+        <p class="plans-note">
+            The subscription renews every month until you cancel it in your Google Play or Apple ID settings.
+            Prices may differ by country. You can also leave a one-time tip to support development. Tips don't unlock anything extra.
+            See the <a href="terms.html">Terms of Use</a>.
+        </p>
+    </div>
+</section>
+
+<section class="future alt" id="future">
+    <div class="wrap">
+        <p class="eyebrow">Support the future</p>
+        <h2>Help build what comes next</h2>
+        <p class="section-lead">Right now everything lives on your device. Syncing and doing challenges with friends need a server, and servers cost money every month. Every ad-free month and every tip goes toward that.</p>
+        <div class="cards">
+            <div class="card reveal"><span class="soon-tag">Coming soon</span><h4>Sync between devices</h4><p>Your phone, your tablet and the browser, all with the same challenges.</p></div>
+            <div class="card reveal"><span class="soon-tag">Coming soon</span><h4>Challenges with friends</h4><p>Do a challenge together, see each other's progress and cheer each other on.</p></div>
+            <div class="card reveal"><span class="soon-tag fund">Funded by supporters</span><h4>Go ad-free or leave a tip</h4><p>Open Support Challengor in the app. It's the fastest way to make these happen.</p></div>
+        </div>
+    </div>
+</section>
+
+<section id="faq">
+    <div class="wrap">
+        <p class="eyebrow">FAQ</p>
+        <h2>Questions</h2>
+        <div class="faq">
+            <details>
+                <summary>Do I need an account?</summary>
+                <p>No. On first start you pick a name and get a profile on your device. That's it.</p>
+            </details>
+            <details>
+                <summary>Where is my data stored?</summary>
+                <p>Only on your device. Challengor has no server of its own. If you delete the app, its data is deleted too, so export a backup first if you want to keep it. Details are in the <a href="privacy.html">Privacy Policy</a>.</p>
+            </details>
+            <details>
+                <summary>Why does the app want the camera?</summary>
+                <p>For progress photos and work timelapses, and only when you start one of them. Photos and videos stay on your phone unless you share them yourself.</p>
+            </details>
+            <details>
+                <summary>Can I bring my time from Clockify?</summary>
+                <p>Yes. Export a report from Clockify as CSV or PDF, then import it in Settings. Each project becomes a tracking-only challenge with its entries.</p>
+            </details>
+            <details>
+                <summary>Can I do challenges with friends?</summary>
+                <p>You can already send a link so a friend can join the same challenge on their own phone. Seeing each other's progress needs a server, which is coming soon and is paid for by supporters.</p>
+            </details>
+            <details>
+                <summary>How do I cancel ad-free?</summary>
+                <p>Android: Google Play → Profile → Payments &amp; subscriptions → Subscriptions. iPhone: Settings → your name → Subscriptions. You keep ad-free until the end of the month you've paid for.</p>
+            </details>
+            <details>
+                <summary>I got a new phone. How do I get ad-free back?</summary>
+                <p>Open Support Challengor in the app and tap Restore purchases. Sign in with the same Google or Apple account you used to buy it.</p>
+            </details>
+            <details>
+                <summary>Is there a web version?</summary>
+                <p>Yes, you can <a href="app/">use Challengor in your browser</a>, without ads: challenges and repeating tasks, Today, the tracker, the calendar (with .ics export), Explore, stats and the focus timer all work there. On a large screen you can switch to the Dashboard view in Settings. Your data is stored in that browser only, so export a backup now and then. Progress photos, timelapse videos, reminders and going ad-free need the phone app.</p>
+            </details>
+        </div>
+    </div>
+</section>
+
+<section class="cta">
+    <div class="wrap">
+        <img src="img/logo.png" alt="" width="88" height="88" loading="lazy">
+        <h2>Ready for your next challenge?</h2>
+        <p class="section-lead" style="margin-left:auto;margin-right:auto">Free on Android and iPhone, or right now in your browser.</p>
+        <div class="buttons" id="store-buttons-bottom">
+            <a class="btn btn-primary" data-store="play" href="#"><span>Google Play</span></a>
+            <a class="btn btn-primary" data-store="appStore" href="#"><span>App Store</span></a>
+            <a class="btn btn-ghost" href="app/">Open the web app</a>
+        </div>
+    </div>
+</section>
 </main>
 
 <footer class="site-footer">
     <div class="wrap">
         <span>© 2026 Challengor</span>
-        <nav>
+        <nav aria-label="Legal">
             <a href="support.html">Support</a>
             <a href="privacy.html">Privacy Policy</a>
             <a href="terms.html">Terms of Use</a>
