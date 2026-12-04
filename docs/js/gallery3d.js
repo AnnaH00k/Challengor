@@ -2,7 +2,7 @@
 // slide past sideways while the section is pinned (wide screens, motion allowed). The mouse "window" of
 // js/depth3d.js gives them real parallax. They are cut off exactly at the text column (a clipping plane through
 // the eye), so nothing ever covers the text. The captions are the gallery's own <figcaption>s, placed under each
-// screen. Otherwise (narrow or short screens, reduced motion, no WebGL) the gallery stays a normal swipe row.
+// screen. Otherwise (narrow windows, or too short for the list; reduced motion; no WebGL) the gallery stays a normal swipe row.
 const HEADER = 64;
 const Z = [-0.5, 0.25, -1.1, 0.05, -0.8, 0.2]; // each screen's depth: behind (-) or in front of (+) the glass
 const LIFT = [0.03, -0.04, 0.05, -0.03, 0.04, -0.05]; // a small up and down stagger, in screen heights
@@ -38,7 +38,7 @@ async function shotTexture(THREE, src) {
 export function createGallery(depth, { section, pin, stage, figures, reduced }) {
     const { THREE, scene } = depth;
     const root = document.documentElement;
-    const fits = matchMedia("(min-width: 1024px) and (min-height: 640px)");
+    const fits = matchMedia("(min-width: 1024px)");
 
     const clip = new THREE.Plane();
     const geo = new THREE.PlaneGeometry(1, 2);
@@ -67,16 +67,25 @@ export function createGallery(depth, { section, pin, stage, figures, reduced }) 
         }).catch(() => {}));
     }
 
-    let on = false;
+    // Pinned only when the feature list fits in the pinned window; otherwise the swipe row.
+    const copy = section.querySelector(".more-copy");
+    let on = false, self = false;
     function setOn() {
-        const v = !reduced && fits.matches;
+        if (self) return;
+        let v = !reduced && fits.matches;
+        if (v) {
+            root.classList.add("more-on");
+            v = copy.offsetHeight <= pin.clientHeight - 24;
+        }
+        root.classList.toggle("more-on", v);
         if (v === on) return;
         on = v;
-        root.classList.toggle("more-on", v);
         if (!v) figures.forEach((f) => f.removeAttribute("style"));
+        self = true;
         dispatchEvent(new Event("resize")); // the page height changed: let the story measure again
+        self = false;
     }
-    fits.addEventListener("change", setOn);
+    addEventListener("resize", setOn);
     setOn();
 
     let ps = -1;

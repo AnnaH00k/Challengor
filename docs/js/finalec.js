@@ -58,7 +58,7 @@ export async function createFinaleC(depth, { section, pin, box, body, reduced })
         if (r.top >= h) {
             if (pivot.visible) { pivot.visible = false; depth.setRush(0); }
             fs = 0;
-            if (shownIn !== 0) { shownIn = 0; body.style.setProperty("--in", "0"); body.style.visibility = "hidden"; }
+            if (shownIn !== 0) { shownIn = 0; body.style.setProperty("--in", "0"); body.style.pointerEvents = "none"; }
             return;
         }
 
@@ -96,7 +96,7 @@ export async function createFinaleC(depth, { section, pin, box, body, reduced })
         if (tin !== shownIn) {
             shownIn = tin;
             body.style.setProperty("--in", String(tin));
-            body.style.visibility = tin > 0.01 ? "visible" : "hidden";
+            body.style.pointerEvents = tin > 0.5 ? "" : "none"; // no clicks on half-faded buttons
         }
     });
 }

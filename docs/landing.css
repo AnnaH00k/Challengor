@@ -241,6 +241,8 @@ section[id] { scroll-margin-top: 64px; }
 }
 .finale-on .cta-mark { display: none; }
 .finale-on .cta-body { width: 44cqw; opacity: var(--in, 0); transform: translateY(calc((1 - var(--in, 0)) * 3cqw)); }
+/* Keyboard users tabbing down the page get the buttons at once. */
+.finale-on .cta-body:focus-within { opacity: 1; transform: none; pointer-events: auto !important; }
 .finale-on .cta-body h2 { font-size: 4.7cqw; line-height: 1.12; margin: 0 0 2cqw; }
 .finale-on .cta-lead { font-size: 2.1cqw; margin: 0 auto 3cqw; max-width: 36cqw; }
 .finale-on .cta .buttons { flex-direction: column; align-items: center; gap: 1.2cqw; }
@@ -275,6 +277,9 @@ section[id] { scroll-margin-top: 64px; }
 .more-on .more { height: 300vh; padding: 0; }
 .more-on .more-pin { position: sticky; top: 64px; height: calc(100vh - 64px); overflow: hidden; }
 .more-on .more-grid { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; }
+.more-on .more-copy h2 { margin-bottom: 0; }
+.more-on .flist { gap: 14px 28px; margin-top: 20px; }
+.more-on .flist p { font-size: 14px; line-height: 1.45; }
 .more-on .more-stage { display: block; height: 100%; position: relative; }
 /* A soft edge where the screens are cut off (over the 3D canvas only, never over text). */
 .more-on .more-stage::before { content: ""; position: absolute; left: -1px; top: 0; bottom: 0; width: 72px; background: linear-gradient(90deg, var(--bg), transparent); }
@@ -344,9 +349,10 @@ section[id] { scroll-margin-top: 64px; }
     .trust { grid-template-columns: 1fr; gap: 10px; }
     .trust li { display: grid; grid-template-columns: 30px 1fr; gap: 0 14px; padding: 16px 18px; }
     .trust .ficon { grid-row: span 2; margin: 0; }
-    .plan-free { grid-template-columns: 1fr 96px; gap: 0 16px; }
-    .plan-free ul { grid-column: 1 / 3; margin-top: 16px; }
-    .plan-free .plan-shot { grid-row: 1; }
+    .plan-free { grid-template-columns: 1fr; }
+    .plan-free .plan-shot { grid-column: 1; grid-row: 3; display: flex; align-items: center; gap: 16px; margin-top: 18px; text-align: left; }
+    .plan-free .plan-shot .phone { flex: none; width: 76px; margin: 0; }
+    .plan-free .plan-shot figcaption { margin: 0; font-size: 14px; }
     .future-cards { grid-template-columns: 1fr; }
 }
 
