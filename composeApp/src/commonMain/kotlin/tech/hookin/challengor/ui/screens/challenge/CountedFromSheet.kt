@@ -6,8 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -15,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,11 +27,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.adamglin.PhosphorIcons
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.CaretRight
 import tech.hookin.challengor.data.challenge
+import tech.hookin.challengor.data.recentlyTrackedTaskIds
 import tech.hookin.challengor.data.tasksOf
 import tech.hookin.challengor.model.CountedSources
+import tech.hookin.challengor.model.TaskTemplate
 import tech.hookin.challengor.data.LocalState
 import tech.hookin.challengor.ui.components.SearchField
 import tech.hookin.challengor.ui.utils.plural
@@ -46,10 +52,14 @@ data class CountedOptionTask(val id: String, val title: String)
 
 /**
  * The challenges [userId] takes part in (not left, not deleted, not their everyday tasks) except
- * [exceptChallengeId], by title, with their tasks: what can count for a task. Linked tasks are left out,
- * since their time is saved on the original.
+ * [exceptChallengeId], by title, with their tasks that pass [keep]: what can count for a task. Linked
+ * tasks are left out, since their time is saved on the original.
  */
-fun LocalState.countedOptionsFor(userId: String, exceptChallengeId: String?): List<CountedOption> =
+fun LocalState.countedOptionsFor(
+    userId: String,
+    exceptChallengeId: String?,
+    keep: (TaskTemplate) -> Boolean = { true },
+): List<CountedOption> =
     participations
         .filter { it.userId == userId && !it.left && it.challengeId != exceptChallengeId }
         .mapNotNull { p -> challenge(p.challengeId)?.takeIf { !it.deleted && !it.personal } }
@@ -60,12 +70,40 @@ fun LocalState.countedOptionsFor(userId: String, exceptChallengeId: String?): Li
                 challengeId = challenge.id,
                 title = challenge.title,
                 tasks = tasksOf(challenge.id)
-                    .filter { !it.deleted && it.linkedTaskId == null }
+                    .filter { !it.deleted && it.linkedTaskId == null && keep(it) }
                     .sortedWith(compareBy({ it.dayIndex ?: -1 }, { it.position }))
                     .map { CountedOptionTask(it.id, it.title) },
             )
         }
         .filter { it.tasks.isNotEmpty() }
+
+/** How far back "recently used" looks. */
+const val RECENT_COUNTED_DAYS = 30
+
+/**
+ * What the choice offers: the tasks used lately right away, everything else only once asked for, since
+ * long histories (e.g. imported projects) make the full list slow to build and draw.
+ */
+class CountedChoices(val recent: List<CountedOption>, loadAll: () -> List<CountedOption>) {
+    val all: List<CountedOption> by lazy(loadAll)
+}
+
+/**
+ * [countedOptionsFor] split into [CountedChoices]: recent are tasks with time in the last
+ * [RECENT_COUNTED_DAYS] days, plus what is [chosen] already, so nothing ticked is hidden.
+ */
+fun LocalState.countedChoicesFor(
+    userId: String,
+    exceptChallengeId: String?,
+    today: LocalDate,
+    chosen: CountedSources = CountedSources(),
+): CountedChoices {
+    val used = recentlyTrackedTaskIds(userId, since = today.minus(RECENT_COUNTED_DAYS, DateTimeUnit.DAY))
+    val recent = countedOptionsFor(userId, exceptChallengeId) { task ->
+        task.id in used || task.id in chosen.taskIds || task.challengeId in chosen.challengeIds
+    }
+    return CountedChoices(recent) { countedOptionsFor(userId, exceptChallengeId) }
+}
 
 /**
  * The options matching what was typed into the search, ignoring case and extra spaces:
@@ -120,14 +158,15 @@ fun CountedFromRow(task: CountedTask, onClick: () -> Unit, modifier: Modifier = 
 }
 
 /**
- * Picks which of the participant's [options] count for [task]: a whole challenge (all its tasks) or
- * single tasks. Nothing is saved until "Save".
+ * Picks which of the participant's options count for [task]: a whole challenge (all its tasks) or single
+ * tasks. Shows the recently used ones first; "Show all" or searching loads the rest. Nothing is saved
+ * until the button at the bottom, which stays in view while the list scrolls.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CountedFromSheet(
     task: CountedTask,
-    options: List<CountedOption>,
+    choices: CountedChoices,
     onSave: (taskId: String, sources: CountedSources) -> Unit,
     onDismiss: () -> Unit,
     title: String = "What counts for ${task.title}?",
@@ -136,41 +175,51 @@ fun CountedFromSheet(
     var challengeIds by remember(task.taskId) { mutableStateOf(task.sources.challengeIds) }
     var taskIds by remember(task.taskId) { mutableStateOf(task.sources.taskIds) }
     var query by remember { mutableStateOf("") }
+    var showAll by remember { mutableStateOf(false) }
+    val everything = showAll || query.isNotBlank()
+    val options = if (everything) choices.all else choices.recent
     val shown = options.matching(query)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
-        // Title and search stay on top while the list scrolls.
+        // Title and search stay on top, the button at the bottom; only the list scrolls.
         Column(
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("Time you track there also counts here. It is only saved once.", style = MaterialTheme.typography.bodySmall)
-            if (options.isNotEmpty()) {
-                SearchField(query = query, onQueryChange = { query = it }, placeholder = "Search tasks or challenges")
-            }
+            SearchField(query = query, onQueryChange = { query = it }, placeholder = "Search tasks or challenges")
+            if (!everything) Text("Used in the last month", style = MaterialTheme.typography.labelLarge)
         }
-        Column(
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 32.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+        LazyColumn(
+            modifier = Modifier.weight(1f, fill = false).padding(horizontal = 24.dp),
         ) {
-            if (options.isEmpty()) {
-                Text("You're not in any other challenge yet.", modifier = Modifier.padding(vertical = 8.dp))
-            } else if (shown.isEmpty()) {
-                Text("Nothing matches \"${query.trim()}\".", modifier = Modifier.padding(vertical = 8.dp))
+            if (shown.isEmpty()) {
+                item(key = "empty") {
+                    Text(
+                        when {
+                            query.isNotBlank() -> "Nothing matches \"${query.trim()}\"."
+                            everything -> "You're not in any other challenge yet."
+                            else -> "No time tracked in the last month."
+                        },
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                }
             }
             shown.forEach { option ->
                 val whole = option.challengeId in challengeIds
-                CheckRow(
-                    label = option.title,
-                    checked = whole,
-                    bold = true,
-                    onChange = { on -> challengeIds = if (on) challengeIds + option.challengeId else challengeIds - option.challengeId },
-                )
-                option.tasks.forEach { optionTask ->
+                item(key = "c-${option.challengeId}") {
+                    CheckRow(
+                        label = option.title,
+                        checked = whole,
+                        bold = true,
+                        onChange = { on -> challengeIds = if (on) challengeIds + option.challengeId else challengeIds - option.challengeId },
+                    )
+                }
+                items(option.tasks, key = { "t-${option.challengeId}-${it.id}" }) { optionTask ->
                     // A whole challenge already counts all its tasks.
                     CheckRow(
                         label = optionTask.title,
@@ -181,16 +230,21 @@ fun CountedFromSheet(
                     )
                 }
             }
-            Button(
-                onClick = {
-                    // Tasks of a challenge that counts as a whole don't need their own tick.
-                    val covered = options.filter { it.challengeId in challengeIds }.flatMap { o -> o.tasks.map { it.id } }
-                    onSave(task.taskId, CountedSources(challengeIds, taskIds - covered.toSet()))
-                    onDismiss()
-                },
-                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            ) { Text(saveLabel) }
+            if (!everything) {
+                item(key = "all") {
+                    TextButton(onClick = { showAll = true }) { Text("Show all challenges") }
+                }
+            }
         }
+        Button(
+            onClick = {
+                // Tasks of a challenge that counts as a whole don't need their own tick.
+                val covered = options.filter { it.challengeId in challengeIds }.flatMap { o -> o.tasks.map { it.id } }
+                onSave(task.taskId, CountedSources(challengeIds, taskIds - covered.toSet()))
+                onDismiss()
+            },
+            modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 24.dp),
+        ) { Text(saveLabel) }
     }
 }
 

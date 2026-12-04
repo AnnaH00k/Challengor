@@ -54,6 +54,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import tech.hookin.challengor.domain.MAX_CHALLENGE_DAYS
+import tech.hookin.challengor.domain.TIME_UNIT
 import tech.hookin.challengor.domain.TaskDraft
 import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.Timing
@@ -66,7 +67,7 @@ import tech.hookin.challengor.ui.components.RepeatPicker
 import tech.hookin.challengor.model.CountedSources
 import tech.hookin.challengor.ui.screens.challenge.CountedFromRow
 import tech.hookin.challengor.ui.screens.challenge.CountedFromSheet
-import tech.hookin.challengor.ui.screens.challenge.CountedOption
+import tech.hookin.challengor.ui.screens.challenge.CountedChoices
 import tech.hookin.challengor.ui.screens.challenge.CountedTask
 import tech.hookin.challengor.ui.components.SectionTitle
 import tech.hookin.challengor.ui.components.SwitchCard
@@ -327,14 +328,14 @@ private fun RepeatingTaskEditor(
                 index = index,
                 task = task,
                 viewModel = viewModel,
-                countedOptions = state.countedOptions,
+                hasCountedOptions = state.hasCountedOptions,
                 repeating = true,
                 move = TaskMove("Only on day ${state.selectedDay + 1}") { viewModel.moveTask(index, toRepeating = false) },
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AddTaskButton("Add repeating task") { viewModel.addTask(null) }
-            UseExistingTaskButton(state) { viewModel.addExistingTasks(null, it) }
+            UseExistingTaskButton(state, { viewModel.countedChoices(CountedSources()) }) { viewModel.addExistingTasks(null, it) }
         }
     }
 }
@@ -363,7 +364,7 @@ private fun TaskEditor(
                 index = index,
                 task = task,
                 viewModel = viewModel,
-                countedOptions = state.countedOptions,
+                hasCountedOptions = state.hasCountedOptions,
                 repeating = !dayPlan && !state.draft.trackingOnly,
                 plain = state.draft.trackingOnly,
                 // A day's to-do can become a repeating task of the plan.
@@ -372,7 +373,7 @@ private fun TaskEditor(
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AddTaskButton("Add task") { viewModel.addTask(key) }
-            if (!state.draft.trackingOnly) UseExistingTaskButton(state) { viewModel.addExistingTasks(key, it) }
+            if (!state.draft.trackingOnly) UseExistingTaskButton(state, { viewModel.countedChoices(CountedSources()) }) { viewModel.addExistingTasks(key, it) }
             if (dayPlan && state.selectedDay > 0) {
                 OutlinedButton(onClick = viewModel::copyPreviousDay) {
                     Icon(PhosphorIcons.Regular.Copy, contentDescription = null)
@@ -390,8 +391,10 @@ private fun TaskEditor(
             )
         }
         if (state.draft.goals.isNotEmpty()) {
+            val onlyTime = state.draft.goals.keys.all { it == TIME_UNIT }
             Text(
-                "Participants log how much they did each day. Doing less one day can be made up later.",
+                if (onlyTime) "Each day needs its own minutes; extra time only makes up other days with catch-up on."
+                else "Participants log how much they did each day. Doing less one day can be made up later.",
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -411,8 +414,8 @@ private fun AddTaskButton(label: String, onClick: () -> Unit) {
  * their tracked time added up. Hidden while there is nothing to pick.
  */
 @Composable
-private fun UseExistingTaskButton(state: CreateChallengeUiState, onPick: (sources: CountedSources) -> Unit) {
-    if (state.countedOptions.isEmpty()) return
+private fun UseExistingTaskButton(state: CreateChallengeUiState, choices: () -> CountedChoices, onPick: (sources: CountedSources) -> Unit) {
+    if (!state.hasCountedOptions) return
     var open by remember { mutableStateOf(false) }
     OutlinedButton(onClick = { open = true }) {
         Icon(PhosphorIcons.Regular.LinkSimple, contentDescription = null)
@@ -421,7 +424,7 @@ private fun UseExistingTaskButton(state: CreateChallengeUiState, onPick: (source
     if (open) {
         CountedFromSheet(
             task = CountedTask(taskId = "", title = "", sources = CountedSources()),
-            options = state.countedOptions,
+            choices = remember { choices() },
             onSave = { _, sources -> onPick(sources) },
             onDismiss = { open = false },
             title = "Count time from",
@@ -432,7 +435,7 @@ private fun UseExistingTaskButton(state: CreateChallengeUiState, onPick: (source
 
 /** For a timed task that counts the user's own time: what is chosen, opening the same choice to change it. */
 @Composable
-private fun CountedFromChoice(task: TaskDraft, options: List<CountedOption>, onChange: (CountedSources) -> Unit) {
+private fun CountedFromChoice(task: TaskDraft, choices: (CountedSources) -> CountedChoices, onChange: (CountedSources) -> Unit) {
     var open by remember { mutableStateOf(false) }
     CountedFromRow(
         task = CountedTask(taskId = "", title = "Your time from", sources = task.countedFrom),
@@ -441,7 +444,7 @@ private fun CountedFromChoice(task: TaskDraft, options: List<CountedOption>, onC
     if (open) {
         CountedFromSheet(
             task = CountedTask(taskId = "", title = task.title.ifBlank { "this task" }, sources = task.countedFrom),
-            options = options,
+            choices = remember { choices(task.countedFrom) },
             onSave = { _, sources -> onChange(sources) },
             onDismiss = { open = false },
         )
@@ -462,8 +465,8 @@ private fun TaskDraftEditor(
     index: Int,
     task: TaskDraft,
     viewModel: CreateChallengeViewModel,
-    /** The user's other challenges, for a task that counts their own time. */
-    countedOptions: List<CountedOption>,
+    /** The user is in other challenges whose time can count for a task here. */
+    hasCountedOptions: Boolean,
     repeating: Boolean,
     move: TaskMove? = null,
     /** Just a title: tasks of a tracking-only project have no target. */
@@ -556,8 +559,8 @@ private fun TaskDraftEditor(
                     )
                     Switch(checked = task.ownSources, onCheckedChange = { viewModel.setTaskOwnSources(key, index, it) })
                 }
-                if (task.ownSources && countedOptions.isNotEmpty()) {
-                    CountedFromChoice(task, countedOptions) { viewModel.setTaskCountedFrom(key, index, it) }
+                if (task.ownSources && hasCountedOptions) {
+                    CountedFromChoice(task, viewModel::countedChoices) { viewModel.setTaskCountedFrom(key, index, it) }
                 }
             }
         } else if (task.measured) {

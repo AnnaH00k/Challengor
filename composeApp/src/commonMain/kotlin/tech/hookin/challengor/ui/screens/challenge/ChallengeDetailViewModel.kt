@@ -3,6 +3,8 @@ package tech.hookin.challengor.ui.screens.challenge
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
@@ -68,8 +70,6 @@ data class ChallengeDetailUiState(
     val tracking: TrackingProject? = null,
     /** Tasks that count time from the viewer's own challenges, with what they chose; empty unless they take part. */
     val countedTasks: List<CountedTask> = emptyList(),
-    /** The viewer's other challenges that can count for [countedTasks]. */
-    val countedOptions: List<CountedOption> = emptyList(),
     /** The task whose "what counts" sheet is open, if any. */
     val countedSheet: CountedTask? = null,
     /** The viewer's billing of this challenge; `null` unless they take part and it tracks time. */
@@ -109,6 +109,11 @@ class ChallengeDetailViewModel(
     /** Id of the task whose "what counts" sheet is open. */
     private val countedSheetTaskId = MutableStateFlow<String?>(null)
 
+    private val _countedChoices = MutableStateFlow<CountedChoices?>(null)
+
+    /** What the open "what counts" sheet offers; built when it opens, not on every change. */
+    val countedChoices: StateFlow<CountedChoices?> = _countedChoices.asStateFlow()
+
     // Before the first state is built, so the sheet is there right away.
     init {
         if (chooseCountedOnOpen) openFirstCountedChoice()
@@ -134,15 +139,19 @@ class ChallengeDetailViewModel(
     private fun openFirstCountedChoice() {
         val state = container.store.current
         val participation = state.activeParticipation(challengeId, userId) ?: return
-        countedSheetTaskId.value = ownSourceTasks(state).firstOrNull { participation.countedFrom[it.id] == null }?.id
+        ownSourceTasks(state).firstOrNull { participation.countedFrom[it.id] == null }?.let { openCountedFrom(it.id) }
     }
 
     fun openCountedFrom(taskId: String) {
+        val state = container.store.current
+        val chosen = state.activeParticipation(challengeId, userId)?.countedFrom?.get(taskId) ?: CountedSources()
+        _countedChoices.value = state.countedChoicesFor(userId, challengeId, container.clock.today(), chosen)
         countedSheetTaskId.value = taskId
     }
 
     fun closeCountedFrom() {
         countedSheetTaskId.value = null
+        _countedChoices.value = null
     }
 
     /** Saves which of the viewer's own challenges and tasks count for [taskId]. */
@@ -268,7 +277,6 @@ class ChallengeDetailViewModel(
             colorIndex = state.challengeColorsOf(userId)[challengeId] ?: 0,
             pickedColor = participation?.colorIndex,
             countedTasks = countedTasks,
-            countedOptions = if (countedTasks.isEmpty()) emptyList() else state.countedOptionsFor(userId, exceptChallengeId = challengeId),
             countedSheet = countedTasks.find { it.taskId == countedSheetId },
             billing = participation?.let { p ->
                 val rates = Earnings.sorted(p.rates)

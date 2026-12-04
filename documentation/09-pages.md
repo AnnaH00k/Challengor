@@ -168,7 +168,8 @@ emulator for the website, the iPad and iPhone shots in the simulators.
 - **Shows**: the challenge form: title, description, topics, visibility, timing (relative / fixed / ongoing), daily
   repeat or day plan, tasks (checkbox, amount, timed, recurrence, "may count own time" with the user's own choice of
   sources), diary and photo switches, tracking-only. "Use existing tasks" opens `CountedFromSheet`: everything ticked
-  (whole challenges or single tasks) fills **one** new timed task. Old linked tasks still show and save, but the form
+  (whole challenges or single tasks) fills **one** new timed task. The sheet first lists tasks with time in the last
+  30 days (plus what is chosen); "Show all challenges" or searching loads the rest. Save stays at the bottom. Old linked tasks still show and save, but the form
   no longer makes new ones.
 - **Leads to**: after creating, `ChallengeRoute(id, chooseCounted = true)` (with `popUpTo(DashboardRoute)`); after
   editing, back.

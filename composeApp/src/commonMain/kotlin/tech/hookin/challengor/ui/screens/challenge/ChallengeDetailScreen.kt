@@ -407,10 +407,13 @@ fun ChallengeDetailScreen(
             onDismiss = { pendingCatchUp = null },
         )
     }
-    state.countedSheet?.let { task ->
+    val countedChoices by viewModel.countedChoices.collectAsStateWithLifecycle()
+    val sheetTask = state.countedSheet
+    val choices = countedChoices
+    if (sheetTask != null && choices != null) {
         CountedFromSheet(
-            task = task,
-            options = state.countedOptions,
+            task = sheetTask,
+            choices = choices,
             onSave = viewModel::setCountedFrom,
             onDismiss = viewModel::closeCountedFrom,
         )

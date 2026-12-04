@@ -4,6 +4,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
+import tech.hookin.challengor.model.CatchUpMode
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.TaskCompletion
@@ -61,7 +62,11 @@ data class DayProgress(
     val isComplete: Boolean get() = total > 0 && done == total
 }
 
-/** An amount goal, e.g. 100,000 words, summed over the whole challenge so short days can be made up. */
+/**
+ * An amount goal, e.g. 100,000 words, summed over the whole challenge so short days can be made up.
+ * Timed tasks are the exception while catch-up is off: each day counts at most its own minutes, so one
+ * long day can't finish the challenge (see `ProgressCalculator.calculate`).
+ */
 data class GoalProgress(
     val unit: String,
     val goal: Long,
@@ -143,6 +148,10 @@ object ProgressCalculator {
         val taskDays = occurrencesOf(challenge, ownTemplates, participation, completions, window)
         fun isDone(td: TaskDay) = !td.missed && entries[td.task.id to td.date]?.done == true
         fun amountOf(td: TaskDay) = amountOf(entries, td)
+        // Without catch-up every day stands on its own for time: extra minutes don't fill other days.
+        val capDaily = participation.catchUp == CatchUpMode.OFF
+        fun countedAmountOf(td: TaskDay): Int =
+            if (capDaily && td.task.timed) min(amountOf(td), td.task.goal) else amountOf(td)
 
         val (measurable, checkbox) = taskDays.partition { it.task.isMeasurable }
         val byUnit = measurable.groupBy { normalizeUnit(it.task.unit) }
@@ -151,7 +160,7 @@ object ProgressCalculator {
             GoalProgress(
                 unit = days.first().task.unit?.trim().orEmpty().ifEmpty { unit },
                 goal = days.sumOf { it.task.goal.toLong() },
-                achieved = days.sumOf { amountOf(it).toLong() },
+                achieved = days.sumOf { countedAmountOf(it).toLong() },
                 dueGoal = days.filter { it.date <= today }.sumOf { it.task.goal.toLong() },
             )
         }
@@ -166,14 +175,14 @@ object ProgressCalculator {
                 } else {
                     // Everything logged counts, also amounts from days ahead: that's the buffer.
                     // Not capped, so doing more than planned shows as more than 100 %.
-                    val achieved = days.sumOf { amountOf(it).toLong() }
+                    val achieved = days.sumOf { countedAmountOf(it).toLong() }
                     achieved.toDouble() / goal * counted.size
                 }
             }.toFloat()
             return checkboxCredit + amountCredit
         }
 
-        val outcomes = outcomes(taskDays, byUnit, checkbox, entries, today)
+        val outcomes = outcomes(taskDays, byUnit, checkbox, entries, today, ::countedAmountOf)
 
         // Grouped once: looking through every occurrence for every day is quadratic for long windows.
         val taskDaysByDate = taskDays.groupBy { it.date }
@@ -182,7 +191,7 @@ object ProgressCalculator {
             var amount = 0L
             var target = 0L
             unitDays.groupBy { it.date }.entries.sortedBy { it.key }.mapNotNullTo(HashSet()) { (date, onDate) ->
-                amount += onDate.sumOf { amountOf(it).toLong() }
+                amount += onDate.sumOf { countedAmountOf(it).toLong() }
                 target += onDate.sumOf { it.task.goal.toLong() }
                 date.takeIf { amount < target }
             }
@@ -251,6 +260,8 @@ object ProgressCalculator {
         checkbox: List<TaskDay>,
         entries: Map<Pair<String, LocalDate>, TaskCompletion>,
         today: LocalDate,
+        /** What a task-day adds to its goal, see `countedAmountOf` in [calculate]. */
+        countedAmountOf: (TaskDay) -> Int,
     ): Outcomes {
         // Replay amounts up to and including today: today's surplus can still make up earlier days.
         val tomorrow = today.plus(1, DateTimeUnit.DAY)
@@ -258,7 +269,7 @@ object ProgressCalculator {
             val targets = days.groupBy({ it.date }, { it.task.goal.toLong() })
                 .map { (date, list) -> date to list.sum() }
                 .sortedBy { it.first }
-            val amounts = days.groupBy({ it.date }, { amountOf(entries, it) })
+            val amounts = days.groupBy({ it.date }, countedAmountOf)
             replayAmounts(targets, { amounts[it]?.sum()?.toLong() ?: 0L }, tomorrow) { it }
         }
 

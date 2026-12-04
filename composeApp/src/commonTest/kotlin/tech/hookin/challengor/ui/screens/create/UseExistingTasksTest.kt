@@ -37,7 +37,8 @@ class UseExistingTasksTest {
 
     @Test
     fun theUsersChallengesAreOffered() {
-        assertEquals(listOf("Business"), viewModel.uiState.value.countedOptions.map { it.title })
+        assertTrue(viewModel.uiState.value.hasCountedOptions)
+        assertEquals(listOf("Business"), viewModel.countedChoices(CountedSources()).all.map { it.title })
     }
 
     @Test

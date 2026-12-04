@@ -155,6 +155,10 @@ fun LocalState.runningTimerOf(userId: String): RunningTimer? =
 /** Non-deleted time entries of [userId], assigned to a task or not, in stored order. */
 fun LocalState.timeEntriesOfUser(userId: String): List<TimeEntry> = index.entriesByUser[userId].orEmpty()
 
+/** Ids of the tasks [userId] tracked time on since [since] (inclusive), e.g. to offer recently used tasks first. */
+fun LocalState.recentlyTrackedTaskIds(userId: String, since: LocalDate): Set<String> =
+    timeEntriesOfUser(userId).mapNotNullTo(HashSet()) { entry -> entry.taskTemplateId?.takeIf { entry.date >= since } }
+
 /**
  * Whether [userId] may still change or delete [entry] on [today] at [now]. An entry of a task follows
  * the day rules of its participation ([canEditDay]); one without a task only has to be the user's own

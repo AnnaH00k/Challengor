@@ -24,8 +24,8 @@ import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.Timing
 import tech.hookin.challengor.model.Visibility
 import tech.hookin.challengor.ui.navigation.DemoLaunch
-import tech.hookin.challengor.ui.screens.challenge.CountedOption
-import tech.hookin.challengor.ui.screens.challenge.countedOptionsFor
+import tech.hookin.challengor.ui.screens.challenge.CountedChoices
+import tech.hookin.challengor.ui.screens.challenge.countedChoicesFor
 
 enum class TimingKind { RELATIVE, FIXED, ONGOING }
 
@@ -44,8 +44,8 @@ data class CreateChallengeUiState(
     val editingId: String? = null,
     /** People taking part in the edited challenge; changes affect their progress. */
     val participantCount: Int = 0,
-    /** The user's other challenges and their tasks, whose time can count for a task here, see [CreateChallengeViewModel.addExistingTasks]. */
-    val countedOptions: List<CountedOption> = emptyList(),
+    /** The user takes part in other challenges whose time could count here ("Use existing tasks"). */
+    val hasCountedOptions: Boolean = false,
 ) {
     val isEditing: Boolean get() = editingId != null
 
@@ -147,7 +147,7 @@ class CreateChallengeViewModel(
     fun addExistingTasks(key: Int?, sources: CountedSources) {
         if (sources.isEmpty) return
         val single = sources.taskIds.singleOrNull()?.takeIf { sources.challengeIds.isEmpty() }
-        val title = single?.let { id -> _uiState.value.countedOptions.firstNotNullOfOrNull { o -> o.tasks.find { it.id == id } }?.title }
+        val title = single?.let { id -> container.store.current.index.tasksById[id]?.title }
         editTasks(key) { tasks ->
             // Fills an empty placeholder row instead of leaving it above.
             tasks.filter { it.title.isNotBlank() || it.isLinked } +
@@ -158,6 +158,11 @@ class CreateChallengeViewModel(
     /** Which of the user's own challenges and tasks count for a timed task; choosing some lets participants choose too. */
     fun setTaskCountedFrom(key: Int?, index: Int, sources: CountedSources) =
         editTask(key, index) { copy(countedFrom = sources, ownSources = ownSources || !sources.isEmpty) }
+
+    /** What the "what counts" sheet offers, built when it opens: recently used first, see [CountedChoices]. */
+    fun countedChoices(chosen: CountedSources): CountedChoices =
+        container.store.current.countedChoicesFor(userId, _uiState.value.editingId, container.clock.today(), chosen)
+
     fun removeTask(key: Int?, index: Int) = editTasks(key) { tasks -> tasks.filterIndexed { i, _ -> i != index } }
 
     fun setTaskTitle(key: Int?, index: Int, title: String) = editTask(key, index) { copy(title = title) }
@@ -231,7 +236,9 @@ class CreateChallengeViewModel(
             draft = ChallengeDraft(tasks = mapOf(null to listOf(TaskDraft()))),
             fixedStart = today,
             fixedEnd = today.plus(DEFAULT_FIXED_DAYS - 1, DateTimeUnit.DAY),
-            countedOptions = state.countedOptionsFor(userId, exceptChallengeId = editChallengeId),
+            hasCountedOptions = state.participations.any {
+                it.userId == userId && !it.left && it.challengeId != editChallengeId && state.challenge(it.challengeId)?.personal == false
+            },
         )
         // Debug screenshot of a day plan: a new challenge filled in from the demo user's own, on its third day.
         val template = DemoLaunch.createDraftFrom?.takeIf { editChallengeId == null }?.let(state::challenge)

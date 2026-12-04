@@ -231,6 +231,10 @@ flowchart LR
     OUT --> BA["BadgeCalculator<br/>domain/Badges.kt"]
 ```
 
+Amount goals add up over the whole challenge, so a short day can be made up. **Timed tasks** are the exception
+while the participant's catch-up is off: each day counts at most its own minutes, so one long day can't finish
+the challenge. With a catch-up mode on, extra minutes make up missed days as before.
+
 Every function in `domain/` gets `today` as a parameter and has no side effects. If you change rules (what counts as
 "done", how streaks count …), you change them exactly there and test in `shared/src/commonTest/.../domain/`.
 
