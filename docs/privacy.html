@@ -9,6 +9,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="stylesheet" href="site.css?v=20261204b">
+    <script src="consent.js?v=20261204c" defer></script>
 </head>
 <body>
 
@@ -21,16 +22,17 @@
 
 <main class="doc">
     <h1>Privacy Policy</h1>
-    <p class="updated">Last updated: 1 December 2026</p>
+    <p class="updated">Last updated: 4 December 2026</p>
 
     <div class="box">
         <p><strong>In short:</strong> Challengor has no account and no server of its own. Your challenges, photos, videos
             and statistics are stored only on your device. The free version shows ads from Google AdMob, which
-            processes data such as your advertising ID. Purchases go through Google Play or the App Store only. We don't sell your data.</p>
+            processes data such as your advertising ID. Purchases go through Google Play or the App Store only. The website and the web version use Google Analytics
+            only if you click "Accept". We don't sell your data.</p>
     </div>
 
     <p>This policy covers the Challengor apps for Android and iOS, the web version at
-        <a href="app/">annah00k.github.io/Challengor/app</a>, and this website.</p>
+        <a href="app/">challengor.app/app</a>, and this website at challengor.app.</p>
 
     <h2>1. Who is responsible</h2>
     <p>The controller under the EU General Data Protection Regulation (GDPR) is:</p>
@@ -111,17 +113,30 @@
         <a href="https://policies.google.com/privacy" rel="noopener">Google Privacy Policy</a>,
         <a href="https://www.apple.com/legal/privacy/" rel="noopener">Apple Privacy Policy</a>.</p>
 
-    <h2>5. No analytics, no tracking by us</h2>
-    <p>Challengor itself doesn't use analytics, crash reporting or tracking tools. We don't build profiles and we
-        don't sell or rent personal data.</p>
+    <h2>5. No analytics in the phone apps</h2>
+    <p>The Android and iOS apps don't use analytics, crash reporting or tracking tools of their own. We don't build
+        profiles and we don't sell or rent personal data. Only the website and the web version can use Google
+        Analytics, and only with your consent (section 6).</p>
 
     <h2>6. This website and the web version</h2>
     <p>This website and the web version are hosted on GitHub Pages (GitHub, Inc., 88 Colin P. Kelly Jr. Street,
         San Francisco, CA 94107, USA). When you visit, GitHub processes your IP address and technical request data
         to deliver the pages and keep them secure. See the
         <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub Privacy Statement</a>.
-        Legal basis: our legitimate interest in providing the website (Art. 6(1)(f) GDPR). The website sets no cookies
-        and has no ads or trackers. The web version stores your data only in your browser.</p>
+        Legal basis: our legitimate interest in providing the website (Art. 6(1)(f) GDPR). The domain challengor.app
+        is registered with Cloudflare, Inc.; Cloudflare only answers the name lookup (DNS) and doesn't see page
+        content. The web version stores your challenges only in your browser.</p>
+    <p id="analytics"><strong>Google Analytics (only with your consent).</strong> On your first visit we ask whether we
+        may count your visit. Only if you click "Accept" do the website and the web version load Google Analytics 4
+        from Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland. It sets cookies (names starting
+        with <code>_ga</code>, kept for up to 2 years) and processes your IP address (shortened, not stored by Google
+        Analytics 4), device and browser data, the pages you open and how long you stay. We use it only to see how
+        many people visit and which pages they use; Analytics never receives what you enter in the web version.
+        Data may be transferred to the USA; Google is certified under the EU-US Data Privacy Framework. Google
+        deletes the per-visitor Analytics data after 2 months. Legal basis: your consent (Art. 6(1)(a) GDPR, § 25(1) TDDDG). You can change
+        your choice at any time with <a href="#" data-consent-open>Cookie settings</a> at the bottom of every page;
+        declining deletes the Analytics cookies. Your choice itself is stored in your browser's local storage. More:
+        <a href="https://policies.google.com/privacy" rel="noopener">Google Privacy Policy</a>.</p>
 
     <h2>7. Contact by email</h2>
     <p>If you email us, we use your email address and message only to answer you. We delete them when they're no
@@ -152,6 +167,7 @@
             <a href="privacy.html">Privacy Policy</a>
             <a href="terms.html">Terms of Use</a>
             <a href="impressum.html">Impressum</a>
+            <a href="#" data-consent-open>Cookie settings</a>
         </nav>
     </div>
 </footer>

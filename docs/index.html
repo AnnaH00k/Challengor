@@ -13,15 +13,18 @@
     <meta name="theme-color" content="#000702">
     <meta property="og:title" content="Challengor – find and create your next challenge">
     <meta property="og:description" content="Daily check-ins, streaks, a calendar with time tracking, focus mode, work timelapses and a photo diary of your journey.">
-    <meta property="og:image" content="https://annah00k.github.io/Challengor/img/01-today.jpg">
+    <meta property="og:image" content="https://challengor.app/img/01-today.jpg">
+    <meta property="og:url" content="https://challengor.app/">
+    <link rel="canonical" href="https://challengor.app/">
     <meta property="og:type" content="website">
     <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
-    <!-- Bump ?v= when site.css, landing.css or js/ change, so browsers fetch the new files instead of a cached copy. -->
-    <link rel="stylesheet" href="site.css?v=20261204b">
-    <link rel="stylesheet" href="landing.css?v=20261204b">
-    <script type="module" src="js/landing.js?v=20261204b"></script>
+    <!-- Bump ?v= when site.css, landing.css or js/ change (here and on the imports inside js/*.js), so browsers fetch the new files instead of a cached copy. -->
+    <link rel="stylesheet" href="site.css?v=20261204c">
+    <link rel="stylesheet" href="landing.css?v=20261204c">
+    <script src="consent.js?v=20261204c" defer></script>
+    <script type="module" src="js/landing.js?v=20261204c"></script>
 </head>
 <body>
 
@@ -202,7 +205,7 @@
         <div class="try-copy">
             <p class="eyebrow">Try it</p>
             <h2>Now step inside</h2>
-            <p class="section-lead">No copies, no mock-ups: this is the actual Challengor web app, filled with Mia's demo data. Tick off her tasks, start the timer, look around.</p>
+            <p class="section-lead">No copies, no mock-ups: this is the actual Challengor web app, filled with Charlotte's demo data. Tick off her tasks, start the timer, look around.</p>
             <div class="buttons">
                 <button class="btn btn-primary" id="demo-start" type="button">
                     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
@@ -345,7 +348,7 @@
             </details>
             <details>
                 <summary>What is the live demo?</summary>
-                <p>The <a href="#try">live demo</a> is the real web app, filled with the demo data of Mia, a made-up user. Try anything you like: nothing is saved, and your own web-app data is never touched. It loads about 16 MB, so it only starts when you click.</p>
+                <p>The <a href="#try">live demo</a> is the real web app, filled with the demo data of Charlotte, a made-up user. Try anything you like: nothing is saved, and your own web-app data is never touched. It loads about 16 MB, so it only starts when you click.</p>
             </details>
         </div>
     </div>
@@ -377,6 +380,7 @@
             <a href="privacy.html">Privacy Policy</a>
             <a href="terms.html">Terms of Use</a>
             <a href="impressum.html">Impressum</a>
+            <a href="#" data-consent-open>Cookie settings</a>
         </nav>
     </div>
 </footer>

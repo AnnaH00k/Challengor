@@ -5,13 +5,15 @@ Limits are in brackets; every text below is within them.
 
 URLs for both stores:
 
-- Website / marketing URL: https://annah00k.github.io/Challengor/
-- Support URL: https://annah00k.github.io/Challengor/support.html
-- Privacy policy URL: https://annah00k.github.io/Challengor/privacy.html
+- Website / marketing URL: https://challengor.app/
+- Support URL: https://challengor.app/support.html
+- Privacy policy URL: https://challengor.app/privacy.html
 - Contact e-mail: challengor.app@gmail.com
 
-AdMob's `app-ads.txt` lives in the separate repo `AnnaH00k/annah00k.github.io` and is served at
-https://annah00k.github.io/app-ads.txt (the root of the developer website's domain, where AdMob looks).
+AdMob looks for `app-ads.txt` at the root of the developer website set in the store listings. It is served at
+https://challengor.app/app-ads.txt (`docs/app-ads.txt`) and, for the old developer website, still at
+https://annah00k.github.io/app-ads.txt (repo `AnnaH00k/annah00k.github.io`). Keep both the same until both stores
+list https://challengor.app/ as the developer website.
 After both apps are live and linked in AdMob: AdMob → Apps → app-ads.txt → "Check for updates".
 
 Screenshots: `store-screenshots/android/{free,premium}`, `store-screenshots/ios` (6.9"), `store-screenshots/ios-ipad` (13").

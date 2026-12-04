@@ -11,5 +11,5 @@ To create or update it:
 3. Commit `docs/dev/` (the hook adds it for you).
 
 Without `docs.password` the generator skips this page and prints a warning. Open it at
-`https://annah00k.github.io/Challengor/dev/` (or locally: `python -m http.server 8000 -d docs`, then
+`https://challengor.app/dev/` (or locally: `python -m http.server 8000 -d docs`, then
 `http://localhost:8000/dev/`; decrypting needs HTTPS or localhost).

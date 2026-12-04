@@ -37,7 +37,7 @@ Run tests on all available targets: `./gradlew :composeApp:allTests :shared:allT
 
 ### Website (GitHub Pages, served from `docs/` on `master`)
 
-`https://annah00k.github.io/Challengor/` is the landing page (`docs/index.html`) with `privacy.html`,
+`https://challengor.app/` is the landing page (`docs/index.html`) with `privacy.html`,
 `terms.html`, `support.html` and `impressum.html`, all styled by `docs/site.css`. The store listings link
 to these pages. The web app itself lives in `docs/app/`. To update it:
 
