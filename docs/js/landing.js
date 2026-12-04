@@ -1,6 +1,6 @@
-// Landing page: the depth background (flat dots without WebGL), the hero and scroll story with the 3D phone,
-// reveal on scroll and the live demo.
+// Landing page: the depth background (flat dots without WebGL), the 3D C in the hero, the scroll story, reveal on scroll and the live demo.
 import { initParticles } from "./particles.js";
+import { initHeroC } from "./heroc.js";
 import { initStory } from "./story.js";
 
 const root = document.documentElement;
@@ -9,6 +9,7 @@ if (!reduced) root.classList.add("motion");
 
 // The Three.js depth background; the flat 2D dots if WebGL or the module is not available.
 import("./depth3d.js").then((m) => m.initDepth(reduced)).catch(() => initParticles(reduced));
+initHeroC(reduced);
 initStory(reduced);
 
 // Reveal elements as they scroll into view.

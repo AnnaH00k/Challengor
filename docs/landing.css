@@ -16,17 +16,31 @@ section[id] { scroll-margin-top: 64px; }
 .dots-bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 
 /* ---------- Hero: text left, 3D C right in its own column ---------- */
-/* Hero: the first block of the story, so the 3D phone stands next to it from the top. */
-.lp-hero-text { min-width: 0; padding: 72px 0 56px; }
-.lp-hero-text h1 { font-size: clamp(38px, 5vw, 62px); line-height: 1.04; margin: 0 0 18px; letter-spacing: -.025em; }
-.lp-hero-text h1 span { color: var(--sage); }
-.lp-hero-text .lead { font-size: 20px; color: var(--muted); margin: 0 0 28px; max-width: 32em; }
-.lp-hero-text .note { margin-top: 16px; font-size: 14px; color: var(--muted); }
-.hero-shot { display: none; margin: 32px 0 0; }
-.hero-shot .phone { max-width: 240px; }
+.lp-hero { padding: 72px 0 56px; background: radial-gradient(1100px 520px at 72% -10%, rgba(35, 54, 26, .9) 0%, transparent 62%); }
+.lp-hero .wrap { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; min-height: calc(100vh - 64px - 128px); }
+.lp-hero-text { min-width: 0; }
+.lp-hero h1 { font-size: clamp(38px, 5.4vw, 64px); line-height: 1.04; margin: 0 0 18px; letter-spacing: -.025em; }
+.lp-hero h1 span { color: var(--sage); }
+.lp-hero .lead { font-size: 20px; color: var(--muted); margin: 0 0 28px; max-width: 32em; }
+.lp-hero .note { margin-top: 16px; font-size: 14px; color: var(--muted); }
+.lp-hero-logo { display: none; width: 64px; height: 64px; border-radius: 16px; margin-bottom: 18px; }
+.lp-hero-visual { min-width: 0; }
+
+.c3d { position: relative; width: clamp(260px, 30vw, 370px); aspect-ratio: 1; margin: 0 auto; perspective: 1100px; }
+.c3d-glow {
+    position: absolute; inset: 4%; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(197, 205, 182, .16), rgba(197, 205, 182, .05) 60%, transparent);
+}
+.c3d-rot { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(6deg) rotateY(-12deg); }
+.c3d-rot img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.c3d-base { border-radius: 22%; box-shadow: 0 30px 80px rgba(0, 0, 0, .55); } /* without JS: the flat app icon */
+.c3d.ready .c3d-rot img { border-radius: 0; box-shadow: none; }
+.js .c3d { opacity: 0; transition: opacity .8s ease; }
+.js .c3d.ready, .js .c3d.flat { opacity: 1; }
+.c3d.ready .c3d-rot img:last-child { filter: drop-shadow(0 0 18px rgba(197, 205, 182, .18)); }
 
 /* ---------- Feature story ---------- */
-.story { padding: 0 0 72px; background: radial-gradient(1100px 520px at 72% -10%, rgba(35, 54, 26, .9) 0%, transparent 62%) no-repeat; }
+.story { padding: 40px 0 72px; }
 .story-intro { max-width: 34em; margin-bottom: 48px; }
 .step { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; margin: 0 0 96px; }
 .step:nth-of-type(even) .step-shot { order: 2; }
@@ -42,8 +56,6 @@ section[id] { scroll-margin-top: 64px; }
 /* Story mode (wide screens with JS): sticky stage left, steps right. */
 .story-on .story { padding: 0; }
 .story-on .story-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
-.story-on .stage-col { order: 2; } /* the phone on the right, the text on the left */
-.story-on .lp-hero-text { min-height: calc(100vh - 64px); display: flex; flex-direction: column; justify-content: center; padding: 0; }
 .story-on .stage-col {
     display: block; position: sticky; top: 64px; align-self: start;
     height: calc(100vh - 64px); overflow: hidden;
@@ -192,11 +204,12 @@ section[id] { scroll-margin-top: 64px; }
 /* ---------- Narrow screens: slim layout, a full phone per step, carousel ---------- */
 @media (max-width: 759.98px) {
     section { padding: 48px 0; }
-    .lp-hero-text { padding: 28px 0 40px; }
-    .hero-shot { display: block; }
-    .step:first-of-type .step-shot { display: none; } /* Today is already the hero's phone */
-    .lp-hero-text .lead { font-size: 17px; margin-bottom: 22px; }
-    .lp-hero-text .buttons .btn { flex: 1 1 auto; justify-content: center; }
+    .lp-hero { padding: 32px 0 24px; }
+    .lp-hero .wrap { grid-template-columns: 1fr; min-height: 0; }
+    .lp-hero-logo { display: block; }
+    .lp-hero-visual { display: none; }
+    .lp-hero .lead { font-size: 17px; margin-bottom: 22px; }
+    .lp-hero .buttons .btn { flex: 1 1 auto; justify-content: center; }
     .story { padding: 24px 0 24px; }
     .step { grid-template-columns: 1fr; gap: 24px; margin-bottom: 64px; }
     .step:nth-of-type(even) .step-shot { order: 0; }
