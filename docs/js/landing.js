@@ -99,10 +99,69 @@ startBtn.addEventListener("click", () => {
     frame.width = "390";
     frame.height = "844";
     loading.hidden = false;
-    frame.addEventListener("load", () => { loading.hidden = true; demoScreen.classList.add("live"); }, { once: true });
+    frame.addEventListener("load", () => { loading.hidden = true; demoScreen.classList.add("live"); mouseAsTouch(frame); }, { once: true });
     demoScreen.appendChild(frame);
     fitDemo();
     startBtn.disabled = true;
     startBtn.querySelector("span").textContent = "Demo running";
 });
 new ResizeObserver(fitDemo).observe(demoScreen);
+
+// In the demo frame the mouse works like a finger, as in a phone emulator: press and pull to scroll (with fling),
+// click to tap. The app only scrolls by touch, so mouse presses on its canvas are sent to it as touches.
+// The frame is same-origin; the canvas sits in an open shadow root. The wheel keeps working as before.
+// Browsers that can't create touch events (desktop Firefox, Safari) keep the normal mouse.
+function mouseAsTouch(frame) {
+    const win = frame.contentWindow, doc = frame.contentDocument;
+    if (!win || !doc || !win.TouchEvent || !win.Touch) return;
+    try { new win.Touch({ identifier: 0, target: doc.body, clientX: 0, clientY: 0 }); } catch { return; }
+
+    const style = doc.createElement("style");
+    style.textContent = "body { cursor: grab; } body.dragging { cursor: grabbing; }";
+    doc.head.appendChild(style);
+
+    let canvas = null, id = -1;
+    const send = (type, e) => {
+        const t = new win.Touch({
+            identifier: 0, target: canvas, clientX: e.clientX, clientY: e.clientY,
+            screenX: e.screenX, screenY: e.screenY, pageX: e.pageX, pageY: e.pageY, radiusX: 1, radiusY: 1, force: 1,
+        });
+        const down = type === "touchstart" || type === "touchmove" ? [t] : [];
+        canvas.dispatchEvent(new win.TouchEvent(type, {
+            bubbles: true, cancelable: true, composed: true, touches: down, targetTouches: down, changedTouches: [t],
+        }));
+    };
+    const end = (type, e) => {
+        if (!canvas || e.pointerId !== id) return;
+        send(type, e);
+        canvas = null; id = -1;
+        doc.body.classList.remove("dragging");
+    };
+    const opts = { capture: true };
+    win.addEventListener("pointerdown", (e) => {
+        if (e.pointerType !== "mouse" || e.button !== 0) return;
+        const c = e.composedPath().find((n) => n instanceof win.HTMLCanvasElement);
+        if (!c) return;
+        e.preventDefault(); // no mouse events for this press: it is a touch now
+        canvas = c; id = e.pointerId;
+        c.focus({ preventScroll: true }); // keep the keyboard working for text fields
+        c.setPointerCapture(id);          // keep following the pull outside the frame
+        doc.body.classList.add("dragging");
+        send("touchstart", e);
+    }, opts);
+    win.addEventListener("pointermove", (e) => {
+        if (!canvas || e.pointerId !== id) return;
+        e.preventDefault();
+        send("touchmove", e);
+    }, opts);
+    win.addEventListener("pointerup", (e) => end("touchend", e), opts);
+    win.addEventListener("pointercancel", (e) => end("touchcancel", e), opts);
+    win.addEventListener("lostpointercapture", (e) => end("touchend", e), opts);
+    // Safety net: a mouse press must never also reach the app as a mouse press.
+    for (const type of ["mousedown", "mouseup", "mousemove"]) {
+        win.addEventListener(type, (e) => {
+            const press = type === "mousemove" ? canvas !== null : e.button === 0;
+            if (press && e.composedPath().some((n) => n instanceof win.HTMLCanvasElement)) e.stopImmediatePropagation();
+        }, opts);
+    }
+}
