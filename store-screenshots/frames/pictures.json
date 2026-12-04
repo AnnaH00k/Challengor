@@ -42,14 +42,14 @@
         { "screen": "05-streak-freezes", "x": 0, "y": 0, "h": 1, "rot": 0, "z": 1 }
       ],
       "stickers": [
-        { "text": "🔥 125-day streak", "x": 0.88, "y": 0.12, "rot": 8, "scale": 1.1 },
+        { "text": "🔥 39-day streak", "x": 0.88, "y": 0.12, "rot": 8, "scale": 1.1 },
         { "text": "❄️ Freeze saved me!", "x": 0.1, "y": 0.5, "rot": -9, "style": "sage" }
       ]
     },
     {
       "id": "time",
       "headline": "Track time *like a pro*",
-      "sub": "Timers, a week calendar and stats for every goal.",
+      "sub": "Timers, a month calendar and stats for every goal.",
       "devices": [
         { "screen": "09-calendar", "x": -0.62, "y": 0.08, "h": 0.88, "rot": -8, "tilt": 14, "z": 1, "dim": 0.08 },
         { "screen": "13-stats", "x": 0.62, "y": 0.08, "h": 0.88, "rot": 8, "tilt": -14, "z": 1, "dim": 0.08 },
@@ -57,7 +57,7 @@
       ],
       "stickers": [
         { "text": "⬇ Import from Clockify", "x": 0.5, "y": 0.0, "rot": -3, "style": "sage" },
-        { "text": "⏱ 40 h 32 min|tracked this month", "x": 0.82, "y": 0.62, "rot": 6 }
+        { "text": "⏱ 35 h 25 min|tracked this week", "x": 0.82, "y": 0.62, "rot": 6 }
       ],
       "sizes": {
         "ipad": {
