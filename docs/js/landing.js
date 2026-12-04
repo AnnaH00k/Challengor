@@ -1,7 +1,7 @@
 // Landing page: the depth background with the 3D hero C (flat dots and a CSS C without WebGL), the scroll story, reveal on scroll and the live demo.
-import { initParticles } from "./particles.js";
-import { initHeroC } from "./heroc.js";
-import { initStory } from "./story.js";
+import { initParticles } from "./particles.js?v=20261204c";
+import { initHeroC } from "./heroc.js?v=20261204c";
+import { initStory } from "./story.js?v=20261204c";
 
 const root = document.documentElement;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -19,8 +19,8 @@ loads.forEach((p) => p.catch(() => {}).finally(() => loaded++));
 
 // The Three.js depth background with the 3D hero C in it. Without WebGL: the flat 2D dots and the CSS C.
 let depth = null;
-import("./depth3d.js")
-    .then((m) => { depth = m.initDepth(reduced); return import("./portalc.js"); })
+import("./depth3d.js?v=20261204c")
+    .then((m) => { depth = m.initDepth(reduced); return import("./portalc.js?v=20261204c"); })
     .then((m) => m.createPortalC(depth, {
         box: document.getElementById("c3d"),
         hero: document.querySelector(".lp-hero"),
@@ -31,7 +31,7 @@ import("./depth3d.js")
     .then(() => {
         root.classList.add("gl-c");
         // "Built for the long run": the floating screens. Without them the gallery stays a swipe row.
-        import("./gallery3d.js").then((m) => m.createGallery(depth, {
+        import("./gallery3d.js?v=20261204c").then((m) => m.createGallery(depth, {
             section: document.getElementById("more"),
             pin: document.querySelector(".more-pin"),
             stage: document.getElementById("more-stage"),
@@ -39,7 +39,7 @@ import("./depth3d.js")
             reduced,
         })).catch((e) => console.warn("3D gallery unavailable", e));
         // The way out: the finale C lands around the final call. Without it the small CSS stamp paints itself.
-        import("./finalec.js").then((m) => m.createFinaleC(depth, {
+        import("./finalec.js?v=20261204c").then((m) => m.createFinaleC(depth, {
             section: document.getElementById("cta"),
             pin: document.querySelector(".cta-pin"),
             box: document.getElementById("cta-ring"),

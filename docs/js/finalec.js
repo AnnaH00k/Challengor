@@ -3,7 +3,7 @@
 // the loader and drawing its stroke, and lands on the glass around the final call. Then the heading and buttons
 // fade in inside its ring, clear of the stroke. Everything is a function of the scroll progress, so scrolling
 // back plays it in reverse. Otherwise (phones, reduced motion, no WebGL) the small CSS stamp paints itself once.
-import { buildStamp, SIZE } from "./stamp3d.js";
+import { buildStamp, SIZE } from "./stamp3d.js?v=20261204c";
 
 const SAGE = 0xC5CDB6;
 const DEG = Math.PI / 180;

@@ -4,9 +4,10 @@
 //    opening on the right.
 // 2. When the mouse comes close it tilts toward it and spins up into the same turn as the loader; when the mouse
 //    leaves, it coasts and settles facing front again.
-// 3. Step through (wide screens, motion allowed): the hero is pinned for one screen of scrolling. The text fades
-//    out first, then the camera flies through the C's opening into the stars. Scrolling back plays it in reverse.
-import { buildStamp, SIZE } from "./stamp3d.js";
+// 3. Step through (wide screens, motion allowed): the hero is pinned for a short stretch (40vh) of scrolling. The
+//    text fades out while the camera already starts to fly through the C's opening into the stars; the features
+//    scroll in right as the flight ends. Scrolling back plays it in reverse.
+import { buildStamp, SIZE } from "./stamp3d.js?v=20261204c";
 
 const SAGE = 0xC5CDB6;
 const DEG = Math.PI / 180;
@@ -79,8 +80,8 @@ export async function createPortalC(depth, { box, hero, portal, loadProgress, re
         const k = 1 - Math.pow(1 - 0.12, dt * 60);
         fs = Math.abs(f - fs) > 0.35 || !dt ? f : fs + (f - fs) * k;
         if (Math.abs(f - fs) < 1e-4) fs = f;
-        const fly = easeInOutCubic(seg(fs, 0.12, 1));
-        const out = seg(fs, 0, 0.3);
+        const fly = easeInOutCubic(seg(fs, 0.05, 1));
+        const out = seg(fs, 0, 0.25);
         hero.style.setProperty("--out", out.toFixed(3));
         hero.style.setProperty("--fly", fly.toFixed(3));
         if ((out > 0.99) !== gone) { gone = !gone; hero.classList.toggle("gone", gone); }

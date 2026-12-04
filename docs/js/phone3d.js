@@ -1,6 +1,8 @@
 // The real 3D phone for the feature story: a rounded body with a metal frame, a glass back with the logo and a
 // camera bump, and a screen showing the full 1080 x 2160 screenshots. js/story.js sets its pose from the scroll
 // (pose()); this module adds a smoothed tilt toward the mouse and draws it into the stage's canvas.
+// pose.spin turns the phone around its own screen axis (after the tilt), so it can spin while lying back.
+// pose.blend = { a, b, t } crossfades screen a into screen b (t 0..1) as a pure function of the scroll.
 // The pose uses the CSS phone's px units, so the 3D phone sits exactly where the CSS phone would.
 import * as THREE from "../vendor/three.module.min.js";
 
@@ -90,8 +92,10 @@ export async function createPhone({ canvas, stage, shots, reduced }) {
     scene.add(warm);
 
     // Body: front and back caps are dark glass, the sides a satin metal frame.
-    const phone = new THREE.Group();
-    phone.rotation.order = "ZXY"; // the same order as the CSS transform rotateZ() rotateX() rotateY()
+    const rig = new THREE.Group();
+    rig.rotation.order = "ZXY"; // the same order as the CSS transform rotateZ() rotateX() rotateY()
+    const phone = new THREE.Group(); // inside the rig: only pose.spin, around its own screen axis
+    rig.add(phone);
     const bodyGeo = new THREE.ExtrudeGeometry(roundedRect(PW - 2 * BEV, PH - 2 * BEV, R - BEV), {
         depth: D, bevelEnabled: true, bevelThickness: BEV, bevelSize: BEV, bevelSegments: 4, curveSegments: 16,
     });
@@ -108,7 +112,7 @@ export async function createPhone({ canvas, stage, shots, reduced }) {
         phone.add(b);
     }
 
-    // Screen: two layers so a swap can crossfade (used with reduced motion; mid-turn it is hidden anyway).
+    // Screen: two layers so a swap can crossfade (the dive and lay-flat moves, and reduced motion).
     const loader = new THREE.TextureLoader();
     const maxAniso = renderer.capabilities.getMaxAnisotropy();
     const textures = shots.map((src) => new Promise((resolve, reject) => loader.load(src, (tex) => {
@@ -176,7 +180,7 @@ export async function createPhone({ canvas, stage, shots, reduced }) {
             phone.add(m);
         }
     }
-    scene.add(phone);
+    scene.add(rig);
 
     // Glow behind the phone when it lights up. It does not turn with the phone, so it never covers the screen.
     const glowTex = canvasTexture(128, 128, (g, w) => {
@@ -220,49 +224,66 @@ export async function createPhone({ canvas, stage, shots, reduced }) {
     }
 
     // State: the pose from story.js, the mouse tilt, and the screen crossfade.
-    let pose = { tx: 0, ty: 0, rz: 0, rx: 0, ry: 0, sc: 1, dark: 0, glow: 0, screen: 0, still: true };
+    let pose = { tx: 0, ty: 0, rz: 0, rx: 0, ry: 0, spin: 0, sc: 1, dark: 0, glow: 0, screen: 0, blend: null, still: true };
     let current = 0, fade = 1;
     let mx = 0, my = 0, tmx = 0, tmy = 0;
     let active = true, onScreen = true, raf = 0, last = 0, dirty = true;
 
-    function setScreen(i) {
-        if (i === current || !loaded[i]) return;
-        current = i;
-        if (pose.still) {
-            screenB.material.map = loaded[i];
-            screenB.material.needsUpdate = true;
-            fade = 0;
-        } else {
-            screenA.material.map = loaded[i];
-            screenA.material.needsUpdate = true;
-            screenB.material.opacity = 0;
-            fade = 1;
-        }
-    }
+    const setMap = (mesh, tex) => {
+        if (!tex || mesh.material.map === tex) return;
+        mesh.material.map = tex;
+        mesh.material.needsUpdate = true;
+    };
 
-    function draw(dt) {
-        setScreen(pose.screen);
+    // Motion: the screens follow the pose exactly (A below, B on top at the blend's t).
+    // Reduced motion: a new screen fades in over time on B, then moves down to A.
+    function screens(dt) {
+        if (!pose.still) {
+            fade = 1;
+            const b = pose.blend;
+            if (b && loaded[b.a] && loaded[b.b]) {
+                setMap(screenA, loaded[b.a]);
+                setMap(screenB, loaded[b.b]);
+                screenB.material.opacity = b.t;
+            } else {
+                setMap(screenA, loaded[pose.screen]);
+                screenB.material.opacity = 0;
+            }
+            current = pose.screen;
+            return;
+        }
+        if (pose.screen !== current && loaded[pose.screen]) {
+            if (fade < 1) setMap(screenA, screenB.material.map); // finish the last fade at once
+            current = pose.screen;
+            setMap(screenB, loaded[current]);
+            screenB.material.opacity = 0;
+            fade = 0;
+        }
         if (fade < 1) {
             fade = Math.min(1, fade + dt * 1.8);
             screenB.material.opacity = fade;
             if (fade === 1) {
-                screenA.material.map = screenB.material.map;
-                screenA.material.needsUpdate = true;
+                setMap(screenA, screenB.material.map);
                 screenB.material.opacity = 0;
             }
         }
+    }
+
+    function draw(dt) {
+        screens(dt || 0);
         const f = 1 - pose.dark;
         screenA.material.color.setRGB(f, f, f);
         screenB.material.color.setRGB(f, f, f);
 
         // CSS y points down, so x and z rotations flip sign; the mouse adds up to ±16° / ±10°.
-        phone.position.set(baseX + pose.tx * k, baseY - pose.ty * k, 0);
-        phone.rotation.set(-pose.rx * DEG + my * 10 * DEG, pose.ry * DEG + mx * 16 * DEG, -pose.rz * DEG);
-        phone.scale.setScalar(pose.sc);
-        glow.position.set(phone.position.x, phone.position.y + screenY, -0.5);
+        rig.position.set(baseX + pose.tx * k, baseY - pose.ty * k, 0);
+        rig.rotation.set(-pose.rx * DEG + my * 10 * DEG, pose.ry * DEG + mx * 16 * DEG, -pose.rz * DEG);
+        rig.scale.setScalar(pose.sc);
+        phone.rotation.z = -(pose.spin || 0) * DEG;
+        glow.position.set(rig.position.x, rig.position.y + screenY, -0.5);
         glow.material.opacity = pose.glow;
         // The reflection slides with the turn, like light moving over glass.
-        sheen.material.opacity = 0.25 + 0.35 * Math.abs(Math.sin(phone.rotation.y + 0.6));
+        sheen.material.opacity = 0.25 + 0.35 * Math.abs(Math.sin(rig.rotation.y + rig.rotation.x * 0.5 + 0.6));
         renderer.render(scene, camera);
         dirty = false;
     }

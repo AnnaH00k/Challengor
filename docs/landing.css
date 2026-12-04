@@ -50,9 +50,9 @@ section[id] { scroll-margin-top: 64px; }
 .js.motion .lp-hero-text > :nth-child(n+5) { animation-delay: .4s; }
 @keyframes hero-in { from { opacity: 0; transform: translateY(18px); } }
 
-/* Step through: the hero is pinned for one screen of scrolling. --out fades the text, --fly is the camera's
+/* Step through: the hero is pinned for a short stretch of scrolling (40vh). --out fades the text, --fly is the camera's
    way through the C (both 0..1, set by js/portalc.js). The background glow fades as you go through. */
-.portal-on .portal { height: calc(200vh - 64px); }
+.portal-on .portal { height: calc(140vh - 64px); }
 .portal-on .lp-hero {
     position: sticky; top: 64px; height: calc(100vh - 64px); padding: 0;
     display: flex; align-items: center; background: none; isolation: isolate;
@@ -87,7 +87,7 @@ section[id] { scroll-margin-top: 64px; }
     display: block; position: sticky; top: 64px; align-self: start;
     height: calc(100vh - 64px); overflow: hidden;
 }
-.story-on .story-intro { min-height: 80vh; display: flex; flex-direction: column; justify-content: center; margin: 0; }
+.story-on .story-intro { min-height: 35vh; display: flex; flex-direction: column; justify-content: center; margin: 0; }
 .story-on .step { display: flex; align-items: center; min-height: 100vh; margin: 0; }
 .story-on .step-shot { display: none; }
 .story-on .step-text {
