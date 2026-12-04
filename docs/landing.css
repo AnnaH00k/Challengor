@@ -69,8 +69,7 @@ section[id] { scroll-margin-top: 64px; }
     transition: opacity .45s ease, transform .45s ease, border-color .45s ease;
 }
 .story-on .step.is-active .step-text { opacity: 1; transform: none; border-left-color: var(--sage); }
-.story-on .story-end { display: block; height: 140vh; }
-.story-on.still .story-end { height: 30vh; }
+.story-on .story-end { display: block; height: 35vh; }
 
 .stage { position: relative; height: 100%; }
 .stage-head { position: absolute; top: 4%; left: 0; right: 0; text-align: center; z-index: 1; transition: opacity .4s ease; }
@@ -136,10 +135,13 @@ section[id] { scroll-margin-top: 64px; }
     box-shadow: 0 0 26px 4px rgba(197, 205, 182, .55), 0 0 90px 26px rgba(197, 205, 182, .2);
 }
 
-/* Finale: a fixed copy of the screen that grows to fill the page. */
-.zoom { position: fixed; inset: 0; z-index: 9; pointer-events: none; visibility: hidden; }
-.zoom-bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: var(--app-bg); transform-origin: 0 0; }
-.zoom-img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; }
+/* The Three.js phone (js/phone3d.js) replaces the CSS phone once it has loaded. */
+.ph3d { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity .3s ease; }
+.gl .ph3d { opacity: 1; }
+.gl .ph { visibility: hidden; }
+
+/* The depth background (js/depth3d.js) replaces the flat dots once it has loaded. */
+.depth-bg { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
 
 /* ---------- Try the real app ---------- */
 .try-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 48px; align-items: center; }

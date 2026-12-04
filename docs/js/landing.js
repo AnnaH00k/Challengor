@@ -1,4 +1,4 @@
-// Landing page: background dots, the 3D C in the hero, the scroll story, reveal on scroll and the live demo.
+// Landing page: the depth background (flat dots without WebGL), the 3D C in the hero, the scroll story, reveal on scroll and the live demo.
 import { initParticles } from "./particles.js";
 import { initHeroC } from "./heroc.js";
 import { initStory } from "./story.js";
@@ -7,7 +7,8 @@ const root = document.documentElement;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 if (!reduced) root.classList.add("motion");
 
-initParticles(reduced);
+// The Three.js depth background; the flat 2D dots if WebGL or the module is not available.
+import("./depth3d.js").then((m) => m.initDepth(reduced)).catch(() => initParticles(reduced));
 initHeroC(reduced);
 initStory(reduced);
 
