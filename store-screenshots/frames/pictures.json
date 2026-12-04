@@ -1,5 +1,5 @@
 {
-  "comment": "Store pictures for compose.html. Device x is in widths of the first device, y in its heights (0 = top), h is its relative height. rot = degrees, tilt = 3D turn, z = stacking. Sticker and polaroid x/y are 0..1 across/down the device group (outside is fine). '*word*' = accent colour, 'text|small line' = two lines. 'only' limits an item to some sizes; 'sizes' overrides fields per size. A device's 'from' takes its screenshot from another size's sources (e.g. an iPhone next to the iPad).",
+  "comment": "Store pictures for compose.html: one function per picture, a short headline, one sub-line and the whole device, upright. Devices sit side by side when there are more than one: x is in widths of the first device, h is its relative height. 'only' limits an item to some sizes; 'sizes' overrides fields per size. A device's 'from' takes its screenshot from another size's sources.",
   "sizes": {
     "android": [1080, 1920],
     "ios": [1320, 2868],
@@ -13,156 +13,51 @@
   "pictures": [
     {
       "id": "today",
-      "headline": "Your day, *one tap* at a time",
-      "sub": "Tick off today's tasks and watch your streak grow.",
-      "devices": [
-        { "screen": "01-today", "x": -0.52, "y": 0.07, "h": 0.9, "rot": -6, "tilt": 10, "z": 1, "dim": 0.12 },
-        { "screen": "14-done", "x": 0.3, "y": 0, "h": 1, "rot": 3, "z": 2 }
-      ],
-      "stickers": [
-        { "text": "🎉 Day complete!", "x": 0.86, "y": 0.06, "rot": 8 }
-      ],
-      "sizes": {
-        "ipad": {
-          "devices": [
-            { "screen": "01-today", "x": -0.06, "y": 0, "h": 1, "rot": -2, "tilt": 4, "z": 1 },
-            { "screen": "14-done", "from": "ios", "x": 0.42, "y": 0.24, "h": 0.8, "rot": 4, "z": 2 }
-          ],
-          "maxWidthUse": 0.94,
-          "widthUse": 0.94
-        }
-      }
-    },
-    {
-      "id": "streak",
-      "bleed": 0,
-      "headline": "Missed a day? Your *streak survives*",
-      "sub": "Streak freezes cover the days life gets in the way.",
-      "devices": [
-        { "screen": "05-streak-freezes", "x": 0, "y": 0, "h": 1, "rot": 0, "z": 1 }
-      ],
-      "stickers": [
-        { "text": "🔥 39-day streak", "x": 0.88, "y": 0.12, "rot": 8, "scale": 1.1 },
-        { "text": "❄️ Freeze saved me!", "x": 0.1, "y": 0.5, "rot": -9, "style": "sage" }
-      ]
-    },
-    {
-      "id": "time",
-      "headline": "Track time *like a pro*",
-      "sub": "Timers, a month calendar and stats for every goal.",
-      "devices": [
-        { "screen": "09-calendar", "x": -0.62, "y": 0.08, "h": 0.88, "rot": -8, "tilt": 14, "z": 1, "dim": 0.08 },
-        { "screen": "13-stats", "x": 0.62, "y": 0.08, "h": 0.88, "rot": 8, "tilt": -14, "z": 1, "dim": 0.08 },
-        { "screen": "10-tracker", "x": 0, "y": 0, "h": 1, "rot": 0, "z": 3 }
-      ],
-      "stickers": [
-        { "text": "⬇ Import from Clockify", "x": 0.5, "y": 0.0, "rot": -3, "style": "sage" },
-        { "text": "⏱ 35 h 25 min|tracked this week", "x": 0.82, "y": 0.62, "rot": 6 }
-      ],
-      "sizes": {
-        "ipad": {
-          "devices": [
-            { "screen": "09-calendar", "x": -0.06, "y": 0, "h": 1, "rot": -2, "tilt": 4, "z": 1 },
-            { "screen": "10-tracker", "from": "ios", "x": 0.42, "y": 0.24, "h": 0.8, "rot": 4, "z": 2 }
-          ],
-          "maxWidthUse": 0.94,
-          "widthUse": 0.94
-        }
-      }
-    },
-    {
-      "id": "journey",
-      "headline": "Your journey *in pictures*",
-      "sub": "One photo a day becomes a story to look back on.",
-      "devices": [
-        {
-          "screen": "07-moments",
-          "x": -0.5,
-          "y": 0.08,
-          "h": 0.9,
-          "rot": -7,
-          "tilt": 12,
-          "z": 1,
-          "dim": 0.1,
-          "only": ["android"]
-        },
-        { "screen": "02-challenge-journey", "x": 0.25, "y": 0, "h": 1, "rot": 2, "z": 2 }
-      ],
-      "polaroids": [
-        { "src": "../demo-media/photos/adventure/03.jpg", "caption": "Day 196 ⛺", "x": 0.95, "y": 0.42, "rot": 9, "w": 0.27 },
-        { "src": "../demo-media/photos/reading/02.jpg", "caption": "Day 34 📚", "x": 0.04, "y": 0.72, "rot": -10, "w": 0.25 },
-        { "src": "../demo-media/photos/outdoors/04.jpg", "caption": "Day 203", "x": 0.9, "y": 0.86, "rot": -5, "w": 0.24 }
-      ],
-      "sizes": {
-        "ios": {
-          "polaroids": [
-            { "src": "../demo-media/photos/adventure/03.jpg", "caption": "Day 196 ⛺", "x": 1.0, "y": 0.3, "rot": 9, "w": 0.19 },
-            { "src": "../demo-media/photos/reading/02.jpg", "caption": "Day 34 📚", "x": 0.0, "y": 0.56, "rot": -10, "w": 0.18 },
-            { "src": "../demo-media/photos/outdoors/04.jpg", "caption": "Day 203", "x": 0.98, "y": 0.82, "rot": -5, "w": 0.18 }
-          ]
-        }
-      }
-    },
-    {
-      "id": "focus",
-      "headline": "Focus mode that *films your work*",
-      "sub": "Start the timer and get a timelapse of your session.",
-      "devices": [
-        { "screen": "04-work-timelapse", "x": 0.5, "y": 0.08, "h": 0.9, "rot": 7, "tilt": -12, "z": 1, "dim": 0.08 },
-        { "screen": "03-focus-recording", "x": -0.3, "y": 0, "h": 1, "rot": -3, "z": 2 }
-      ],
-      "stickers": [
-        { "text": "🎬 Auto timelapse", "x": 0.85, "y": 0.04, "rot": 7 }
-      ],
-      "sizes": {
-        "ipad": {
-          "devices": [
-            { "screen": "03-focus-recording", "x": -0.06, "y": 0, "h": 1, "rot": -2, "tilt": 4, "z": 1 },
-            { "screen": "04-work-timelapse", "from": "ios", "x": 0.42, "y": 0.24, "h": 0.8, "rot": 4, "z": 2 }
-          ],
-          "maxWidthUse": 0.94,
-          "widthUse": 0.94
-        }
-      }
+      "headline": "Your day at a glance",
+      "sub": "Tick off tasks and keep your streak going.",
+      "devices": [{ "screen": "01-today" }]
     },
     {
       "id": "create",
-      "headline": "Build *any* challenge",
-      "sub": "30-day sprints, daily habits or a year of adventures.",
-      "chips": ["Daily repeat", "Day plan", "Time tracking"],
-      "devices": [
-        { "screen": "12-create", "x": 0, "y": 0, "h": 1, "rot": 0, "z": 1 }
-      ],
-      "stickers": [
-        { "text": "✨ Your rules", "x": 0.9, "y": 0.2, "rot": 8 }
-      ]
+      "headline": "Build any challenge",
+      "sub": "Daily habits, day plans and timed goals.",
+      "devices": [{ "screen": "12-create" }]
     },
     {
-      "id": "share",
-      "headline": "Share it. *Dare a friend.*",
-      "sub": "Turn your journey into a card and send it anywhere.",
-      "devices": [
-        { "screen": "11-explore", "x": -0.5, "y": 0.08, "h": 0.9, "rot": -7, "tilt": 12, "z": 1, "dim": 0.1 },
-        { "screen": "06-share-card", "x": 0.28, "y": 0, "h": 1, "rot": 3, "z": 2 }
-      ],
-      "stickers": [
-        { "text": "🧭 Join open challenges", "x": 0.18, "y": 0.9, "rot": -6, "style": "sage" }
-      ],
-      "ribbon": {
-        "text": "Friends & groups – coming soon",
-        "only": ["android"]
-      }
+      "id": "tracker",
+      "headline": "Track your time",
+      "sub": "Start a timer in one tap, with billable hours.",
+      "devices": [{ "screen": "10-tracker" }]
+    },
+    {
+      "id": "calendar",
+      "headline": "Plan in a calendar",
+      "sub": "Events, tasks and tracked time in one view.",
+      "devices": [{ "screen": "09-calendar" }]
+    },
+    {
+      "id": "reports",
+      "headline": "Reports for every goal",
+      "sub": "See where your time goes, by day, week or year.",
+      "devices": [{ "screen": "13-stats" }]
+    },
+    {
+      "id": "focus",
+      "headline": "Focus mode",
+      "sub": "A full-screen timer that films a work timelapse.",
+      "devices": [{ "screen": "03-focus-recording" }]
+    },
+    {
+      "id": "journey",
+      "headline": "Progress in photos",
+      "sub": "One photo a day becomes a story to look back on.",
+      "devices": [{ "screen": "02-challenge-journey" }]
     },
     {
       "id": "private",
-      "headline": "Private. No account. *Your data stays yours.*",
-      "chips": ["No sign-up", "Works offline", "Backup to a file"],
-      "devices": [
-        { "screen": "01-today", "x": 0, "y": 0, "h": 1, "rot": 0, "z": 1 }
-      ],
-      "stickers": [
-        { "text": "🔒|on your device", "x": 0.88, "y": 0.16, "rot": 8, "style": "dark round", "scale": 1.15 }
-      ]
+      "headline": "Private by design",
+      "sub": "No account. Works offline. Your data stays on your device.",
+      "devices": [{ "screen": "07-moments" }]
     }
   ]
 }
