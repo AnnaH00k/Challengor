@@ -37,7 +37,7 @@ object DemoLauncher {
     /** Minutes the faked focus session has been going in the screenshot. */
     private const val FOCUS_MINUTES = 14
 
-    /** Minutes the writing timer has been running in the tracker screenshot. */
+    /** Minutes the startup work timer has been running in the tracker screenshot. */
     private const val TRACKER_MINUTES = 26
 
     /** Takes effect at once; call before the first screen is composed. */
@@ -57,8 +57,8 @@ object DemoLauncher {
         val today = container.clock.today()
         val now = container.clock.nowMillis()
         if (options.route == ScreenshotRoute.FOCUS) {
-            // Today's writing timer running, filmed by a faked recording (there's no camera to show).
-            container.store.update { DemoData.withRunningWritingTimer(it, today, now, FOCUS_MINUTES) }
+            // Today's portfolio coding timer running, filmed by a faked recording (there's no camera to show).
+            container.store.update { DemoData.withRunningPortfolioTimer(it, today, now, FOCUS_MINUTES) }
             container.workLapseCapture.showDemoRecording(CameraFacing.FRONT, FOCUS_MINUTES * MILLIS_PER_MINUTE + 23_000)
             val storage = provideWorkLapseStorage()
             val frames = storage.frames(DemoData.WORK_LAPSE_ID)
@@ -66,7 +66,7 @@ object DemoLauncher {
         } else if (options.route != null) {
             // Left over from a focus screenshot before.
             if (container.workLapseCapture.state.value.id == WorkLapseCapture.DEMO_RECORDING_ID) container.workLapseRecorder.stop()
-            container.store.update { s -> s.copy(runningTimers = s.runningTimers.filter { it.participationId != DemoData.WRITING_RUN_ID }) }
+            container.store.update { DemoData.withoutRunningTimer(it) }
         }
         if (options.route != null && !options.seed) {
             // Today's ticks and time as seeded, also after the day-complete screenshot ticked off everything.
@@ -74,8 +74,8 @@ object DemoLauncher {
             container.store.update { DemoData.withTodayAsSeeded(it, fresh, today) }
         }
         when (options.route) {
-            // Today's writing session going on in the tracker, with the rest of the week behind it.
-            ScreenshotRoute.TRACKER -> container.store.update { DemoData.withRunningWritingTimer(it, today, now, TRACKER_MINUTES) }
+            // Billable startup work going on in the tracker, with the rest of the week behind it.
+            ScreenshotRoute.TRACKER -> container.store.update { DemoData.withRunningWorkTimer(it, today, now, TRACKER_MINUTES) }
             ScreenshotRoute.DONE -> container.store.update { DemoData.withDayComplete(it, today, now) }
             else -> {}
         }

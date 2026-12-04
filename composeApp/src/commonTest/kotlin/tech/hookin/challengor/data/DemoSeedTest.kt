@@ -11,7 +11,7 @@ class DemoSeedTest {
     private val timeZone = TimeZone.UTC
 
     @Test
-    fun seedsMiaWithDataAndSkipsTheIntro() {
+    fun seedsCharlotteWithDataAndSkipsTheIntro() {
         val container = testContainer()
 
         assertTrue(container.seedDemo(timeZone))

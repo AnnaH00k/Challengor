@@ -1,7 +1,7 @@
 # Store screenshots
 
 Screenshots for Google Play and the App Store, of the free version (with ads) and the premium
-(ad-free) version. All of them show the demo user "Mia" and her year of use (`DemoData`). The
+(ad-free) version. All of them show the demo user "Charlotte" and her four years of use (`DemoData`). The
 debug-only launch options below create that data and open each screen directly. Release builds
 ignore them.
 
@@ -48,24 +48,30 @@ are made from the `web/` shots, about 506 px wide:
 sips -Z 1012 --setProperty format jpeg --setProperty formatOptions 80 web/premium/01-today.png --out ../docs/img/01-today.jpg
 ```
 
-The demo data behind the newer screens: Mia's own day-plan challenge "Spanish in 30 days" (two
-repeating tasks above each day's to-dos, a colour she picked), time without a challenge (emails, the
-tax return, guitar), and a calendar of weekly slots (one linked to the writing task) and one-off
-plans. The calendar shows the week of three days ago, so it always has days of tracked time. The
-`done` screen ticks off all of today's tasks; every other route puts today back as seeded.
+The demo data: Charlotte has studied computer science for four years, works part time at a startup
+and learns Chinese and Hindi. Today opens with three checkbox-only habits ("Morning routine", "Study
+before scrolling", "Evening wind-down"), then her timed and photo challenges: "Portfolio – 6 projects"
+(a day plan; `focus`, `worklapse` and `create` use it), "Marathon prep – 16 weeks" (the journey of
+`challenge` and `share`), "Chinese – HSK 4", "Hindi basics", "Strong & steady" and "12 peaks with
+Chico". "CS studies" and "Startup work" are tracking-only; the job is billable (€15/h as a working
+student, €27/h since her promotion 18 months ago), and `tracker` runs its timer. Her colours are
+custom blues and creams. There is also time without a challenge (emails, the tax return, trip
+planning) and a calendar of weekly slots and one-off plans. The calendar shows the week of three days
+ago, so it always has days of tracked time. The `done` screen ticks off all of today's tasks; every
+other route puts today back as seeded.
 
 ## Demo media
 
 `demo-media/` holds the pictures the demo is seeded with: stock photos for the progress photos
 (`photos/<theme>/`, one folder per `DemoData.PhotoTheme`), the profile picture (`avatar.jpg`), and
-the frames of a stock clip for the work timelapse (`worklapse/`). The avatar is a crop of a progress
-photo, and none of the pictures shows a recognisable face: "Mia" is fictional and must not look like a
-real person advertising the app. `demo-media/CREDITS.md` lists the source and licence
+the frames of a stock clip for the work timelapse (`worklapse/`). The avatar is a hiker seen from
+behind, and none of the pictures shows a recognisable face: "Charlotte" is fictional and must not look
+like a real person advertising the app. `demo-media/CREDITS.md` lists the source and licence
 of each file (Unsplash and Pexels, free for commercial use, no watermark).
 
 The capture scripts copy the folder into the app's files (`files/demo-media` on Android,
 `Documents/demo-media` on iOS) before seeding. Without it, the seeder falls back to the drawn
-pictures of `DemoPainter`. To change a picture, replace or add a `.jpg` (about 1080 px on the long
+pictures of `DemoPainter`. To change a picture, replace or add a `.jpg` (about 1600 px on the long
 side). Timelapse frames are used in file-name order and stretched over the demo's frame count.
 
 ## Regenerating

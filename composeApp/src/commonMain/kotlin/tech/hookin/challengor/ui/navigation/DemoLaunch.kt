@@ -39,7 +39,7 @@ enum class ScreenshotRoute(val key: String) {
     /** The Explore hub on its Challenges tab. */
     EXPLORE("explore"),
 
-    /** A new challenge's day plan with its repeating tasks, filled in from Mia's Spanish challenge. */
+    /** A new challenge's day plan with its repeating tasks, filled in from Charlotte's portfolio challenge. */
     CREATE("create"),
 
     /** The time statistics over a custom range (the last 30 days). */

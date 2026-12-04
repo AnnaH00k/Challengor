@@ -6,7 +6,7 @@ counterpart with exact line numbers and every navigation callback is [generated/
 graph is [generated/navigation.md](generated/navigation.md).
 
 All screens are shared code (`commonMain`) and exist on Android, iOS, desktop and web unless a platform note says
-otherwise. Screenshots show the demo user "Mia" (`store-screenshots/README.md`); "web" shots are taken on a phone
+otherwise. Screenshots show the demo user "Charlotte" (`store-screenshots/README.md`); "web" shots are taken on a phone
 emulator for the website, the iPad and iPhone shots in the simulators.
 
 | Route | Composable | ViewModel | Screenshot |
@@ -45,7 +45,7 @@ emulator for the website, the iPad and iPhone shots in the simulators.
   (Settings → Help → "How Challengor works", right under Account) back to Settings. Finish and Skip both set `AppPreferences.tutorialSeen`.
 - **Start destination** on a fresh device: no profile and `tutorialSeen` is false (`startRoute()` in `App.kt`).
   `AppContainer` sets `tutorialSeen` for devices that already have a profile, so updated installs skip it.
-  The web demo (`app/?demo`) skips it too: it logs in "Mia" and opens on Today (see [6. Platforms](06-platforms.md#web-webmain-jsmain-wasmjsmain)).
+  The web demo (`app/?demo`) skips it too: it logs in "Charlotte" and opens on Today (see [6. Platforms](06-platforms.md#web-webmain-jsmain-wasmjsmain)).
 
 ## WelcomeRoute
 
@@ -91,18 +91,23 @@ emulator for the website, the iPad and iPhone shots in the simulators.
 
 ### Calendar tab and tracker
 
-- **Composable**: `ui/screens/calendar/CalendarScreen.kt` with a segmented row that switches between the calendar and
-  the tracker `ui/screens/today/tracker/TrackerScreen.kt`. **ViewModels**: `CalendarViewModel` (`calendar`,
-  `challenges`), `TrackerViewModel` (`challenges`).
-- **Shows**: *calendar* – month grid and day/week time grid with events, task badges and tracked time; drag events
-  and tracked time to new times, resize by the edges, duplicate, colours, "hit" checks (how much of a plan was
-  tracked), event sheet with recurrence, reminders and a link to a task, export to the device calendar or `.ics`.
-  *Tracker* – Clockify-style time tracking: timer bar, this week's total, entries grouped by day, manual entries,
-  billable switch per entry, switching challenges and tasks off for the tracker.
+- **Composable**: `ui/screens/calendar/CalendarScreen.kt` in one of three modes (`CalendarTabMode`): the calendar,
+  the tracker `ui/screens/today/tracker/TrackerScreen.kt` or the reports (`TimeStatsScreen(embedded = true)`, without
+  its own top bar). The small Calendar · Tracker · Reports switch (`CalendarModeSwitch`, 32dp tall) sits in the
+  dashboard's top bar while the Calendar tab shows; `DashboardScreen` keeps the mode. Debug screenshots of the tracker
+  start in tracker mode (`initialCalendarTabMode`). **ViewModels**: `CalendarViewModel` (`calendar`, `challenges`),
+  `TrackerViewModel` (`challenges`), `TimeStatsViewModel` (all challenges).
+- **Shows**: *calendar* – one header row (previous / month and year / next, Today, a "Month ▾" menu for Day · Week ·
+  Month, new event), then the month grid or day/week time grid, which gets most of the screen. Events, task badges and
+  tracked time; drag events and tracked time to new times, resize by the edges, duplicate, colours, "hit" checks (how
+  much of a plan was tracked), event sheet with recurrence, reminders and a link to a task, export to the device
+  calendar or `.ics`. *Tracker* – Clockify-style time tracking: timer bar, this week's total, entries grouped by day,
+  manual entries, billable switch per entry, switching challenges and tasks off for the tracker. *Reports* – the same
+  content as `TimeStatsRoute` for all challenges.
 - **Ads**: calendar – one banner (`AdPlacement.CALENDAR`) under the month grid, or fixed under the day/week grid, outside
   its scroll and drag area. Tracker – one banner (`AdPlacement.TRACKER`) under the week total and one after every 5th
-  day group (never after the last). Not in the Dashboard view's calendar.
-- **Leads to**: `TimeStatsRoute` (reports).
+  day group (never after the last). Reports – the `TimeStatsRoute` banners. Not in the Dashboard view's calendar.
+- **Leads to**: `TimeStatsRoute` of a single challenge (from the reports' breakdown).
 - **Platforms**: everywhere; dragging works with touch and mouse; the resize cursor differs per platform.
 - **Screenshots**: calendar –
   [web](../store-screenshots/web/premium/09-calendar.png) ·
@@ -219,6 +224,8 @@ emulator for the website, the iPad and iPhone shots in the simulators.
 - **Shows**: tracked time by day, week, month, year or a custom range: total, bar chart by challenge or task,
   breakdown, a day's entries; with the Billable filter the total earned leads.
 - **Ads**: one banner (`AdPlacement.TIME_STATS`) after the totals, and a second one at the end when there is a breakdown.
+- **Opened from**: challenge detail, My Challenges and the Dashboard view's report card. For all challenges it is
+  also the Calendar tab's *Reports* mode, shown in place without the back bar (`embedded = true`).
 - **Leads to**: `TimeStatsRoute` of a single challenge.
 - **Screenshots**: custom range –
   [web](../store-screenshots/web/premium/13-stats.png) ·

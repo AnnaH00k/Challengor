@@ -1,68 +1,64 @@
 # Demo media credits
 
 Photos: [Unsplash License](https://unsplash.com/license) (free for commercial use, no attribution required).
+Only photos from the free Unsplash library are used, none from Unsplash+.
 Work timelapse: frames of a [Pexels](https://www.pexels.com/license/) video (free for commercial use, no attribution required).
-Avatar: square crop of `photos/adventure/05.jpg`.
 
-No demo picture shows a recognisable face: the demo user "Mia" is fictional and must not look like a real
-person endorsing the app. Keep it that way when adding pictures.
+No demo picture shows a recognisable face, brand logo or event branding: the demo user "Charlotte" is fictional
+and must not look like a real person endorsing the app. People appear only far away, as a silhouette or from
+behind. Keep it that way when adding pictures.
 
-| File | Source | Photographer |
-|---|---|---|
-| photos/outdoors/01.jpg | https://unsplash.com/photos/H8vhhepiiaU | Maksim Shutov |
-| photos/outdoors/02.jpg | https://unsplash.com/photos/QEj7JWoPoiM | Xiaoqian Shen |
-| photos/outdoors/03.jpg | https://unsplash.com/photos/tShk_bW2PtU | Zetong Li |
-| photos/outdoors/04.jpg | https://unsplash.com/photos/Cd7P_Il_zK0 | Liana S |
-| photos/outdoors/05.jpg | https://unsplash.com/photos/Jlba19sPjdM | Lucas |
-| photos/outdoors/06.jpg | https://unsplash.com/photos/EWzWAuS1WYs | Jan Huber |
-| photos/outdoors/07.jpg | https://unsplash.com/photos/3ee-_ddbBS8 | Stefano Pinotti |
-| photos/adventure/01.jpg | https://unsplash.com/photos/KiRlN3jjVNU | Mark Koch |
-| photos/adventure/02.jpg | https://unsplash.com/photos/mypcmUsi_5c | Roger Benz |
-| photos/adventure/03.jpg | https://unsplash.com/photos/GA09PKfRIQY | Adam Vradenburg |
-| photos/adventure/04.jpg | https://unsplash.com/photos/z_f2JrBRbOg | Ansgar Scheffold |
-| photos/adventure/05.jpg | https://unsplash.com/photos/OxHm0L9_6ng | Vadim Sadovski |
-| photos/adventure/06.jpg | https://unsplash.com/photos/a3e7yEtQxJs | Dave Hoefler |
-| photos/adventure/07.jpg | https://unsplash.com/photos/1azAjl8FTnU | Jonathan Forage |
-| photos/adventure/08.jpg | https://unsplash.com/photos/ILKQDiO0IgI | Take Time |
-| photos/adventure/09.jpg | https://unsplash.com/photos/qJjm9igl1eg | Andri Aeschlimann |
-| photos/adventure/10.jpg | https://unsplash.com/photos/mi8NtAJvbAg | Alexander Kaufmann |
-| photos/adventure/11.jpg | https://unsplash.com/photos/x_gyAYzyeQA | Michael Niessl |
-| photos/adventure/12.jpg | https://unsplash.com/photos/z-PshAiilAw | Anvesh |
-| photos/adventure/13.jpg | https://unsplash.com/photos/1pZv_U0Lros | Clay Banks |
-| photos/adventure/14.jpg | https://unsplash.com/photos/_BLL1hZt_P8 | Vitalii Onyshchuk |
-| photos/adventure/15.jpg | https://unsplash.com/photos/wlMuCH5KqJE | Nichika Sakurai |
-| photos/adventure/16.jpg | https://unsplash.com/photos/HD-5Nn7jiq8 | Tyler Mower |
-| photos/adventure/17.jpg | https://unsplash.com/photos/6_L0rex9Iik | Simon Marsault |
-| photos/adventure/18.jpg | https://unsplash.com/photos/s16c4cA5jYM | Wim van t Einde |
-| photos/adventure/19.jpg | https://unsplash.com/photos/XlUqWzW_pR8 | Dina Makhmutova |
-| photos/adventure/20.jpg | https://unsplash.com/photos/-ccRYs45av4 | Freddie Addery |
-| photos/adventure/21.jpg | https://unsplash.com/photos/9b6qW5OL2bE | Anna Myslowska-Kiczek |
-| photos/city/01.jpg | https://unsplash.com/photos/nV7GJmSq3zc | Andrea Cau |
-| photos/city/02.jpg | https://unsplash.com/photos/bSM_jWP5gwc | Josh Hild |
-| photos/city/03.jpg | https://unsplash.com/photos/58qVxGi7slU | Peter Noah |
-| photos/city/04.jpg | https://unsplash.com/photos/X53e51WfjlE | Ryoji Iwata |
-| photos/city/05.jpg | https://unsplash.com/photos/s6xt1mwF_iU | Anthony Reungere |
-| photos/city/06.jpg | https://unsplash.com/photos/0IEemURq3GM | Hana Fleur |
-| photos/city/07.jpg | https://unsplash.com/photos/Ep5_Oa8RtZI | Danny Greenberg |
-| photos/reading/01.jpg | https://unsplash.com/photos/1k7TnX5GAww | Rizky Subagja |
-| photos/reading/02.jpg | https://unsplash.com/photos/nGrfKmtwv24 | Sincerely Media |
-| photos/reading/03.jpg | https://unsplash.com/photos/lSoOqwAJRZk | Kritika Hasija |
-| photos/reading/04.jpg | https://unsplash.com/photos/irDJy_7lkWk | Harry Brewer |
-| photos/reading/05.jpg | https://unsplash.com/photos/V8dteQ3sdx0 | Zoe |
-| photos/reading/06.jpg | https://unsplash.com/photos/GVhAezjtX-4 | Sixteen Miles Out |
-| photos/writing/01.jpg | https://unsplash.com/photos/xG8IQMqMITM | Aaron Burden |
-| photos/writing/02.jpg | https://unsplash.com/photos/lbUGjGg0cvM | Kelly Sikkema |
-| photos/writing/03.jpg | https://unsplash.com/photos/3ym6i13Y9LU | Mike Tinnion |
-| photos/writing/04.jpg | https://unsplash.com/photos/6e7F96dBlAA | Gabriel Cox |
-| photos/writing/05.jpg | https://unsplash.com/photos/n9AaeihA9HI | Clay Banks |
-| photos/writing/06.jpg | https://unsplash.com/photos/xpkvPvlGMks | Odalw |
-| photos/stretch/01.jpg | https://unsplash.com/photos/UxkcSzRWM2s | Ginny Rose Stewart |
-| photos/stretch/02.jpg | https://unsplash.com/photos/N21356amsyw | Jade Stephens |
-| photos/stretch/03.jpg | https://unsplash.com/photos/b8Q5fHBsyik | Samantha Sheppard |
-| photos/stretch/04.jpg | https://unsplash.com/photos/G9H5edUL0T8 | Junseong Lee |
-| photos/stretch/05.jpg | https://unsplash.com/photos/YmaOkRjoBVc | Tuaans |
-| worklapse/ | https://www.pexels.com/video/close-up-of-hand-writing-in-notebook-at-desk-32421244/ | Jakub Zerdzicki |
-| avatar.jpg | crop of photos/adventure/05.jpg (Unsplash) | Vadim Sadovski |
+Themes (`DemoData.PhotoTheme`, folder = name in lower case with `-`): trail, mountains, running, pool-gym,
+travel-china, travel-india, desk-code, study.
+
+| File | Source | Photographer | Licence |
+|---|---|---|---|
+| photos/trail/01.jpg | https://unsplash.com/photos/4CDdd1RCt6w | Marek Szturc | Unsplash License |
+| photos/trail/02.jpg | https://unsplash.com/photos/7S5n1QlPGSM | Eric Muhr | Unsplash License |
+| photos/trail/03.jpg | https://unsplash.com/photos/H9hlsXxzHtU | Bundo Kim | Unsplash License |
+| photos/trail/04.jpg | https://unsplash.com/photos/KWDj75fuBTE | Liana S | Unsplash License |
+| photos/trail/05.jpg | https://unsplash.com/photos/oeJ745U_tYU | Adlan | Unsplash License |
+| photos/trail/06.jpg | https://unsplash.com/photos/vLX1N30FOEY | Dylan Taylor | Unsplash License |
+| photos/mountains/01.jpg | https://unsplash.com/photos/8RRVfAU0dZ8 | Daniel J. Schwarz | Unsplash License |
+| photos/mountains/02.jpg | https://unsplash.com/photos/8ymqSH1tkcI | Julian Zwengel | Unsplash License |
+| photos/mountains/03.jpg | https://unsplash.com/photos/NRSqHq7gLbM | Daniel J. Schwarz | Unsplash License |
+| photos/mountains/04.jpg | https://unsplash.com/photos/eyEDHt7kKs4 | Markus Spiske | Unsplash License |
+| photos/mountains/05.jpg | https://unsplash.com/photos/vddccTqwal8 | samsommer | Unsplash License |
+| photos/mountains/06.jpg | https://unsplash.com/photos/lhlPGdSY3os | simon | Unsplash License |
+| photos/running/01.jpg | https://unsplash.com/photos/25ZNUrsebKo | Sincerely Media | Unsplash License |
+| photos/running/02.jpg | https://unsplash.com/photos/7xYN4E-XaHQ | Maccy | Unsplash License |
+| photos/running/03.jpg | https://unsplash.com/photos/EcO_Sc9IYGk | Maximilian Wernisch | Unsplash License |
+| photos/running/04.jpg | https://unsplash.com/photos/oyDjLWFSvpY | Zoshua Colah | Unsplash License |
+| photos/running/05.jpg | https://unsplash.com/photos/7CME6Wlgrdk | Annie Spratt | Unsplash License |
+| photos/running/06.jpg | https://unsplash.com/photos/804X5loicV0 | Wes Hicks | Unsplash License |
+| photos/running/07.jpg | https://unsplash.com/photos/cp1k4Cmx4OE | Nik Shuliahin | Unsplash License |
+| photos/running/08.jpg | https://unsplash.com/photos/UNAbhzi_kJ0 | Aperture Vintage | Unsplash License |
+| photos/pool-gym/01.jpg | https://unsplash.com/photos/CNFqNdvjDcQ | Jorch Alon | Unsplash License |
+| photos/pool-gym/02.jpg | https://unsplash.com/photos/iDLYNAm4WEc | Erwan Hesry | Unsplash License |
+| photos/pool-gym/03.jpg | https://unsplash.com/photos/zoz2SOk2wCk | Josias Ubiera | Unsplash License |
+| photos/pool-gym/04.jpg | https://unsplash.com/photos/4fH_sMlbKz8 | Alex Saks | Unsplash License |
+| photos/travel-china/01.jpg | https://unsplash.com/photos/O-mujjYSBRY | Tiraya Adam | Unsplash License |
+| photos/travel-china/02.jpg | https://unsplash.com/photos/RfQfUBDV2cI | Natalia Chernenko | Unsplash License |
+| photos/travel-china/03.jpg | https://unsplash.com/photos/VHw-2w8zPFY | Marc-Olivier Jodoin | Unsplash License |
+| photos/travel-china/04.jpg | https://unsplash.com/photos/kboYRHIxmqo | ダモ リ | Unsplash License |
+| photos/travel-china/05.jpg | https://unsplash.com/photos/v09ak64o7bs | Sandra Mosconi | Unsplash License |
+| photos/travel-china/06.jpg | https://unsplash.com/photos/y6-8_sxnYw4 | Noppon Meenuch | Unsplash License |
+| photos/travel-india/01.jpg | https://unsplash.com/photos/5phKxPalqtU | Karthik Sreenivas | Unsplash License |
+| photos/travel-india/02.jpg | https://unsplash.com/photos/ApFj-fCaGis | Prasann Tank | Unsplash License |
+| photos/travel-india/03.jpg | https://unsplash.com/photos/DmK8oBcHLck | Sumit Kr Sau | Unsplash License |
+| photos/travel-india/04.jpg | https://unsplash.com/photos/hO_hcYtDTsA | Sandra Mosconi | Unsplash License |
+| photos/travel-india/05.jpg | https://unsplash.com/photos/BQTF9t5Ozdk | Anmol Jain | Unsplash License |
+| photos/travel-india/06.jpg | https://unsplash.com/photos/O-olhm9jMQE | Anmol Jain | Unsplash License |
+| photos/desk-code/01.jpg | https://unsplash.com/photos/f-Aspf02w84 | Glen Carrie | Unsplash License |
+| photos/desk-code/02.jpg | https://unsplash.com/photos/jG-jFEyKnqY | Bernd Dittrich | Unsplash License |
+| photos/desk-code/03.jpg | https://unsplash.com/photos/m_HRfLhgABo | Christopher Gower | Unsplash License |
+| photos/desk-code/04.jpg | https://unsplash.com/photos/oYzjGQ7LCVE | Bayu Syaits | Unsplash License |
+| photos/study/01.jpg | https://unsplash.com/photos/A34D7VNI9FQ | Bernd Dittrich | Unsplash License |
+| photos/study/02.jpg | https://unsplash.com/photos/HNjWq8WPyoY | Yen Vu - 烟雨 | Unsplash License |
+| photos/study/03.jpg | https://unsplash.com/photos/OEt8lStU-wA | Yen Vu - 烟雨 | Unsplash License |
+| photos/study/04.jpg | https://unsplash.com/photos/ct58n7B6WbI | Cherry Lin | Unsplash License |
+| avatar.jpg | https://unsplash.com/photos/e75CfMG0Sgo (square crop, 512 px) | NEOM | Unsplash License |
+| worklapse/ | https://www.pexels.com/video/close-up-of-hand-writing-in-notebook-at-desk-32421244/ | Jakub Zerdzicki | Pexels License |
 
 ## Pictures in the app
 

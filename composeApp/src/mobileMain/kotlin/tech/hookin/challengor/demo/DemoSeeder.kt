@@ -22,7 +22,7 @@ import tech.hookin.challengor.ui.share.samplePhotos
 import kotlin.random.Random
 
 /**
- * Debug only: replaces all app data with [DemoData]'s year of "Mia", including drawn progress
+ * Debug only: replaces all app data with [DemoData]'s four years of "Charlotte", including drawn progress
  * photos, a profile picture, a collage video and a work timelapse with its frames and video.
  * The pictures are real photos when the capture scripts have copied `store-screenshots/demo-media`
  * to `<app files>/demo-media` (see [DemoMedia]), and drawn by [DemoPainter] otherwise.
@@ -100,10 +100,10 @@ object DemoSeeder {
         )
         store.update { state }
 
-        // Badges earned "over the year" shouldn't all pop up as new celebrations; no intro either.
+        // Badges earned "over the years" shouldn't all pop up as new celebrations; no intro either.
         container.markDemoSeen(state, today, timeZone)
 
-        // The work timelapse's frames: Mia at her desk, from the demo media's clip or drawn frame by frame.
+        // The work timelapse's frames: Charlotte at her desk, from the demo media's clip or drawn frame by frame.
         state.workTimelapses.find { it.id == DemoData.WORK_LAPSE_ID }?.let { record ->
             repeat(record.frameCount) { i ->
                 val frame = media?.workFrame(i, record.frameCount)
@@ -137,7 +137,7 @@ object DemoSeeder {
 
 /**
  * Stock media for the demo (debug builds only), in `<app files>/demo-media`: JPEGs in `photos/<theme>/`
- * (theme = [DemoData.PhotoTheme] in lower case), `avatar.jpg`, and in `worklapse/` the frames of
+ * (theme = [DemoData.PhotoTheme]'s folder, e.g. `pool-gym`), `avatar.jpg`, and in `worklapse/` the frames of
  * a clip in their order. `store-screenshots/demo-media` has these files and their credits.
  */
 private class DemoMedia(private val root: PlatformFile) {
@@ -148,7 +148,7 @@ private class DemoMedia(private val root: PlatformFile) {
 
     /** The theme's photos in turn, in a shuffled order; null if it has none. */
     fun pick(theme: DemoData.PhotoTheme): PlatformFile? {
-        val pool = pools.getOrPut(theme) { jpegs(root / "photos" / theme.name.lowercase()).shuffled(shuffle) }
+        val pool = pools.getOrPut(theme) { jpegs(root / "photos" / with(DemoData) { theme.folder }).shuffled(shuffle) }
         if (pool.isEmpty()) return null
         val n = used[theme] ?: 0
         used[theme] = n + 1

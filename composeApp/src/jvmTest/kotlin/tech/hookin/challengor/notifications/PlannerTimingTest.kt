@@ -10,11 +10,11 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.ExperimentalTime
 import kotlin.time.measureTimedValue
 
-/** A year of demo data must plan quickly; it runs again after every tick of a task. */
+/** Four years of demo data must plan quickly; it runs again after every tick of a task. */
 class PlannerTimingTest {
     @OptIn(ExperimentalTime::class)
     @Test
-    fun planningAYearOfDataIsFast() {
+    fun planningTheDemoDataIsFast() {
         val zone = TimeZone.UTC
         val today = LocalDate(2026, 11, 28)
         val now = today.atStartOfDayIn(zone).toEpochMilliseconds() + 5 * 3_600_000L

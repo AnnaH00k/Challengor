@@ -4,7 +4,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 
 /**
- * Fills an empty store with [DemoData]'s year of "Mia" and logs her in, for the web demo (`app/?demo`).
+ * Fills an empty store with [DemoData]'s four years of "Charlotte" and logs her in, for the web demo (`app/?demo`).
  * Only text data: no photos, collage or work timelapse, since the web keeps no media files.
  * Does nothing when someone is logged in already (e.g. the demo tab was reloaded). Returns true if it seeded.
  */
@@ -22,7 +22,7 @@ fun AppContainer.seedDemo(timeZone: TimeZone = TimeZone.currentSystemDefault()):
 }
 
 /**
- * After seeding demo data: badges earned "over the year" count as seen, so no celebration pops up,
+ * After seeding demo data: badges earned "over the years" count as seen, so no celebration pops up,
  * and the first-run intro is skipped so the app opens on Today.
  */
 fun AppContainer.markDemoSeen(state: LocalState, today: LocalDate, timeZone: TimeZone) {

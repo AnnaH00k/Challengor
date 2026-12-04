@@ -69,7 +69,7 @@ shot() { # <ad free YES|NO> <nn> <file>
   echo "$3: $(sips -g pixelWidth -g pixelHeight "$3" | tail -2 | awk '{print $2}' | paste -sd x -)"
 }
 
-# A fresh year of the demo user "Mia" (photos, collage video, work timelapse).
+# Four fresh years of the demo user "Charlotte" (photos, collage video, work timelapse).
 # The seeder uses the stock photos and clip in demo-media/ (see its CREDITS.md) instead of drawn pictures.
 if [[ "$3" != "--no-seed" ]]; then
   DOCS="$(xcrun simctl get_app_container $UDID $BUNDLE data)/Documents"

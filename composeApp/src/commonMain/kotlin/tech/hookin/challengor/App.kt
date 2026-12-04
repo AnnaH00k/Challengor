@@ -151,7 +151,7 @@ private fun AppContent(initialChallengeId: String?, container: AppContainer) {
                 val destination = DemoLaunch.route?.let { demoDestination(it, container.clock.today()) } ?: return@LaunchedEffect
                 DemoLaunch.scrollToJourney = DemoLaunch.route == ScreenshotRoute.CHALLENGE
                 DemoLaunch.scrollToOffers = DemoLaunch.route == ScreenshotRoute.SUPPORT
-                DemoLaunch.createDraftFrom = DemoData.SPANISH_ID.takeIf { DemoLaunch.route == ScreenshotRoute.CREATE }
+                DemoLaunch.createDraftFrom = DemoData.PORTFOLIO_ID.takeIf { DemoLaunch.route == ScreenshotRoute.CREATE }
                 DemoLaunch.customStatsRange = DemoLaunch.route == ScreenshotRoute.STATS
                 DemoLaunch.route = null
                 navController.navigate(destination)
@@ -201,6 +201,7 @@ private fun AppContent(initialChallengeId: String?, container: AppContainer) {
                             onCreate = { navController.navigate(CreateChallengeRoute) },
                             onOpenAdmin = { navController.navigate(AdminRoute) },
                             onOpenTimeStats = { navController.navigate(TimeStatsRoute()) },
+                            onOpenChallengeStats = { navController.navigate(TimeStatsRoute(it)) },
                             onOpenSupport = { navController.navigate(SupportRoute) },
                             onOpenSettings = { navController.navigate(SettingsRoute) },
                             onShareDay = { pid, date -> navController.navigate(shareRoute(pid, date)) },
@@ -390,7 +391,7 @@ private fun CorruptDataNotice(store: LocalStore) {
 /** The screen a [ScreenshotRoute] opens on top of the dashboard; `null` for the ones on the dashboard itself. */
 private fun demoDestination(route: ScreenshotRoute, today: LocalDate): Any? = when (route) {
     ScreenshotRoute.CHALLENGE -> ChallengeRoute(DemoData.JOURNEY_CHALLENGE_ID)
-    ScreenshotRoute.FOCUS -> focusRoute(DemoData.WRITING_RUN_ID, DemoData.WRITING_TASK_ID, today)
+    ScreenshotRoute.FOCUS -> focusRoute(DemoData.PORTFOLIO_RUN_ID, DemoData.PORTFOLIO_TASK_ID, today)
     ScreenshotRoute.WORK_LAPSE -> WorkLapseRoute(DemoData.WORK_LAPSE_ID)
     ScreenshotRoute.SHARE -> shareRoute(DemoData.JOURNEY_RUN_ID, today, journey = true)
     ScreenshotRoute.SUPPORT -> SupportRoute

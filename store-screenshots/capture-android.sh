@@ -77,7 +77,7 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 # Focus mode hides the system bars; skip Android's one-time "Viewing full screen" hint.
 adb shell settings put secure immersive_mode_confirmations confirmed
 
-# A fresh year of the demo user "Mia" (photos, collage video, work timelapse). Takes a few minutes on an emulator.
+# Four fresh years of the demo user "Charlotte" (photos, collage video, work timelapse). Takes a few minutes on an emulator.
 # The seeder uses the stock photos and clip in demo-media/ (see its CREDITS.md) instead of drawn pictures.
 if [[ "$1" != "--no-seed" ]]; then
   adb shell rm -rf /data/local/tmp/demo-media

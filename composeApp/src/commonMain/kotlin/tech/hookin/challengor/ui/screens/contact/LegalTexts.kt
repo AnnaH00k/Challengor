@@ -15,9 +15,9 @@ object LegalTexts {
     const val OPERATOR_CITY = "52064 Aachen"
     const val CONTACT_EMAIL = "challengor.app@gmail.com"
 
-    const val WEBSITE_URL = "https://annah00k.github.io/Challengor/"
-    const val SUPPORT_URL = "https://annah00k.github.io/Challengor/support.html"
-    const val LAST_UPDATED = "01.12.2026"
+    const val WEBSITE_URL = "https://challengor.app/"
+    const val SUPPORT_URL = "https://challengor.app/support.html"
+    const val LAST_UPDATED = "04.12.2026"
 
     val operatorAddress: List<String> get() = listOf(OPERATOR_NAME, OPERATOR_STREET, OPERATOR_CITY)
 
@@ -60,8 +60,9 @@ object LegalTexts {
                     "Server; ich erhalte Ihre Challenges, Tagebucheinträge, Fotos oder Videos nicht.",
                 "Daten verlassen Ihr Gerät nur in diesen Fällen: wenn Sie selbst eine Datei exportieren oder " +
                     "teilen, durch die Werbung von Google AdMob, bei In-App-Käufen über Google Play bzw. den Apple " +
-                    "App Store und beim Aufruf der Website über GitHub Pages. Diese Fälle sind unten beschrieben.",
-                "Ich setze keine eigenen Analyse- oder Tracking-Werkzeuge ein.",
+                    "App Store, beim Aufruf der Website über GitHub Pages und – nur mit Ihrer Einwilligung – durch " +
+                    "Google Analytics auf der Website und in der Webversion. Diese Fälle sind unten beschrieben.",
+                "In den Apps für Android und iOS setze ich keine Analyse- oder Tracking-Werkzeuge ein.",
             ),
         ),
         LegalSection(
@@ -165,6 +166,15 @@ object LegalTexts {
                     "(Art. 6 Abs. 1 lit. f DSGVO). GitHub kann Daten in die USA übermitteln; GitHub ist nach dem " +
                     "EU-US Data Privacy Framework zertifiziert. Weitere Informationen: " +
                     "https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement",
+                "Google Analytics: Nur wenn Sie im Hinweis auf der Website oder in der Webversion \"Accept\" " +
+                    "wählen, wird Google Analytics 4 der Google Ireland Limited, Gordon House, Barrow Street, " +
+                    "Dublin 4, Irland, geladen. Es setzt Cookies (Namen beginnen mit _ga, bis zu 2 Jahre) und " +
+                    "verarbeitet gekürzte IP-Adresse, Geräte- und Browserdaten sowie aufgerufene Seiten, damit ich " +
+                    "sehe, wie viele Menschen die Seiten nutzen. Ihre Eingaben in der Webversion erhält Google " +
+                    "Analytics nicht. Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO, " +
+                    "§ 25 Abs. 1 TDDDG). Sie können sie jederzeit über \"Cookie settings\" unten auf jeder Seite " +
+                    "widerrufen; die Analytics-Cookies werden dann gelöscht. Google ist nach dem EU-US Data " +
+                    "Privacy Framework zertifiziert.",
             ),
         ),
         LegalSection(
@@ -176,11 +186,11 @@ object LegalTexts {
             ),
         ),
         LegalSection(
-            "11. Keine Analyse-Werkzeuge",
+            "11. Keine Analyse-Werkzeuge in den Apps",
             listOf(
-                "Die App und die Website verwenden keine Analyse-, Statistik- oder Absturzberichts-Dienste. " +
+                "Die Apps für Android und iOS verwenden keine Analyse-, Statistik- oder Absturzberichts-Dienste. " +
                     "Datenverarbeitung durch Dritte findet nur wie oben beschrieben statt (AdMob, In-App-Käufe, " +
-                    "Hosting der Website).",
+                    "Hosting der Website, Google Analytics auf der Website nur mit Einwilligung).",
             ),
         ),
         LegalSection(

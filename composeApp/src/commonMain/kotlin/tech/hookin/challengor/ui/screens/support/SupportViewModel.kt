@@ -22,7 +22,7 @@ object SupportLinks {
     const val WEB_DONATION_URL = ""
 
     /** Required by Apple and Google for subscriptions. The page is docs/privacy.html (GitHub Pages). */
-    const val PRIVACY_POLICY_URL = "https://annah00k.github.io/Challengor/privacy.html"
+    const val PRIVACY_POLICY_URL = "https://challengor.app/privacy.html"
 
     /** Apple's standard licence agreement, used unless the app gets its own terms. */
     const val APPLE_TERMS_URL = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"

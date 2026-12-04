@@ -16,7 +16,7 @@ fun main() {
     // Shared links look like https://…/Challengor/#/challenge/<id>
     val sharedChallengeId = challengeIdFromFragment(window.location.hash)
     if (WebDemo.enabled) {
-        // Mia's data goes in before the first screen, so the app opens on Today.
+        // Charlotte's data goes in before the first screen, so the app opens on Today.
         MainScope().launch {
             val container = AppContainer.awaitShared()
             container.seedDemo()

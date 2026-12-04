@@ -138,7 +138,7 @@ try {
     # Focus mode hides the system bars; skip Android's one-time "Viewing full screen" hint.
     Invoke-Adb shell settings put secure immersive_mode_confirmations confirmed | Out-Null
 
-    # A fresh year of the demo user "Mia" (photos, collage video, work timelapse). Takes a few minutes on an emulator.
+    # Four fresh years of the demo user "Charlotte" (photos, collage video, work timelapse). Takes a few minutes on an emulator.
     # The seeder uses the stock photos and clip in demo-media\ (see its CREDITS.md) instead of drawn pictures.
     if (-not $NoSeed) {
         Invoke-Adb shell rm -rf /data/local/tmp/demo-media | Out-Null

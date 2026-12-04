@@ -36,39 +36,36 @@ internal object DemoPainter {
         val h = if (portrait) 1200 else 900
         return paint(w, h) {
             when (theme) {
-                PhotoTheme.OUTDOORS -> landscape(random, trees = true)
-                PhotoTheme.ADVENTURE -> landscape(random, trees = random.nextBoolean())
-                PhotoTheme.CITY -> city(random)
-                PhotoTheme.READING -> book(random)
-                PhotoTheme.WRITING -> notebook(random)
-                PhotoTheme.STRETCH -> sunrise(random)
+                PhotoTheme.TRAIL, PhotoTheme.RUNNING -> landscape(random, trees = true)
+                PhotoTheme.MOUNTAINS -> landscape(random, trees = false)
+                PhotoTheme.TRAVEL_CHINA, PhotoTheme.TRAVEL_INDIA -> city(random)
+                PhotoTheme.POOL_GYM -> pool(random)
+                PhotoTheme.STUDY -> book(random)
+                PhotoTheme.DESK_CODE -> notebook(random)
             }
             grain(random, 4000)
         }
     }
 
+    /** A hiker seen from behind, looking at the mountains: no face, like the stock avatar. */
     fun avatar(): ByteArray = paint(600, 600) {
-        sky(Color(0xFF9AD1D4), Color(0xFFF6E7CB))
-        val skin = Color(0xFFE9B99A)
-        val hair = Color(0xFF5A3825)
-        drawCircle(hair, 150f, Offset(300f, 260f))
-        drawRect(hair, Offset(150f, 260f), Size(300f, 210f))
-        drawOval(Color(0xFFE07A5F), Offset(80f, 470f), Size(440f, 330f))
-        drawRect(skin, Offset(265f, 380f), Size(70f, 100f))
-        drawOval(skin, Offset(185f, 150f), Size(230f, 260f))
-        drawArc(hair, 180f, 180f, true, Offset(180f, 120f), Size(240f, 180f))
-        drawCircle(Color(0xFF2B2B2B), 11f, Offset(255f, 285f))
-        drawCircle(Color(0xFF2B2B2B), 11f, Offset(345f, 285f))
-        drawArc(
-            Color(0xFFB5525A), 20f, 140f, false, Offset(255f, 310f), Size(90f, 55f),
-            style = Stroke(width = 8f, cap = StrokeCap.Round),
-        )
+        sky(Color(0xFF8FB8DE), Color(0xFFE9DFC8))
+        drawPath(Path().apply {
+            moveTo(0f, 600f); lineTo(0f, 330f); lineTo(140f, 210f); lineTo(260f, 300f); lineTo(400f, 170f)
+            lineTo(600f, 320f); lineTo(600f, 600f); close()
+        }, Color(0xFF5F8A8B))
+        val hair = Color(0xFF6B4A32)
+        val jacket = Color(0xFF1F3A5F)
+        drawOval(jacket, Offset(120f, 420f), Size(360f, 320f))
+        drawRoundRect(Color(0xFFD8CBB0), Offset(205f, 440f), Size(190f, 170f), CornerRadius(30f)) // backpack
+        drawOval(hair, Offset(215f, 230f), Size(170f, 200f))
+        drawRoundRect(hair, Offset(270f, 380f), Size(60f, 80f), CornerRadius(30f)) // ponytail
     }
 
     /**
-     * Frame [index] of [count] of a work timelapse filmed with the front camera: Mia writing at her
-     * desk in the afternoon. Over the session the light moves, the lamp goes on, sticky notes pile
-     * up on the wall and the notebook fills.
+     * Frame [index] of [count] of a work timelapse filmed with the front camera: Charlotte sketching
+     * her portfolio project at her desk. Over the session the light moves, the lamp goes on, sticky
+     * notes pile up on the wall and the notebook fills.
      */
     fun workFrame(index: Int, count: Int, width: Int, height: Int): ByteArray = paint(width, height) {
         workScene(index, if (count > 1) index.toFloat() / (count - 1) else 0f, Random(index * 31 + 7))
@@ -224,19 +221,27 @@ private fun handwriting(start: Float, end: Float, y: Float, random: Random, step
         }
     }
 
-private fun DrawScope.sunrise(random: Random) {
+/** A pool from above: blue water with lane ropes and a few ripples. */
+private fun DrawScope.pool(random: Random) {
     val w = size.width
     val h = size.height
-    sky(Color(0xFFF7B267), Color(0xFFFDE4CF))
-    drawCircle(Color(0xFFFFF4D6), w * 0.16f, Offset(w * 0.5f, h * 0.62f))
-    // Floor and a yoga mat.
-    drawRect(Color(0xFFC9A27E), Offset(0f, h * 0.68f), Size(w, h * 0.32f))
-    val mat = listOf(0xFF6A4C93, 0xFF1982C4, 0xFF8AC926, 0xFFFF595E).map { Color(it) }[random.nextInt(4)]
-    drawRoundRect(mat, Offset(w * 0.15f, h * 0.76f), Size(w * 0.7f, h * 0.14f), CornerRadius(20f))
-    // Window frame.
-    val frame = Color(0xFFF5F0E8)
-    drawRect(frame, Offset(w * 0.1f, h * 0.05f), Size(w * 0.8f, h * 0.63f), style = Stroke(w * 0.02f))
-    drawLine(frame, Offset(w * 0.5f, h * 0.05f), Offset(w * 0.5f, h * 0.68f), strokeWidth = w * 0.02f)
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF3F8FC4), Color(0xFF7CC3E0)), 0f, h))
+    val lanes = random.nextInt(4, 7)
+    repeat(lanes + 1) { i ->
+        val x = w * i / lanes
+        var y = 0f
+        var red = true
+        while (y < h) {
+            drawCircle(if (red) Color(0xFFE9DFC8) else Color(0xFF1F3A5F), w * 0.008f, Offset(x, y))
+            y += w * 0.02f
+            red = !red
+        }
+    }
+    repeat(40) {
+        val x = w * random.nextFloat()
+        val y = h * random.nextFloat()
+        drawLine(Color(0x55FFFFFF), Offset(x, y), Offset(x + w * random.between(0.03f, 0.1f), y), strokeWidth = 3f, cap = StrokeCap.Round)
+    }
 }
 
 /** A bit of noise and vignette so the drawings feel less flat. */
@@ -253,7 +258,7 @@ private fun DrawScope.grain(random: Random, dots: Int) {
 }
 
 /**
- * Mia at her desk, seen from the phone propped up in front of her. [t] is how far the session is
+ * Charlotte at her desk, seen from the phone propped up in front of her. [t] is how far the session is
  * (0..1); [random] adds the small jitter of a real recording.
  */
 private fun DrawScope.workScene(index: Int, t: Float, random: Random) {
@@ -343,19 +348,19 @@ private fun DrawScope.workScene(index: Int, t: Float, random: Random) {
     drawArc(Color(0xFF2F3E46), 160f, 220f, true, lampHead - Offset(6 * u, 4 * u), Size(12 * u, 9 * u))
     if (lampOn) drawCircle(Color(0xFFFFF3C4), 2 * u, lampHead + Offset(0f, 2.6f * u))
 
-    // Mia: mostly looking down at her notebook, now and then up and out of the window.
+    // Charlotte: mostly looking down at her notebook, now and then up and out of the window.
     val lookingUp = (index / 40) % 5 == 2 && index % 40 < 14
     val sway = sin(index * 0.13f) * 1.2f * u + random.between(-0.4f, 0.4f) * u
     val nod = if (lookingUp) -1.5f * u else (1.6f + sin(index * 0.31f) * 0.6f) * u
     val head = Offset(50 * u + sway, 0.5f * h + nod)
     val hair = Color(0xFF5A3825)
     val skin = Color(0xFFE9B99A)
-    val sweater = Color(0xFF2A9D8F)
+    val sweater = Color(0xFF4A6FA5)
     // Hair behind, shoulders and neck.
     drawRoundRect(hair, Offset(head.x - 15 * u, head.y - 6 * u), Size(30 * u, 30 * u), CornerRadius(12 * u))
     drawRoundRect(sweater, Offset(head.x - 30 * u, 0.6f * h + 9 * u), Size(60 * u, 0.4f * h), CornerRadius(16 * u))
     drawRect(skin, Offset(head.x - 4.5f * u, head.y + 10 * u), Size(9 * u, 13 * u))
-    drawArc(Color(0xFF238276), 0f, 180f, true, Offset(head.x - 8 * u, head.y + 17.5f * u), Size(16 * u, 8 * u))
+    drawArc(Color(0xFF3B5A88), 0f, 180f, true, Offset(head.x - 8 * u, head.y + 17.5f * u), Size(16 * u, 8 * u))
     // Face, then the hair on top.
     drawOval(skin, Offset(head.x - 12 * u, head.y - 14 * u), Size(24 * u, 28 * u))
     drawArc(hair, 180f, 180f, true, Offset(head.x - 13 * u, head.y - 17 * u), Size(26 * u, 20 * u))
