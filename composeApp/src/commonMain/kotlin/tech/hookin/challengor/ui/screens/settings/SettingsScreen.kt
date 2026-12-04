@@ -39,8 +39,7 @@ import tech.hookin.challengor.data.FileKind
 import tech.hookin.challengor.notifications.rememberNotificationPermission
 import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.components.AdPrivacyOptionsSetting
-import tech.hookin.challengor.ui.components.AdMode
-import tech.hookin.challengor.ui.components.AdsConfig
+import tech.hookin.challengor.ui.components.adFreePurchaseAvailable
 import tech.hookin.challengor.ui.components.AdsConsent
 import tech.hookin.challengor.ui.components.Avatar
 import tech.hookin.challengor.ui.components.ContentList
@@ -122,8 +121,8 @@ fun SettingsScreen(
     }
     val adPrivacyOptions by AdsConsent.privacyOptionsRequired.collectAsStateWithLifecycle()
     val notificationsSupported = rememberNotificationPermission().supported
-    // The web has no ads, so there is nothing to turn off there; only the support link is left.
-    val platformHasAds = AdsConfig.defaultMode != AdMode.OFF
+    // Ad-free can't be bought on the web, so there only the support link is left.
+    val platformHasAds = adFreePurchaseAvailable
     var renaming by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 

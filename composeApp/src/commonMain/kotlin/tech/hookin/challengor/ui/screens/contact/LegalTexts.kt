@@ -166,9 +166,10 @@ object LegalTexts {
                     "(Art. 6 Abs. 1 lit. f DSGVO). GitHub kann Daten in die USA übermitteln; GitHub ist nach dem " +
                     "EU-US Data Privacy Framework zertifiziert. Weitere Informationen: " +
                     "https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement",
-                "Google Analytics: Nur wenn Sie im Hinweis auf der Website oder in der Webversion \"Accept\" " +
-                    "wählen, wird Google Analytics 4 der Google Ireland Limited, Gordon House, Barrow Street, " +
-                    "Dublin 4, Irland, geladen. Es setzt Cookies (Namen beginnen mit _ga, bis zu 2 Jahre) und " +
+                "Google Analytics: Im EWR, im Vereinigten Königreich und in der Schweiz wird Google Analytics 4 " +
+                    "nur geladen, wenn Sie im Einwilligungshinweis von Google (siehe Google AdSense) zustimmen; " +
+                    "außerhalb dieser Länder ohne Nachfrage. Anbieter ist die Google Ireland Limited, Gordon House, Barrow Street, " +
+                    "Dublin 4, Irland. Es setzt Cookies (Namen beginnen mit _ga, bis zu 2 Jahre) und " +
                     "verarbeitet gekürzte IP-Adresse, Geräte- und Browserdaten sowie aufgerufene Seiten, damit ich " +
                     "sehe, wie viele Menschen die Seiten nutzen. Ihre Eingaben in der Webversion erhält Google " +
                     "Analytics nicht. Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO, " +
@@ -176,7 +177,7 @@ object LegalTexts {
                     "widerrufen; die Analytics-Cookies werden dann gelöscht. Google ist nach dem EU-US Data " +
                     "Privacy Framework zertifiziert.",
                 "Google AdSense: Die Website und die Webversion laden den Werbedienst Google AdSense der Google " +
-                    "Ireland Limited. Im EWR, im Vereinigten Königreich und in der Schweiz fragt Google zuerst mit " +
+                    "Ireland Limited; Anzeigen erscheinen nur in der Webversion. Im EWR, im Vereinigten Königreich und in der Schweiz fragt Google zuerst mit " +
                     "einem eigenen Hinweis nach Ihrer Einwilligung, bevor Cookies oder personenbezogene Daten für " +
                     "Werbung genutzt werden; ohne Einwilligung zeigt Google nur nicht personalisierte oder " +
                     "eingeschränkte Anzeigen. Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO, " +

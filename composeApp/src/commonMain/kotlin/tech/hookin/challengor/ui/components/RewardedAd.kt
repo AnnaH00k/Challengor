@@ -37,9 +37,13 @@ enum class RewardedPlacement(val id: String, val unlocks: String) {
 
 /**
  * Whether rewarded ads can be offered at all; screens hide the offer otherwise. `false` for ad-free
- * users. Follows [AdsConfig], so reading it in a composable recomposes when ads are switched off.
+ * users and on the web (no video ads there). Follows [AdsConfig], so reading it in a composable
+ * recomposes when ads are switched off.
  */
-val rewardedAdsAvailable: Boolean get() = AdsConfig.adsEnabled
+val rewardedAdsAvailable: Boolean get() = AdsConfig.adsEnabled && platformHasVideoAds
+
+/** Whether ad-free can be bought here: only in the phone apps (and desktop, for testing). Not on the web. */
+val adFreePurchaseAvailable: Boolean get() = AdsConfig.defaultMode != AdMode.OFF && platformHasVideoAds
 
 /**
  * Plays a rewarded ad. [onRewarded] is called only once the ad was watched to the end;

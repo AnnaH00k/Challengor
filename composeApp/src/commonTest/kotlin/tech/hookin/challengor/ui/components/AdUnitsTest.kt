@@ -3,6 +3,8 @@ package tech.hookin.challengor.ui.components
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AdUnitsTest {
@@ -67,8 +69,8 @@ class AdUnitsTest {
     @Test
     fun debugBuildsOnlyEverUseGoogleTestUnits() {
         for (unit in AdUnit.entries) {
-            for (platform in AdPlatform.entries) {
-                val id = unit.id(platform, debug = true)
+            for (platform in listOf(AdPlatform.ANDROID, AdPlatform.IOS)) {
+                val id = assertNotNull(unit.id(platform, debug = true))
                 assertTrue(id.startsWith("ca-app-pub-3940256099942544/"), "$unit on $platform: $id")
             }
         }
@@ -77,6 +79,24 @@ class AdUnitsTest {
         assertEquals(AdUnits.TEST_BANNER_ANDROID, AdUnit.TRACKER_BANNER.id(AdPlatform.ANDROID, debug = true))
         assertEquals(AdUnits.TEST_BANNER_IOS, AdUnit.CALENDAR_BANNER.id(AdPlatform.IOS, debug = true))
         assertEquals(AdUnits.TEST_REWARDED_IOS, AdUnit.TODAY_AD_FREE.id(AdPlatform.IOS, debug = true))
+    }
+
+    @Test
+    fun theWebUsesItsOwnAdSenseSlotsAndNoVideos() {
+        assertEquals("1367549722", AdUnit.EXPLORE_BANNER.id(AdPlatform.WEB, debug = false))
+        assertEquals("1639012469", AdUnit.EXPLORE_FEED.id(AdPlatform.WEB, debug = true))
+        assertEquals("8638313892", AdUnits.forPlacement(AdPlacement.CHALLENGE_JOIN).id(AdPlatform.WEB, debug = false))
+        assertEquals("2760522446", AdUnits.forPlacement(AdPlacement.TRACKER).id(AdPlatform.WEB, debug = false))
+        assertEquals("6508195763", AdUnits.forPlacement(AdPlacement.CALENDAR).id(AdPlatform.WEB, debug = false))
+        for (placement in AdPlacement.entries) {
+            assertNotNull(AdUnits.forPlacement(placement).id(AdPlatform.WEB, debug = false), "$placement")
+        }
+        for (placement in RewardedPlacement.entries) {
+            assertNull(AdUnits.forRewarded(placement).id(AdPlatform.WEB, debug = false), "$placement")
+        }
+        val slots = AdUnit.entries.mapNotNull { it.web }
+        assertEquals(slots.size, slots.toSet().size)
+        assertEquals("ca-pub-8710642569603774", AdUnits.WEB_CLIENT)
     }
 
     @Test
@@ -90,7 +110,7 @@ class AdUnitsTest {
             AdsConfig.mode = default
         }
         assertEquals(default, AdsConfig.modeFlow.value)
-        // The web has no ads at all (its default is OFF), so gates stay open there.
-        assertEquals(default != AdMode.OFF, rewardedAdsAvailable)
+        // The web has banners but no videos, so gates stay open there.
+        assertEquals(default != AdMode.OFF && platformHasVideoAds, rewardedAdsAvailable)
     }
 }

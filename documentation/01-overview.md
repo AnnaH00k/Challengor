@@ -5,7 +5,7 @@
 A Compose Multiplatform app to **find, create and complete challenges**: tick off tasks per day, log amounts or
 time, keep a diary and progress photos, make timelapses, earn streaks and badges, plan in a calendar, work in focus
 mode and get reminders. Time tracking goes as far as billing: hourly rates per project and earnings in the statistics.
-Paid for by ads (AdMob), an ad-free subscription and supporter purchases (Google Play Billing / StoreKit 2,
+Paid for by ads (AdMob in the apps, AdSense banners in the web app), an ad-free subscription and supporter purchases (Google Play Billing / StoreKit 2,
 no third-party SDK).
 
 ### Features and where they live in the code

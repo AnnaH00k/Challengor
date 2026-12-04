@@ -41,6 +41,8 @@ internal actual val platformAdMode: AdMode = AdMode.REAL
 
 internal actual val adPlatform: AdPlatform? = AdPlatform.ANDROID
 
+internal actual val platformHasVideoAds: Boolean = true
+
 internal actual val isDebugAdBuild: Boolean
     get() = (appContext().applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
 

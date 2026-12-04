@@ -232,7 +232,7 @@ what each seam does on each platform.
 | `focus/FocusController.kt` | focus: mute, pin the app | Do not disturb + `startLockTask` | hint text only (iOS doesn't allow apps to) | – | – |
 | `worklapse/WorkLapseRecorder.kt` | camera recording | `WorkLapseCamera` (CameraX, foreground only) | AVCaptureSession | – | – |
 | `worklapse/WorkLapsePlatform.kt` | camera permission, gallery, player | ✔ | ✔ | – | – |
-| `ui/components/Ads.kt` (`platformAdMode`, `PlatformBanner`, `PlatformRewardedAd`, …) | ads | AdMob | AdMob through a Swift bridge (`AdsBridge.kt` ↔ `Ads.swift`) | placeholder | off |
+| `ui/components/Ads.kt` (`platformAdMode`, `PlatformBanner`, `PlatformRewardedAd`, …) | ads | AdMob | AdMob through a Swift bridge (`AdsBridge.kt` ↔ `Ads.swift`) | placeholder | AdSense banners (`WebElementView`), no videos |
 | `ui/components/diary/PhotoPicker.kt` | take/pick a photo | ✔ | ✔ | – | – |
 | `ui/screens/calendar/DeviceCalendar.kt` | event to the device calendar | ✔ | share `.ics` | `.ics` | `.ics` |
 | `ui/screens/calendar/ResizeCursor.kt` | pointer over event edges | vertical double arrow (mouse) | hand | north–south resize | hand |

@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Standard AdMob sizes, so the layout already looks like it will with real ads. */
+/** Standard AdMob sizes (AdSense on the web uses the same), so placeholders look like the real ads. */
 enum class AdFormat(val width: Dp, val height: Dp) {
     /** 320 × 50 banner. */
     BANNER(320.dp, 50.dp),
@@ -53,7 +53,7 @@ enum class AdMode {
     /** Grey boxes in the size of the real ad (desktop, web, previews). */
     PLACEHOLDER,
 
-    /** Real AdMob ads (Android, iOS); see `Ads.kt`. */
+    /** Real ads: AdMob on Android and iOS, AdSense banners on the web; see `Ads.kt`. */
     REAL,
 
     /** No ads and no space reserved for them, e.g. for subscribers. */
@@ -61,8 +61,8 @@ enum class AdMode {
 }
 
 /**
- * The one switch for all ads. Android and iOS start with [AdMode.REAL], desktop with
- * [AdMode.PLACEHOLDER] and web with [AdMode.OFF]. Set [mode] to [AdMode.OFF] (e.g. for subscribers) and every banner and
+ * The one switch for all ads. Android, iOS and web start with [AdMode.REAL], desktop with
+ * [AdMode.PLACEHOLDER]; the web demo on the landing page sets [AdMode.OFF]. Set [mode] to [AdMode.OFF] (e.g. for subscribers) and every banner and
  * rewarded-ad gate disappears at once; set it back to [defaultMode] to show them again.
  *
  * [mode] is Compose snapshot state, so screens recompose when it changes; code outside Compose

@@ -29,8 +29,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /*
- * Real AdMob ads. Common code decides what to show; the platform files (Ads.android.kt, Ads.ios.kt)
- * talk to the SDKs. Desktop keeps the placeholders and the web has no ads; neither gets here.
+ * Real ads. Common code decides what to show; the platform files talk to the SDKs: AdMob in
+ * Ads.android.kt and Ads.ios.kt, AdSense banners in Ads.web.kt (the web has no video ads). Desktop
+ * keeps the placeholders and never gets here.
  *
  * Order at start ([AdsStartup]): Google's consent form (UMP) first, if the user needs one; only when
  * it says ads may be requested is the Mobile Ads SDK started (on iOS after the tracking prompt).
@@ -41,6 +42,12 @@ internal expect val platformAdMode: AdMode
 
 /** The platform whose ad unit IDs are used; `null` where there are no real ads. */
 internal expect val adPlatform: AdPlatform?
+
+/**
+ * Whether this platform can play rewarded videos. `false` on the web: AdSense has none, so video
+ * gates let the action through and video offers are hidden (see [rewardedAdsAvailable]).
+ */
+internal expect val platformHasVideoAds: Boolean
 
 /** Debug builds always use Google's test ad units, see [AdUnit.id]. */
 internal expect val isDebugAdBuild: Boolean
@@ -82,7 +89,7 @@ internal enum class RewardedOutcome {
     UNAVAILABLE,
 }
 
-/** What Google's consent SDK (UMP) last said. Stays `false`/`false` on desktop and web. */
+/** What Google's consent SDK (UMP) last said. Stays `false`/`false` on desktop; on the web AdSense asks itself. */
 object AdsConsent {
     private val _canRequestAds = MutableStateFlow(false)
     private val _privacyOptionsRequired = MutableStateFlow(false)

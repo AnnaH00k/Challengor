@@ -22,7 +22,7 @@ class AdFreeTest {
     @Test
     fun adFreeTurnsAdsOffAndOpensAdGates() {
         AdsConfig.mode = AdMode.PLACEHOLDER
-        assertTrue(rewardedAdsAvailable)
+        assertEquals(platformHasVideoAds, rewardedAdsAvailable, "the web has no video ads")
         assertEquals(AdMode.PLACEHOLDER, AdsConfig.activeMode)
 
         AdsConfig.setAdFree(true)
@@ -32,7 +32,7 @@ class AdFreeTest {
         assertEquals(AdMode.PLACEHOLDER, AdsConfig.mode, "the configured mode stays for when the subscription ends")
 
         AdsConfig.setAdFree(false)
-        assertTrue(rewardedAdsAvailable)
+        assertEquals(platformHasVideoAds, rewardedAdsAvailable, "the web has no video ads")
     }
 
     @Test

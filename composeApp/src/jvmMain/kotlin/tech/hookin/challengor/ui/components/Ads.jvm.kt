@@ -10,6 +10,8 @@ internal actual val platformAdMode: AdMode = AdMode.PLACEHOLDER
 
 internal actual val adPlatform: AdPlatform? = null
 
+internal actual val platformHasVideoAds: Boolean = true
+
 internal actual val isDebugAdBuild: Boolean = true
 
 @Composable

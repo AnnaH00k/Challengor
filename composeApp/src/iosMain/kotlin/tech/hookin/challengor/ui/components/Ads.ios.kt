@@ -16,6 +16,8 @@ internal actual val platformAdMode: AdMode = AdMode.REAL
 
 internal actual val adPlatform: AdPlatform? = AdPlatform.IOS
 
+internal actual val platformHasVideoAds: Boolean = true
+
 @OptIn(ExperimentalNativeApi::class)
 internal actual val isDebugAdBuild: Boolean = Platform.isDebugBinary
 

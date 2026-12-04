@@ -90,14 +90,24 @@ system). Start: `./gradlew :composeApp:run`. Wide windows get the navigation rai
 
 ## Web (`webMain`, `jsMain`, `wasmJsMain`)
 
-`main.kt` reads a shared challenge id from `#/challenge/<id>`. Storage = `localStorage`. No photos, no videos, no ads,
-no purchases, no notifications (`isWebPlatform` hides what browsers can't do). The built JS version is in `docs/app/`
+`main.kt` reads a shared challenge id from `#/challenge/<id>`. Storage = `localStorage`. No photos, no videos, no
+purchases, no notifications (`isWebPlatform` hides what browsers can't do). The built JS version is in `docs/app/`
 (GitHub Pages).
+
+**Ads** (`webMain/.../Ads.web.kt`): AdSense banners in the same spots as on the phones, one AdSense unit per
+`AdUnit` (`AdUnit.web`). Compose draws on a canvas, so each banner is a real `<ins class="adsbygoogle">` that
+`WebElementView` places over its slot. An unfilled slot folds away. On `localhost` the banners carry `data-adtest="on"`.
+AdSense has no video ads for websites (`platformHasVideoAds = false`): video gates let the action through and video
+offers are hidden. Consent in the EEA/UK/CH comes from Google's own message, set up in AdSense (Privacy & messaging).
+The same message rules Google Analytics on the whole site: `docs/consent.js` reads it through the TCF API (`__tcfapi`)
+and loads Analytics only with consent for Google (vendor 755), or where EU rules don't apply. Footer "Cookie settings"
+reopens it (`googlefc.showRevocationMessage`). Every page loads `adsbygoogle.js` for the message.
+Auto ads are off, so the landing page shows none.
 
 **Demo mode** (`app/?demo`, embedded by the landing page): `main.kt` sets `WebDemo.enabled`, `provideSettings()` then
 uses `sessionStorage` (a visitor's real `localStorage` data is never touched; each tab starts fresh), and
 `AppContainer.seedDemo()` (`data/DemoSeed.kt`) fills the empty store with the demo user "Charlotte" from `DemoData` before
-the first screen, so the app opens on Today.
+the first screen, so the app opens on Today. The demo shows no ads (`AdsConfig.mode = OFF`), so the landing page stays ad-free.
 
 ## Server (`server/`)
 
@@ -115,7 +125,7 @@ soft delete, `remoteKey` on photos).
 | Work timelapse (camera) | ✔ | ✔ | – | – |
 | Notifications | ✔ | ✔ (+ Live Activity) | – | – |
 | Focus: mute / pin | ✔ | hint | – | – |
-| Ads | AdMob | AdMob | placeholder | off |
+| Ads | AdMob | AdMob | placeholder | AdSense banners (no videos; none in the demo) |
 | Purchases (Play Billing / StoreKit 2) | ✔ | ✔ | – | – |
 | Backup export/import, Clockify import | ✔ | ✔ | ✔ | ✔ |
 | Drag and resize calendar events with a mouse | ✔ | ✔ | ✔ | ✔ |
