@@ -1,9 +1,11 @@
-// Feature story played by scrolling (wide screens). The phone's whole pose is a pure function of the story
-// progress p (0..1): eased keyframes for arrive → glow → 4 turns. p itself is smoothed toward the
-// scroll position each frame, so the phone never shakes. No randomness, no sin(scroll).
+// Hero and feature story (wide screens). The story starts at the top of the page, so the phone is in the hero.
+// On load the phone flies in and lands (by time, ARRIVE_MS); after that its pose is a pure function of the scroll
+// progress p (0..1): eased keyframes for 4 turns. p is smoothed toward the scroll position each frame, so the phone
+// never shakes. No randomness, no sin(scroll).
 // The pose drives the Three.js phone (js/phone3d.js) when WebGL works, otherwise the CSS phone.
 // Reduced motion: the phone stands still and the screens crossfade. Narrow screens: inline phones fly in.
 const NAMES = ["Today", "Calendar", "Tracker", "Journey", "Explore"];
+const ARRIVE_MS = 1700;
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const seg = (p, a, b) => clamp01((p - a) / (b - a));
@@ -39,6 +41,7 @@ export function initStory(reduced) {
     let gl = null; // the Three.js phone, once loaded
     let start = 0, end = 1, sw = 0, sh = 0;
     let ps = 0, last = 0, raf = 0, onScreen = false, shown = -1;
+    let arriveStart = 0; // set when the phone is ready; 0 = not started
 
     const docTop = (el) => el.getBoundingClientRect().top + scrollY;
     const progress = () => clamp01((scrollY - start) / (end - start));
@@ -46,12 +49,11 @@ export function initStory(reduced) {
     function measure() {
         const vh = innerHeight;
         const top = docTop(story);
-        start = top - 0.6 * vh;
+        start = 0;
         end = top + story.offsetHeight - 0.5 * vh;
         const P = (y) => (y - start) / (end - start);
         K = {
-            arrive: [0, P(top)],
-            light: [P(top), P(top + 0.28 * vh)],
+            head: [P(0.15 * vh), P(0.5 * vh)], // the label and dots appear once you start scrolling
             // Turn i is centred on the moment the top of step i+1 crosses the middle of the viewport.
             turns: steps.slice(1).map((s) => {
                 const b = docTop(s) - 0.5 * vh;
@@ -89,8 +91,9 @@ export function initStory(reduced) {
     function render(p) {
         let tx = 0, ty = 0, rz = 0, rx = 0, ry = 0, sc = 1;
 
-        // 1. Arrive: rise in from the lower right, turning, then fall onto the surface with one small bounce.
-        const a = seg(p, K.arrive[0], K.arrive[1]);
+        // 1. Arrive (on load, by time): rise in from the lower right, turning, then fall onto the surface with one
+        // small bounce. The screen already shows Today, so it is never black.
+        const a = arriveStart ? clamp01((performance.now() - arriveStart) / ARRIVE_MS) : 0;
         const fly = easeOutCubic(seg(a, 0, 0.62));
         const fall = seg(a, 0.62, 1);
         const lift = 0.1 * sh;
@@ -102,8 +105,8 @@ export function initStory(reduced) {
         rz = 32 * spin; ry = -55 * spin; rx = 18 * spin;
         const land = clamp01(1 - Math.abs(ty) / (0.3 * sh)) * clamp01(1 - tx / (0.4 * sw));
 
-        // 2. Landing glow. The screen already shows Today while the phone flies in, so it is never black.
-        const l = seg(p, K.light[0], K.light[1]);
+        // 2. Landing glow: a flash as it lands, then a soft steady glow.
+        const l = seg(a, 0.6, 1);
         const darkO = 0;
         const glowO = l < 0.5 ? bell(l) : Math.max(bell(l), 0.25);
 
@@ -130,7 +133,7 @@ export function initStory(reduced) {
         shadow.style.transform = "translateX(" + (tx * 0.5).toFixed(1) + "px) scale(" + (0.3 + 0.7 * land).toFixed(3) + ")";
         shadow.style.opacity = land.toFixed(3);
         sheen.style.opacity = ((1 - darkO) * land * 0.9).toFixed(3);
-        head.style.opacity = seg(l, 0, 0.6).toFixed(3);
+        head.style.opacity = seg(p, K.head[0], K.head[1]).toFixed(3);
         showIndex(idx);
     }
 
@@ -144,7 +147,8 @@ export function initStory(reduced) {
         ps = Math.abs(p - ps) > 0.2 ? p : ps + (p - ps) * k;
         if (Math.abs(p - ps) < 1e-5) ps = p;
         render(ps);
-        if (onScreen && ps !== p) raf = requestAnimationFrame(tick);
+        const arriving = arriveStart && performance.now() - arriveStart < ARRIVE_MS;
+        if (onScreen && (ps !== p || arriving)) raf = requestAnimationFrame(tick);
     }
 
     function kick() {
@@ -176,9 +180,19 @@ export function initStory(reduced) {
                 gl = phone;
                 stage.classList.add("gl");
                 clearMotion();
-                redraw();
+                startArrival();
             })
-            .catch((e) => console.warn("3D phone unavailable, using the CSS phone", e));
+            .catch((e) => {
+                console.warn("3D phone unavailable, using the CSS phone", e);
+                startArrival();
+            });
+    }
+
+    function startArrival() {
+        if (arriveStart) return;
+        arriveStart = performance.now();
+        redraw();
+        kick();
     }
 
     function setMode() {
