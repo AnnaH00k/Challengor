@@ -3,15 +3,9 @@
 package tech.hookin.challengor.ui.screens.calendar
 
 import tech.hookin.challengor.ui.theme.PlainBackdrop
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -67,6 +61,7 @@ import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.components.AdFormat
 import tech.hookin.challengor.ui.components.AdPlacement
 import tech.hookin.challengor.ui.components.AdSlot
+import tech.hookin.challengor.ui.components.TopBarSwitch
 import tech.hookin.challengor.ui.screens.today.LocalFocusLauncher
 import tech.hookin.challengor.ui.navigation.ScreenshotRoute
 import tech.hookin.challengor.ui.screens.today.tracker.EntrySheet
@@ -120,44 +115,10 @@ fun CalendarScreen(
     }
 }
 
-/**
- * A small three-way switch for the top bar: 32dp tall, short labels, the selected one filled.
- * Kept small so the calendar below gets most of the screen.
- */
+/** The Calendar · Tracker · Reports switch in the dashboard's top bar. Kept small so the calendar gets the room. */
 @Composable
-fun CalendarModeSwitch(selected: CalendarTabMode, onSelect: (CalendarTabMode) -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    val shape = RoundedCornerShape(percent = 50)
-    Row(
-        modifier = modifier
-            .height(32.dp)
-            .clip(shape)
-            .border(1.dp, colors.outline, shape)
-            .selectableGroup(),
-    ) {
-        CalendarTabMode.entries.forEachIndexed { index, entry ->
-            val active = entry == selected
-            if (index > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(colors.outline))
-            Box(
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .background(if (active) colors.primary else colors.background)
-                    .selectable(selected = active, role = Role.Tab, onClick = { onSelect(entry) })
-                    .padding(horizontal = 10.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    entry.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (active) colors.onPrimary else colors.onBackground,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-        }
-    }
-}
+fun CalendarModeSwitch(selected: CalendarTabMode, onSelect: (CalendarTabMode) -> Unit, modifier: Modifier = Modifier) =
+    TopBarSwitch(CalendarTabMode.entries, selected, { it.label }, onSelect, modifier)
 
 /**
  * The calendar view: the user's events in a day, week or month view, with each day's challenge tasks as

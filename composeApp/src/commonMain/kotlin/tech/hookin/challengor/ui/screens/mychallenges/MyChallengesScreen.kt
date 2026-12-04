@@ -4,12 +4,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,9 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.adamglin.PhosphorIcons
-import com.adamglin.phosphoricons.Regular
-import com.adamglin.phosphoricons.regular.ChartBar
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import tech.hookin.challengor.ui.components.ChallengeCard
 import tech.hookin.challengor.ui.components.AdFormat
@@ -38,7 +31,6 @@ fun MyChallengesScreen(
     onOpenChallenge: (String) -> Unit,
     onCreate: () -> Unit,
     onExplore: () -> Unit,
-    onOpenTimeStats: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf(Filter.ACTIVE) }
@@ -50,14 +42,6 @@ fun MyChallengesScreen(
     }
 
     ContentList {
-        if (state.hasTimeStats) {
-            item {
-                OutlinedButton(onClick = onOpenTimeStats, modifier = Modifier.fillMaxWidth()) {
-                    Icon(PhosphorIcons.Regular.ChartBar, contentDescription = null)
-                    Text("Time statistics of all challenges", modifier = Modifier.padding(start = 8.dp))
-                }
-            }
-        }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                 // The tracking tab only appears for people who have tracking-only projects.

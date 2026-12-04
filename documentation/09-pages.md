@@ -123,10 +123,12 @@ emulator for the website, the iPad and iPhone shots in the simulators.
 - **Composable**: `ui/screens/explore/ExploreHub.kt` with three segments (`ExploreSegment`): Challenges
   (`ExploreScreen`, `ExploreViewModel`), Mine (`mychallenges/MyChallengesScreen`, `MyChallengesViewModel`), People
   (`people/PeopleScreen`, `PeopleViewModel`). All read `Queries.kt` (`searchChallenges`, `topicCounts`).
-- **Shows**: public challenges with search, topics and sorting; your own challenges (running, upcoming, done,
-  created); the people on this device and the sample creators.
-- **Leads to**: `ChallengeRoute`, `UserRoute`, `CreateChallengeRoute`, `SupportRoute` (why there is no social part yet),
-  `TimeStatsRoute`.
+  The segment switch is the small `TopBarSwitch` (`ui/components/TopBarSwitch.kt`) in the dashboard's top bar, like
+  the Calendar tab's.
+- **Shows**: public challenges under one quiet header: a search field with a sort menu (Newest, Most joined, A–Z),
+  one row of topic chips, and a result count only while searching or filtering by topic. Mine shows your own
+  challenges (running, finished, created, time tracking); People the people on this device and the sample creators.
+- **Leads to**: `ChallengeRoute`, `UserRoute`, `CreateChallengeRoute`, `SupportRoute` (why there is no social part yet).
 - **Screenshots**: [web](../store-screenshots/web/premium/11-explore.png).
 
 ### Profile tab

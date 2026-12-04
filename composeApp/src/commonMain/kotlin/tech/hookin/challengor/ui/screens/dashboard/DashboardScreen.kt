@@ -70,6 +70,7 @@ import tech.hookin.challengor.ui.navigation.AppLinks
 import tech.hookin.challengor.ui.navigation.DemoLaunch
 import tech.hookin.challengor.ui.navigation.ScreenshotRoute
 import tech.hookin.challengor.ui.screens.calendar.CalendarModeSwitch
+import tech.hookin.challengor.ui.components.TopBarSwitch
 import tech.hookin.challengor.ui.screens.calendar.CalendarScreen
 import tech.hookin.challengor.ui.screens.calendar.initialCalendarTabMode
 import tech.hookin.challengor.ui.screens.explore.ExploreHub
@@ -211,6 +212,7 @@ fun DashboardScreen(
             // On the dashboard the day navigation sits above Today's column instead.
             val todayTab = section == DashboardSection.TODAY && !onOverview
             val calendarTab = section == DashboardSection.CALENDAR && !onOverview
+            val exploreTab = section == DashboardSection.EXPLORE
             DashboardTopBar(
                 title = if (onOverview) OVERVIEW_LABEL else section.label,
                 onLogoClick = {
@@ -224,6 +226,9 @@ fun DashboardScreen(
                     // A small switch here instead of a row above the calendar, so the grid gets the room.
                     calendarTab -> {
                         { CalendarModeSwitch(selected = calendarMode, onSelect = { calendarMode = it }) }
+                    }
+                    exploreTab -> {
+                        { TopBarSwitch(ExploreSegment.entries, exploreSegment, { it.label }, { exploreSegment = it }) }
                     }
                     else -> null
                 },
@@ -332,7 +337,6 @@ fun DashboardScreen(
                         onOpenUser = onOpenUser,
                         onCreate = onCreate,
                         onOpenSupport = onOpenSupport,
-                        onOpenTimeStats = onOpenTimeStats,
                     )
 
                     DashboardSection.PROFILE -> ProfileScreen(
