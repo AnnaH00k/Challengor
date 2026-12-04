@@ -28,7 +28,7 @@
 
 <header class="site-header">
     <div class="wrap">
-        <a class="brand" href="./"><img src="img/logo.png" alt="" width="34" height="34">Challengor</a>
+        <a class="brand" href="./"><span class="mark" aria-hidden="true"><img src="img/logo-stamp.png" alt="" width="34" height="34"><img class="stamp" id="mark-fill" src="img/logo-stamp.png" alt="" width="34" height="34"></span>Challengor</a>
         <nav class="nav" aria-label="Main">
             <a class="hide-sm" href="#features">Features</a>
             <a class="hide-sm" href="#try">Try it</a>
@@ -41,6 +41,7 @@
 
 <main id="main">
 
+<div class="portal" id="portal">
 <section class="lp-hero">
     <div class="wrap">
         <div class="lp-hero-text">
@@ -72,6 +73,7 @@
         </div>
     </div>
 </section>
+</div>
 
 <section class="story" id="features" aria-label="Features">
     <div class="wrap story-grid" id="story">
@@ -214,7 +216,7 @@
             <div class="tphone">
                 <div class="tscreen" id="demo-screen">
                     <img class="tposter" src="img/01-today.jpg" srcset="img/01-today.jpg 1x, img/hd/01-today.jpg 2x" alt="The Today screen of the demo, before it starts" loading="lazy" width="506" height="1012">
-                    <p class="tloading" id="demo-loading" hidden>Loading the app…</p>
+                    <div class="tloading" id="demo-loading" hidden><img class="stamp stamp-load" src="img/logo-stamp.png" alt="" width="96" height="96"><p>Loading the app…</p></div>
                 </div>
             </div>
         </div>
@@ -392,7 +394,7 @@
 
 <section class="cta">
     <div class="wrap">
-        <img src="img/logo.png" alt="" width="88" height="88" loading="lazy">
+        <span class="cta-mark" id="cta-mark" aria-hidden="true"><img class="stamp" src="img/logo-stamp.png" alt="" width="88" height="88"></span>
         <h2>Ready for your next challenge?</h2>
         <p class="section-lead" style="margin-left:auto;margin-right:auto">Free on Android and iPhone, or right now in your browser.</p>
         <div class="buttons" id="store-buttons-bottom">
