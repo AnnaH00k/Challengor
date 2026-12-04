@@ -161,11 +161,14 @@ export async function createPortalC(depth, { box, hero, portal, loadProgress, re
         shown = reduced ? 1 : Math.min(target, shown + dt / 1.1);
         if (fs > 0.05) over = false; // no spinning by mouse once the fly-through has begun
         if (shown < 1 || over) {
-            zVel += (7 - zVel) * Math.min(1, dt * 3);
+            // Loading turns fast; the mouse only makes it turn slowly (about one turn every 3.5 s).
+            const speed = shown < 1 ? 7 : 1.8;
+            zVel += (speed - zVel) * Math.min(1, dt * (shown < 1 ? 3 : 1.5));
             zAng += zVel * dt;
         } else if (zVel > 0) {
             const rest = (TAU - (zAng % TAU)) % TAU;
-            zVel = Math.min(zVel * (1 - dt * 1.1), rest * 2.4 + 0.25);
+            // Slow down, but never stall before the logo pose: keep a little speed until close, then ease in.
+            zVel = Math.min(Math.max(zVel * (1 - dt * 1.1), 1.2), rest * 2.4 + 0.25);
             let step = zVel * dt;
             if (step >= rest) { step = rest; if (zVel < 1.2) zVel = 0; }
             zAng += step;
