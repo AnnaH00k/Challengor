@@ -228,28 +228,42 @@ section[id] { scroll-margin-top: 64px; }
 .js.motion .cta-mark.in img { animation: stamp-once 1.6s cubic-bezier(.3, .1, .2, 1) both; }
 @keyframes stamp-once { from { --a: 0deg; transform: rotate(-360deg); } to { --a: 360deg; transform: none; } }
 
-/* ---------- Screenshot carousel (narrow screens) ---------- */
-.screens { display: none; padding: 48px 0 40px; }
+/* ---------- And much more: the feature list and the gallery ----------
+   Default: the list, then a swipe row of six screens. With .more-on (js/gallery3d.js: wide and tall screens,
+   motion allowed, WebGL) the section is pinned for two screens of scrolling, the screens float in the 3D scene
+   to the right of the text, and the figcaptions are placed under them. */
+.more { padding: 72px 0; }
+.flist { list-style: none; padding: 0; margin: 28px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 20px 28px; }
+.flist li { display: grid; grid-template-columns: 28px 1fr; gap: 0 14px; min-width: 0; }
+.flist .ficon { width: 28px; height: 28px; margin: 1px 0 0; }
+.flist h3 { font-size: 17px; margin: 0 0 3px; }
+.flist p { margin: 0; color: var(--muted); font-size: 14.5px; }
+.ficon { width: 30px; height: 30px; margin-bottom: 10px; fill: none; stroke: var(--sage); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.more-stage { display: none; }
+
 .carousel {
-    display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory;
-    padding: 8px 20px 18px; scroll-padding: 0 20px; -webkit-overflow-scrolling: touch; scrollbar-width: thin;
+    display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; margin-top: 36px;
+    padding: 8px max(20px, calc((100vw - var(--max)) / 2 + 20px)) 18px; scroll-padding: 0 20px;
+    -webkit-overflow-scrolling: touch; scrollbar-width: thin;
 }
-.carousel figure { margin: 0; flex: 0 0 62%; max-width: 240px; scroll-snap-align: start; text-align: center; }
+.carousel figure { margin: 0; flex: 0 0 62%; max-width: 240px; scroll-snap-align: start; }
 .carousel img {
     width: 100%; height: auto; aspect-ratio: 1 / 2; object-fit: contain; background: var(--app-bg);
     border-radius: 22px; border: 4px solid #1b2714; box-shadow: 0 14px 34px rgba(0, 0, 0, .5);
 }
-.carousel figcaption { color: var(--muted); font-size: 14px; margin-top: 10px; }
+.carousel figcaption { color: var(--muted); font-size: 14px; line-height: 1.45; margin-top: 12px; }
+.carousel figcaption strong { display: block; color: var(--text); font-size: 15px; margin-bottom: 2px; }
 
-/* ---------- Feature grid ---------- */
-.fgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 32px; }
-.fcard { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; min-width: 0; }
-.fcard h3 { font-size: 19px; margin: 0 0 6px; }
-.fcard p { margin: 0; color: var(--muted); font-size: 15px; }
-.fcard.big { display: flex; gap: 18px; align-items: center; }
-.mini-phone { flex: 0 0 104px; border-radius: 16px; overflow: hidden; border: 4px solid #1b2714; box-shadow: 0 12px 30px rgba(0, 0, 0, .5), 0 0 0 1px var(--line); }
-.mini-phone img { width: 100%; height: auto; aspect-ratio: 1 / 2; }
-.ficon { width: 30px; height: 30px; margin-bottom: 10px; fill: none; stroke: var(--sage); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.more-on .more { height: 300vh; padding: 0; }
+.more-on .more-pin { position: sticky; top: 64px; height: calc(100vh - 64px); overflow: hidden; }
+.more-on .more-grid { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; }
+.more-on .more-stage { display: block; height: 100%; position: relative; }
+/* A soft edge where the screens are cut off (over the 3D canvas only, never over text). */
+.more-on .more-stage::before { content: ""; position: absolute; left: -1px; top: 0; bottom: 0; width: 72px; background: linear-gradient(90deg, var(--bg), transparent); }
+.more-on .gallery { position: absolute; inset: 0; display: block; margin: 0; padding: 0; overflow: visible; pointer-events: none; }
+.more-on .gallery figure { position: absolute; left: 0; top: 0; max-width: none; opacity: 0; will-change: transform, opacity; }
+.more-on .gallery img { display: none; }
+.more-on .gallery figcaption { margin: 0; text-align: center; font-size: 13.5px; }
 
 /* ---------- A fair deal: privacy, the two plans, what support builds ---------- */
 .deal-head { font-size: 22px; margin: 48px 0 6px; }
@@ -281,7 +295,6 @@ section[id] { scroll-margin-top: 64px; }
 
 /* ---------- Medium screens ---------- */
 @media (max-width: 1080px) {
-    .fgrid { grid-template-columns: 1fr 1fr; }
     .trust { grid-template-columns: 1fr 1fr; }
     .deal-plans { grid-template-columns: 1fr; max-width: 640px; }
 }
@@ -306,11 +319,10 @@ section[id] { scroll-margin-top: 64px; }
     .js.motion .step-shot.in { opacity: 1; transform: none; }
     .try-grid { grid-template-columns: 1fr; gap: 32px; }
     .tphone { width: min(280px, 78vw); }
-    .screens { display: block; }
-    .fgrid { grid-template-columns: 1fr; gap: 10px; }
-    .fcard { padding: 16px 18px; }
-    .mini-phone { flex-basis: 84px; }
     .section-lead { margin-bottom: 28px; font-size: 17px; }
+    .more { padding: 48px 0; }
+    .flist { grid-template-columns: 1fr; gap: 16px; }
+    .carousel { margin-top: 28px; }
     .trust { grid-template-columns: 1fr; gap: 10px; }
     .trust li { display: grid; grid-template-columns: 30px 1fr; gap: 0 14px; padding: 16px 18px; }
     .trust .ficon { grid-row: span 2; margin: 0; }

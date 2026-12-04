@@ -28,7 +28,17 @@ import("./depth3d.js")
         loadProgress: () => loaded / loads.length,
         reduced,
     }))
-    .then(() => root.classList.add("gl-c"))
+    .then(() => {
+        root.classList.add("gl-c");
+        // "Built for the long run": the floating screens. Without them the gallery stays a swipe row.
+        import("./gallery3d.js").then((m) => m.createGallery(depth, {
+            section: document.getElementById("more"),
+            pin: document.querySelector(".more-pin"),
+            stage: document.getElementById("more-stage"),
+            figures: [...document.querySelectorAll("#gallery figure")],
+            reduced,
+        })).catch((e) => console.warn("3D gallery unavailable", e));
+    })
     .catch((e) => {
         console.warn("3D hero unavailable", e);
         if (!depth) initParticles(reduced);

@@ -20,6 +20,7 @@ export function initDepth(reduced) {
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setClearColor(0x000000, 0);
+    renderer.localClippingEnabled = true; // the gallery (js/gallery3d.js) cuts its screens off at the text column
     document.body.prepend(canvas);
 
     const scene = new THREE.Scene();
@@ -137,5 +138,11 @@ export function initDepth(reduced) {
         onFrame(f) { hooks.push(f); request(); },
         // f: 0 (in front of the C) .. 1 (through it); x, y: the C's centre on the glass.
         setFly(f, x, y) { fly = f; aimX = x; aimY = y; },
+        // Where the glass is now (after the fly-through it lies deeper), and the head offset. Objects that must
+        // line up with the page are placed relative to this.
+        glass() {
+            const lat = smooth(clamp01(fly / 0.45));
+            return { x: aimX * lat, y: aimY * lat, z: -FLY * fly, hx: mx * 1.7, hy: -my * 1.1, D };
+        },
     };
 }
