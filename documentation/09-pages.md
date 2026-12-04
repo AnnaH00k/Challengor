@@ -163,11 +163,16 @@ emulator for the website, the iPad and iPhone shots in the simulators.
 ## CreateChallengeRoute and EditChallengeRoute
 
 - **Parameters**: none / `id` of the challenge to edit.
-- **Composable**: `ui/screens/create/CreateChallengeScreen.kt`. **ViewModel**: `CreateChallengeViewModel`
+- **Composable**: `ui/screens/create/CreateChallengeScreen.kt`, one file per step (`BasicsSection`, `TypeSection`,
+  `TimingSection`, `TasksSection` + `TaskCard`, `ExtrasSection`; shared parts in `FormSection.kt`, pure helpers in
+  `CreateForm.kt`). **ViewModel**: `CreateChallengeViewModel`
   (`editChallengeId` for editing); rules in `domain/ChallengeDraft.kt` and `domain/RecurrenceDraft.kt`.
-- **Shows**: the challenge form: title, description, topics, visibility, timing (relative / fixed / ongoing), daily
-  repeat or day plan, tasks (checkbox, amount, timed, recurrence, "may count own time" with the user's own choice of
-  sources), diary and photo switches, tracking-only. "Use existing tasks" opens `CountedFromSheet`: everything ticked
+- **Shows**: the challenge form as one page of boxed, numbered steps, each with its own look: (1) title,
+  description, topics as removable chips plus suggested known topics; (2) kind as three tiles (every day / day plan
+  / time tracking); (3) when it runs as a segmented choice with a summary line ("No end" is off for day plans);
+  (4) tasks, each in its own box with move up/down, remove, a tick · amount · time choice, repeat rule and
+  counted time; day plans add a tinted box of repeating tasks and a day picker; (5) diary switches (not for
+  tracking-only); (6) who can find it. Save and the error stay in a bar at the bottom. "Use existing tasks" opens `CountedFromSheet`: everything ticked
   (whole challenges or single tasks) fills **one** new timed task. The sheet first lists tasks with time in the last
   30 days (plus what is chosen); "Show all challenges" or searching loads the rest. Save stays at the bottom. Old linked tasks still show and save, but the form
   no longer makes new ones.

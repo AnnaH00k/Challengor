@@ -62,7 +62,7 @@ class UseExistingTasksTest {
 
     @Test
     fun changingTheChoiceOfATaskTurnsCountedTimeOn() {
-        viewModel.setTaskTimed(null, 0, true)
+        viewModel.setTaskKind(null, 0, TaskKind.TIME)
         val sources = CountedSources(challengeIds = setOf(business.id))
         viewModel.setTaskCountedFrom(null, 0, sources)
         assertTrue(formTasks.single().ownSources)

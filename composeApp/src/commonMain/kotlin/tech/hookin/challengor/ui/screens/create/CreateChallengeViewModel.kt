@@ -14,6 +14,7 @@ import tech.hookin.challengor.data.challenge
 import tech.hookin.challengor.data.countedSourcesOf
 import tech.hookin.challengor.data.participantCount
 import tech.hookin.challengor.data.tasksOf
+import tech.hookin.challengor.data.topicCounts
 import tech.hookin.challengor.domain.ChallengeDraft
 import tech.hookin.challengor.domain.RecurrenceDraft
 import tech.hookin.challengor.domain.TaskDraft
@@ -46,7 +47,12 @@ data class CreateChallengeUiState(
     val participantCount: Int = 0,
     /** The user takes part in other challenges whose time could count here ("Use existing tasks"). */
     val hasCountedOptions: Boolean = false,
+    /** Topics of public challenges, most used first, to suggest while typing. */
+    val knownTopics: List<String> = emptyList(),
 ) {
+    /** Known topics to offer as chips for what is typed so far. */
+    val topicSuggestions: List<String> get() = suggestedTopics(knownTopics, draft.topicsInput)
+
     val isEditing: Boolean get() = editingId != null
 
     /** Number of days to edit, or 0 while the timing is invalid. */
@@ -84,6 +90,8 @@ class CreateChallengeViewModel(
     fun setTitle(value: String) = updateDraft { copy(title = value) }
     fun setDescription(value: String) = updateDraft { copy(description = value) }
     fun setTopics(value: String) = updateDraft { copy(topicsInput = value) }
+    fun addTopic(topic: String) = updateDraft { copy(topicsInput = withTopic(topicsInput, topic)) }
+    fun removeTopic(topic: String) = updateDraft { copy(topicsInput = withoutTopic(topicsInput, topic)) }
     fun setVisibility(value: Visibility) = updateDraft { copy(visibility = value) }
 
     fun setNotesEnabled(enabled: Boolean) = updateDraft { copy(notesEnabled = enabled) }
@@ -96,7 +104,10 @@ class CreateChallengeViewModel(
         // A day plan keeps the repeating tasks typed so far, but no empty placeholder rows.
         if (mode == ScheduleMode.DAY_PLAN) tasks = tasks + (null to tasks[null].orEmpty().filter { it.title.isNotBlank() })
         if (tasks[key].isNullOrEmpty()) tasks = tasks + (key to listOf(TaskDraft()))
-        state.copy(draft = state.draft.copy(scheduleMode = mode, tasks = tasks), selectedDay = 0, error = null)
+        // A day plan needs a known number of days, so it can't run without an end.
+        val kind = if (mode == ScheduleMode.DAY_PLAN && state.timingKind == TimingKind.ONGOING) TimingKind.RELATIVE else state.timingKind
+        state.copy(draft = state.draft.copy(scheduleMode = mode, tasks = tasks), timingKind = kind, selectedDay = 0, error = null)
+            .withTiming()
     }
 
     /**
@@ -167,11 +178,15 @@ class CreateChallengeViewModel(
 
     fun setTaskTitle(key: Int?, index: Int, title: String) = editTask(key, index) { copy(title = title) }
 
-    /** A measured task has a daily amount target (e.g. 1000 words) instead of a checkbox. */
-    fun setTaskMeasured(key: Int?, index: Int, measured: Boolean) = editTask(key, index) { copy(measured = measured, timed = false) }
+    /** What the task asks for each day: a tick, an amount (e.g. 1000 words) or time in minutes. */
+    fun setTaskKind(key: Int?, index: Int, kind: TaskKind) = editTask(key, index) { withKind(kind) }
 
-    /** A timed task has a daily target in minutes and is tracked with a timer. */
-    fun setTaskTimed(key: Int?, index: Int, timed: Boolean) = editTask(key, index) { copy(measured = timed, timed = timed) }
+    /** Moves a task [delta] places up (negative) or down within its own list; not past either end. */
+    fun moveTaskBy(key: Int?, index: Int, delta: Int) = editTasks(key) { tasks ->
+        val to = index + delta
+        if (index !in tasks.indices || to !in tasks.indices) tasks
+        else tasks.toMutableList().apply { add(to, removeAt(index)) }
+    }
 
     /** A timed task can let each participant choose their own challenges whose time counts for it. */
     fun setTaskOwnSources(key: Int?, index: Int, on: Boolean) = editTask(key, index) { copy(ownSources = on) }
@@ -236,6 +251,7 @@ class CreateChallengeViewModel(
             draft = ChallengeDraft(tasks = mapOf(null to listOf(TaskDraft()))),
             fixedStart = today,
             fixedEnd = today.plus(DEFAULT_FIXED_DAYS - 1, DateTimeUnit.DAY),
+            knownTopics = state.topicCounts().map { it.topic },
             hasCountedOptions = state.participations.any {
                 it.userId == userId && !it.left && it.challengeId != editChallengeId && state.challenge(it.challengeId)?.personal == false
             },
