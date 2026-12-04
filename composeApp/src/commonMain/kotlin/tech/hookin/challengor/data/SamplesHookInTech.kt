@@ -13,7 +13,7 @@ internal fun hookInTechSamples(advent: Timing): List<Sample> = listOf(
             "24 minutes of code every day until Christmas. Small commits, one each day, all through advent.",
             "coding, advent",
             advent,
-            timed("Code", 24),
+            timed("Code", 24, ownSources = true),
         ),
     ),
     Sample(
@@ -23,7 +23,7 @@ internal fun hookInTechSamples(advent: Timing): List<Sample> = listOf(
             "Code for at least an hour every day for 100 days and share what you built. Consistency beats talent.",
             "coding, learning",
             100,
-            timed("Code", 60),
+            timed("Code", 60, ownSources = true),
             task("Share what you built today"),
         ),
     ),

@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -24,7 +22,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -32,7 +29,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -67,7 +63,11 @@ import tech.hookin.challengor.ui.components.ChoiceCard
 import tech.hookin.challengor.ui.components.ContentList
 import tech.hookin.challengor.ui.components.ErrorText
 import tech.hookin.challengor.ui.components.RepeatPicker
-import tech.hookin.challengor.ui.components.SearchField
+import tech.hookin.challengor.model.CountedSources
+import tech.hookin.challengor.ui.screens.challenge.CountedFromRow
+import tech.hookin.challengor.ui.screens.challenge.CountedFromSheet
+import tech.hookin.challengor.ui.screens.challenge.CountedOption
+import tech.hookin.challengor.ui.screens.challenge.CountedTask
 import tech.hookin.challengor.ui.components.SectionTitle
 import tech.hookin.challengor.ui.components.SwitchCard
 import tech.hookin.challengor.ui.components.TopicTag
@@ -327,13 +327,14 @@ private fun RepeatingTaskEditor(
                 index = index,
                 task = task,
                 viewModel = viewModel,
+                countedOptions = state.countedOptions,
                 repeating = true,
                 move = TaskMove("Only on day ${state.selectedDay + 1}") { viewModel.moveTask(index, toRepeating = false) },
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AddTaskButton("Add repeating task") { viewModel.addTask(null) }
-            UseExistingTaskButton(state) { viewModel.addExistingTask(null, it) }
+            UseExistingTaskButton(state) { viewModel.addExistingTasks(null, it) }
         }
     }
 }
@@ -362,6 +363,7 @@ private fun TaskEditor(
                 index = index,
                 task = task,
                 viewModel = viewModel,
+                countedOptions = state.countedOptions,
                 repeating = !dayPlan && !state.draft.trackingOnly,
                 plain = state.draft.trackingOnly,
                 // A day's to-do can become a repeating task of the plan.
@@ -370,7 +372,7 @@ private fun TaskEditor(
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AddTaskButton("Add task") { viewModel.addTask(key) }
-            if (!state.draft.trackingOnly) UseExistingTaskButton(state) { viewModel.addExistingTask(key, it) }
+            if (!state.draft.trackingOnly) UseExistingTaskButton(state) { viewModel.addExistingTasks(key, it) }
             if (dayPlan && state.selectedDay > 0) {
                 OutlinedButton(onClick = viewModel::copyPreviousDay) {
                     Icon(PhosphorIcons.Regular.Copy, contentDescription = null)
@@ -405,63 +407,44 @@ private fun AddTaskButton(label: String, onClick: () -> Unit) {
 }
 
 /**
- * Opens a list of the tasks of the user's other challenges; the one tapped is used here too, sharing
- * its tracked time. Hidden while there is nothing to pick.
+ * Opens a choice of the user's other challenges and tasks; all that are ticked fill ONE new timed task,
+ * their tracked time added up. Hidden while there is nothing to pick.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun UseExistingTaskButton(state: CreateChallengeUiState, onPick: (taskId: String) -> Unit) {
-    val groups = state.pickableTasks
-    if (groups.isEmpty()) return
+private fun UseExistingTaskButton(state: CreateChallengeUiState, onPick: (sources: CountedSources) -> Unit) {
+    if (state.countedOptions.isEmpty()) return
     var open by remember { mutableStateOf(false) }
     OutlinedButton(onClick = { open = true }) {
         Icon(PhosphorIcons.Regular.LinkSimple, contentDescription = null)
-        Text("Use existing task", modifier = Modifier.padding(start = 6.dp))
+        Text("Use existing tasks", modifier = Modifier.padding(start = 6.dp))
     }
-    if (!open) return
-    var query by remember { mutableStateOf("") }
-    val shown = groups.matching(query)
-    ModalBottomSheet(
-        onDismissRequest = { open = false },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
-        // Title and search stay on top while the list scrolls.
-        Column(
-            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text("Use existing task", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(
-                "Time you track on it counts in both challenges.",
-                style = MaterialTheme.typography.bodySmall,
-            )
-            SearchField(query = query, onQueryChange = { query = it }, placeholder = "Search tasks or challenges")
-        }
-        Column(
-            modifier = Modifier
-                .padding(start = 24.dp, end = 24.dp, bottom = 32.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (shown.isEmpty()) {
-                Text("No task matches \"${query.trim()}\".", style = MaterialTheme.typography.bodyMedium)
-            }
-            shown.forEach { group ->
-                Text(group.challengeTitle, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-                group.tasks.forEach { task ->
-                    TextButton(
-                        onClick = {
-                            onPick(task.id)
-                            open = false
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(task.title, modifier = Modifier.fillMaxWidth())
-                    }
-                }
-            }
-        }
+    if (open) {
+        CountedFromSheet(
+            task = CountedTask(taskId = "", title = "", sources = CountedSources()),
+            options = state.countedOptions,
+            onSave = { _, sources -> onPick(sources) },
+            onDismiss = { open = false },
+            title = "Count time from",
+            saveLabel = "Add as one task",
+        )
+    }
+}
+
+/** For a timed task that counts the user's own time: what is chosen, opening the same choice to change it. */
+@Composable
+private fun CountedFromChoice(task: TaskDraft, options: List<CountedOption>, onChange: (CountedSources) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    CountedFromRow(
+        task = CountedTask(taskId = "", title = "Your time from", sources = task.countedFrom),
+        onClick = { open = true },
+    )
+    if (open) {
+        CountedFromSheet(
+            task = CountedTask(taskId = "", title = task.title.ifBlank { "this task" }, sources = task.countedFrom),
+            options = options,
+            onSave = { _, sources -> onChange(sources) },
+            onDismiss = { open = false },
+        )
     }
 }
 
@@ -479,6 +462,8 @@ private fun TaskDraftEditor(
     index: Int,
     task: TaskDraft,
     viewModel: CreateChallengeViewModel,
+    /** The user's other challenges, for a task that counts their own time. */
+    countedOptions: List<CountedOption>,
     repeating: Boolean,
     move: TaskMove? = null,
     /** Just a title: tasks of a tracking-only project have no target. */
@@ -570,6 +555,9 @@ private fun TaskDraftEditor(
                         modifier = Modifier.weight(1f),
                     )
                     Switch(checked = task.ownSources, onCheckedChange = { viewModel.setTaskOwnSources(key, index, it) })
+                }
+                if (task.ownSources && countedOptions.isNotEmpty()) {
+                    CountedFromChoice(task, countedOptions) { viewModel.setTaskCountedFrom(key, index, it) }
                 }
             }
         } else if (task.measured) {

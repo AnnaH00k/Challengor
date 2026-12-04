@@ -4,6 +4,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import tech.hookin.challengor.domain.ChallengeDraft
+import tech.hookin.challengor.domain.TaskDraft
 import tech.hookin.challengor.domain.DateWindow
 import tech.hookin.challengor.domain.Earnings
 import tech.hookin.challengor.domain.ONGOING_END
@@ -70,8 +71,19 @@ class ChallengeRepository(
             }
         }
         store.update { it.copy(challenges = it.challenges + challenge, tasks = it.tasks + tasks) }
-        join(challenge.id, creatorId)
+        val participation = join(challenge.id, creatorId)
+        // The creator's own choice of what counts for a task, picked in the form.
+        if (participation != null) saveCountedChoices(participation.id, tasks.zip(draft.cleanTasks.values.flatten()))
         return challenge
+    }
+
+    /** Saves the form's [TaskDraft.countedFrom] of each (saved task, draft) pair that differs from the stored choice. */
+    private fun saveCountedChoices(participationId: String, pairs: List<Pair<TaskTemplate, TaskDraft>>) {
+        pairs.forEach { (task, draft) ->
+            val participation = store.current.participations.find { it.id == participationId } ?: return
+            val sources = draft.savedCountedFrom
+            if (store.current.countedSourcesOf(participation, task.id) != sources) setCountedFrom(participationId, task.id, sources)
+        }
     }
 
     /**
@@ -98,6 +110,7 @@ class ChallengeRepository(
             updatedAt = now,
         )
 
+        var savedPairs: List<Pair<TaskTemplate, TaskDraft>> = emptyList()
         store.update { state ->
             val existing = state.tasksOf(challengeId).associateBy { it.id }
             val reused = mutableSetOf<String>()
@@ -120,6 +133,7 @@ class ChallengeRepository(
                     )
                 }
             }
+            savedPairs = saved.zip(draft.cleanTasks.values.flatten())
             val removed = existing.values.filter { it.id !in reused }.map { it.copy(deleted = true, updatedAt = now) }
             val changedTaskIds = (saved + removed).mapTo(HashSet()) { it.id }
 
@@ -135,6 +149,7 @@ class ChallengeRepository(
                 // A task that stops (or starts again) counting the participants' own choices follows them.
                 .fold(changed) { acc, p -> acc.withLinkedTime(p, now).withCountedTime(p, p.countedFrom.keys, now) }
         }
+        store.current.activeParticipation(challengeId, userId)?.let { saveCountedChoices(it.id, savedPairs) }
         return updated
     }
 
@@ -158,6 +173,20 @@ class ChallengeRepository(
         return copy(startDate = window.start, endDate = window.end, updatedAt = now)
     }
 
+    /**
+     * The day a run starts for someone joining on [today]. It goes back to the challenge's own start where
+     * time tracked earlier can fill the days: a project for time tracking, and a fixed-date challenge with
+     * a task that counts the participant's own time ([TaskTemplate.ownSources]), e.g. 24 days of code joined
+     * on day 4.
+     */
+    private fun LocalState.joinDayOf(challenge: Challenge, today: LocalDate): LocalDate = when (val timing = challenge.timing) {
+        is Timing.Ongoing -> if (challenge.trackingOnly) minOf(timing.startDate, today) else today
+        is Timing.Fixed -> if (countsOwnTime(challenge.id)) minOf(timing.startDate, today) else today
+        is Timing.Relative -> today
+    }
+
+    private fun LocalState.countsOwnTime(challengeId: String): Boolean = tasksOf(challengeId).any { it.ownSources && it.timed }
+
     /** Day 0 of new every-n-days rules: the fixed start, else the day the task is saved. */
     private fun Timing.recurrenceAnchor(): LocalDate = when (this) {
         is Timing.Fixed -> startDate
@@ -166,17 +195,15 @@ class ChallengeRepository(
     }
 
     /**
-     * Joins from today on. Returns the existing participation if already joined,
-     * or `null` if the challenge doesn't exist or is over.
+     * Joins from today on, or from the challenge's start where earlier time can fill the days (see
+     * [joinDayOf]). Returns the existing participation if already joined, or `null` if the challenge
+     * doesn't exist or is over.
      */
     fun join(challengeId: String, userId: String): Participation? {
         val state = store.current
         state.activeParticipation(challengeId, userId)?.let { return it }
         val challenge = state.challenge(challengeId) ?: return null
-        // A project for time tracking runs from its own start, so time of earlier days can be added too.
-        val timing = challenge.timing
-        val joinDay = if (challenge.trackingOnly && timing is Timing.Ongoing) minOf(timing.startDate, clock.today()) else clock.today()
-        val window = timing.windowFor(joinDay) ?: return null
+        val window = challenge.timing.windowFor(state.joinDayOf(challenge, clock.today())) ?: return null
         val now = clock.nowMillis()
         val participation = Participation(
             id = newId(),
@@ -375,7 +402,8 @@ class ChallengeRepository(
      * Chooses which of the participant's own other challenges ([CountedSources.challengeIds], all their
      * tasks) and single tasks count for [taskId], a task that allows it ([TaskTemplate.ownSources]).
      * Unknown ids and sources in the task's own challenge are dropped. The task's days of the run up to
-     * today are filled in again from the new choice. Returns `false` if the task doesn't allow it.
+     * today are filled in again from the new choice. A fixed-date run that started late moves back to the
+     * challenge's start, so its earlier days fill in too. Returns `false` if the task doesn't allow it.
      */
     fun setCountedFrom(participationId: String, taskId: String, sources: CountedSources): Boolean {
         val state = store.current
@@ -383,13 +411,18 @@ class ChallengeRepository(
         state.taskOfParticipation(participation, taskId)?.takeIf { it.ownSources && it.timed } ?: return false
         val clean = state.cleanSources(sources, participation.challengeId)
         val now = clock.nowMillis()
+        val fixedStart = (state.challenge(participation.challengeId)?.timing as? Timing.Fixed)?.startDate
         val updated = participation.copy(
             countedFrom = if (clean.isEmpty) participation.countedFrom - taskId else participation.countedFrom + (taskId to clean),
+            startDate = if (!clean.isEmpty && fixedStart != null) minOf(fixedStart, participation.startDate) else participation.startDate,
             updatedAt = now,
         )
+        val movedBack = updated.startDate != participation.startDate
         store.update { current ->
-            current.copy(participations = current.participations.map { if (it.id == participationId) updated else it })
-                .withCountedTime(updated, setOf(taskId), now)
+            val saved = current.copy(participations = current.participations.map { if (it.id == participationId) updated else it })
+            // New days at the front: every task that takes time from elsewhere fills them in.
+            if (movedBack) saved.withLinkedTime(updated, now).withCountedTime(updated, updated.countedFrom.keys, now)
+            else saved.withCountedTime(updated, setOf(taskId), now)
         }
         return true
     }

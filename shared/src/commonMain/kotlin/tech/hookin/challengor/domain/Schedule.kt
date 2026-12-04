@@ -54,7 +54,8 @@ val Timing.planDays: Int
 
 /**
  * The window of someone joining on [joinDate], or `null` if a fixed-date challenge is already over.
- * Late joiners of a fixed-date challenge only count from the day they joined.
+ * Late joiners of a fixed-date challenge only count from the day they joined; to start them on day one
+ * (e.g. when tracked time can fill the earlier days), pass the challenge's start as [joinDate].
  */
 fun Timing.windowFor(joinDate: LocalDate): DateWindow? = when (this) {
     is Timing.Relative -> DateWindow(joinDate, joinDate.plus(durationDays - 1, DateTimeUnit.DAY))

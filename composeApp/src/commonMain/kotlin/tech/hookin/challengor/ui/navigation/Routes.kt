@@ -44,8 +44,9 @@ data object ContactRoute
 @Serializable
 data object SettingsRoute
 
+/** [chooseCounted]: just created, so ask right away what counts for its tasks if nothing is chosen yet. */
 @Serializable
-data class ChallengeRoute(val id: String)
+data class ChallengeRoute(val id: String, val chooseCounted: Boolean = false)
 
 @Serializable
 data class UserRoute(val id: String)

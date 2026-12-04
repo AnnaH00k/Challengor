@@ -142,7 +142,8 @@ emulator for the website, the iPad and iPhone shots in the simulators.
 
 ## ChallengeRoute
 
-- **Parameters**: `id` (challenge id). Also opened by shared links (`#/challenge/<id>` on the web, `challengor://` in
+- **Parameters**: `id` (challenge id); `chooseCounted` (right after creating: opens "what counts" for the first task
+  that still needs a choice). Also opened by shared links (`#/challenge/<id>` on the web, `challengor://` in
   the apps).
 - **Composable**: `ui/screens/challenge/ChallengeDetailScreen.kt` (+ `BillingCard.kt`, `CountedFromSheet.kt`).
   **ViewModel**: `ChallengeDetailViewModel`.
@@ -165,9 +166,12 @@ emulator for the website, the iPad and iPhone shots in the simulators.
 - **Composable**: `ui/screens/create/CreateChallengeScreen.kt`. **ViewModel**: `CreateChallengeViewModel`
   (`editChallengeId` for editing); rules in `domain/ChallengeDraft.kt` and `domain/RecurrenceDraft.kt`.
 - **Shows**: the challenge form: title, description, topics, visibility, timing (relative / fixed / ongoing), daily
-  repeat or day plan, tasks (checkbox, amount, timed, recurrence, linked task, "may count own time"), diary and photo
-  switches, tracking-only.
-- **Leads to**: after creating, `ChallengeRoute` (with `popUpTo(DashboardRoute)`); after editing, back.
+  repeat or day plan, tasks (checkbox, amount, timed, recurrence, "may count own time" with the user's own choice of
+  sources), diary and photo switches, tracking-only. "Use existing tasks" opens `CountedFromSheet`: everything ticked
+  (whole challenges or single tasks) fills **one** new timed task. Old linked tasks still show and save, but the form
+  no longer makes new ones.
+- **Leads to**: after creating, `ChallengeRoute(id, chooseCounted = true)` (with `popUpTo(DashboardRoute)`); after
+  editing, back.
 - **Screenshots**: day plan with repeating tasks –
   [web](../store-screenshots/web/premium/12-create.png) ·
   [Android](../store-screenshots/android/premium/12-create.png) ·

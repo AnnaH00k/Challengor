@@ -163,7 +163,10 @@ classDiagram
   follows it. Only for participants who are in the other challenge too.
 - **Counted time** (`TaskTemplate.ownSources` + `Participation.countedFrom`): for a timed, unlinked task the
   participant picks their own challenges and tasks whose time also fills it (`CountedFromSheet.kt`). Nothing is
-  copied, so nothing counts twice.
+  copied, so nothing counts twice. The creator can pick in the form (`TaskDraft.countedFrom`, only in the form,
+  saved on their participation). The coding presets (24 / 100 Days of Code) allow it. On a **fixed-date** challenge
+  with such a task, a late joiner's run starts on the challenge's first day (`ChallengeRepository.joinDayOf`), and
+  saving a choice moves a late run back there too, so the earlier days fill in from tracked time.
 - **Billing** (`Participation.billable`, `Participation.rates`, `TimeEntry.billable`): a participation can bill its
   time with hourly rates, each valid from a day on (a raise is a new rate, past time keeps the old one). Entries follow
   the challenge's switch unless switched off one by one. Earnings are never stored: `domain/Earnings.kt` computes them

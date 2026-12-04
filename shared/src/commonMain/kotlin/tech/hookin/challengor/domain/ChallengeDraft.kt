@@ -4,6 +4,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import tech.hookin.challengor.model.Challenge
+import tech.hookin.challengor.model.CountedSources
 import tech.hookin.challengor.model.Recurrence
 import tech.hookin.challengor.model.ScheduleMode
 import tech.hookin.challengor.model.TaskTemplate
@@ -22,6 +23,8 @@ import tech.hookin.challengor.model.Visibility
  * ([linkedFrom] is that challenge's title, for the form). Such a task is a checkbox or a timed goal.
  * [ownSources] lets each participant choose their own challenges or tasks whose time counts for it;
  * only kept for timed tasks that aren't linked, see [allowsOwnSources].
+ * [countedFrom] is the form user's own choice for such a task: their challenges and tasks whose time
+ * fills it (saved on their participation, see `Participation.countedFrom`), see [savedCountedFrom].
  */
 data class TaskDraft(
     val title: String = "",
@@ -36,12 +39,16 @@ data class TaskDraft(
     val linkedTaskId: String? = null,
     val linkedFrom: String = "",
     val ownSources: Boolean = false,
+    val countedFrom: CountedSources = CountedSources(),
 ) {
     val isLinked: Boolean get() = linkedTaskId != null
 
     /** [ownSources] as it is saved: only a timed task that isn't linked can count time from elsewhere. */
     val allowsOwnSources: Boolean get() = ownSources && isTimed && !isLinked
     val isTimed: Boolean get() = measured && timed
+
+    /** [countedFrom] as it is saved: empty unless the task [allowsOwnSources]. */
+    val savedCountedFrom: CountedSources get() = if (allowsOwnSources) countedFrom else CountedSources()
     val targetValue: Int?
         get() = when {
             isTimed -> {
@@ -151,6 +158,8 @@ data class ChallengeDraft(
         fun from(
             challenge: Challenge,
             tasks: List<TaskTemplate>,
+            /** The editing user's own choice of what counts for a task, by the task's id. */
+            countedFrom: (taskId: String) -> CountedSources = { CountedSources() },
             /** Title of the challenge a linked task's original belongs to, by the original's id. */
             linkedFrom: (taskId: String) -> String = { "" },
         ) = ChallengeDraft(
@@ -189,6 +198,7 @@ data class ChallengeDraft(
                             linkedTaskId = task.linkedTaskId,
                             linkedFrom = task.linkedTaskId?.let(linkedFrom).orEmpty(),
                             ownSources = task.ownSources,
+                            countedFrom = countedFrom(task.id),
                         )
                     }
                 },

@@ -93,6 +93,28 @@ class SampleDataTest {
     }
 
     @Test
+    fun codingPresetsLetParticipantsCountTheirOwnTime() {
+        val tasks = container().store.current.tasks
+        listOf("sample-advent-code-24", "sample-100-days-code").forEach { id ->
+            assertTrue(tasks.single { it.challengeId == id && it.title == "Code" }.ownSources, id)
+        }
+    }
+
+    @Test
+    fun aJoinedPresetGetsCountedTimeOnItsOwnTask() {
+        val first = container()
+        val me = assertNotNull(first.auth.createLocalProfile("Anna"))
+        val run = assertNotNull(first.challenges.join("sample-100-days-code", me.id))
+        val code = first.store.current.tasks.single { it.challengeId == "sample-100-days-code" && it.title == "Code" }
+        // As shipped before the presets allowed it.
+        first.store.update { s -> s.copy(tasks = s.tasks.map { if (it.id == code.id) it.copy(ownSources = false) else it }) }
+
+        val state = container().store.current
+        assertTrue(state.tasks.single { it.id == code.id }.ownSources)
+        assertTrue(state.participations.any { it.id == run.id && !it.left })
+    }
+
+    @Test
     fun seedingTwiceChangesNothing() {
         val once = SampleData.seed(LocalState(), clock.today(), clock.nowMillis())
         assertTrue(SampleData.seed(once, clock.today(), clock.nowMillis()) === once)

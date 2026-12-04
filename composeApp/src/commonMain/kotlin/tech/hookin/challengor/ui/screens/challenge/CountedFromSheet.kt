@@ -28,8 +28,13 @@ import androidx.compose.ui.unit.dp
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.CaretRight
+import tech.hookin.challengor.data.challenge
+import tech.hookin.challengor.data.tasksOf
 import tech.hookin.challengor.model.CountedSources
+import tech.hookin.challengor.data.LocalState
+import tech.hookin.challengor.ui.components.SearchField
 import tech.hookin.challengor.ui.utils.plural
+import tech.hookin.challengor.ui.utils.searchGroups
 
 /** A task of this challenge that counts time from what the participant chooses, with their current choice. */
 data class CountedTask(val taskId: String, val title: String, val sources: CountedSources)
@@ -38,6 +43,42 @@ data class CountedTask(val taskId: String, val title: String, val sources: Count
 data class CountedOption(val challengeId: String, val title: String, val tasks: List<CountedOptionTask>)
 
 data class CountedOptionTask(val id: String, val title: String)
+
+/**
+ * The challenges [userId] takes part in (not left, not deleted, not their everyday tasks) except
+ * [exceptChallengeId], by title, with their tasks: what can count for a task. Linked tasks are left out,
+ * since their time is saved on the original.
+ */
+fun LocalState.countedOptionsFor(userId: String, exceptChallengeId: String?): List<CountedOption> =
+    participations
+        .filter { it.userId == userId && !it.left && it.challengeId != exceptChallengeId }
+        .mapNotNull { p -> challenge(p.challengeId)?.takeIf { !it.deleted && !it.personal } }
+        .distinctBy { it.id }
+        .sortedBy { it.title.lowercase() }
+        .map { challenge ->
+            CountedOption(
+                challengeId = challenge.id,
+                title = challenge.title,
+                tasks = tasksOf(challenge.id)
+                    .filter { !it.deleted && it.linkedTaskId == null }
+                    .sortedWith(compareBy({ it.dayIndex ?: -1 }, { it.position }))
+                    .map { CountedOptionTask(it.id, it.title) },
+            )
+        }
+        .filter { it.tasks.isNotEmpty() }
+
+/**
+ * The options matching what was typed into the search, ignoring case and extra spaces:
+ * a matching challenge shows all its tasks, otherwise only its tasks whose title matches.
+ */
+fun List<CountedOption>.matching(query: String): List<CountedOption> =
+    searchGroups(
+        query,
+        groupName = { it.title },
+        items = { it.tasks },
+        itemName = { it.title },
+        withItems = { option, tasks -> option.copy(tasks = tasks) },
+    )
 
 /** "Counts: 2 challenges, 1 task", or "Choose what counts" while nothing is chosen. */
 fun countedSummary(sources: CountedSources): String {
@@ -89,24 +130,39 @@ fun CountedFromSheet(
     options: List<CountedOption>,
     onSave: (taskId: String, sources: CountedSources) -> Unit,
     onDismiss: () -> Unit,
+    title: String = "What counts for ${task.title}?",
+    saveLabel: String = "Save",
 ) {
     var challengeIds by remember(task.taskId) { mutableStateOf(task.sources.challengeIds) }
     var taskIds by remember(task.taskId) { mutableStateOf(task.sources.taskIds) }
+    var query by remember { mutableStateOf("") }
+    val shown = options.matching(query)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
+        // Title and search stay on top while the list scrolls.
+        Column(
+            modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("Time you track there also counts here. It is only saved once.", style = MaterialTheme.typography.bodySmall)
+            if (options.isNotEmpty()) {
+                SearchField(query = query, onQueryChange = { query = it }, placeholder = "Search tasks or challenges")
+            }
+        }
         Column(
             modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 32.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text("What counts for ${task.title}?", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("Time you track there also counts here. It is only saved once.", style = MaterialTheme.typography.bodySmall)
             if (options.isEmpty()) {
                 Text("You're not in any other challenge yet.", modifier = Modifier.padding(vertical = 8.dp))
+            } else if (shown.isEmpty()) {
+                Text("Nothing matches \"${query.trim()}\".", modifier = Modifier.padding(vertical = 8.dp))
             }
-            options.forEach { option ->
+            shown.forEach { option ->
                 val whole = option.challengeId in challengeIds
                 CheckRow(
                     label = option.title,
@@ -133,7 +189,7 @@ fun CountedFromSheet(
                     onDismiss()
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            ) { Text("Save") }
+            ) { Text(saveLabel) }
         }
     }
 }

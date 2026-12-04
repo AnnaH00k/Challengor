@@ -106,24 +106,31 @@ object SampleData {
 
     /**
      * Brings shipped samples up to date. One nobody joined is removed when it differs from its definition,
-     * so [seed] adds it again as it is now. One a real user joined only gets its current creator.
+     * so [seed] adds it again as it is now. One a real user joined only gets its current creator and, task
+     * by task (same id), whether participants may count their own time ([TaskTemplate.ownSources]).
      */
     private fun refreshSamples(state: LocalState, samples: List<Sample>, joinedByRealUser: Set<String>): LocalState {
         val existing = state.challenges.associateBy { it.id }
         val tasksByChallenge = state.tasks.filter { isSample(it.challengeId) }.groupBy { it.challengeId }
         val outdated = HashSet<String>()
         val newCreator = HashMap<String, String>()
+        // Task id -> the ownSources flag it should have, for joined samples whose flag changed.
+        val newOwnSources = HashMap<String, Boolean>()
         for (sample in samples) {
             val current = existing[sample.id] ?: continue
             if (sample.id in joinedByRealUser) {
                 if (current.creatorId != sample.creatorId) newCreator[sample.id] = sample.creatorId
+                val stored = tasksByChallenge[sample.id].orEmpty().associateBy { it.id }
+                sample.toTasks().forEach { task ->
+                    stored[task.id]?.takeIf { it.ownSources != task.ownSources }?.let { newOwnSources[it.id] = task.ownSources }
+                }
             } else if (current != sample.toChallenge() ||
                 tasksByChallenge[sample.id].orEmpty().toSet() != sample.toTasks().toSet()
             ) {
                 outdated += sample.id
             }
         }
-        if (outdated.isEmpty() && newCreator.isEmpty()) return state
+        if (outdated.isEmpty() && newCreator.isEmpty() && newOwnSources.isEmpty()) return state
 
         val oldCreator = newCreator.keys.associateWith { existing.getValue(it).creatorId }
         return state.copy(
@@ -134,7 +141,9 @@ object SampleData {
                     else -> challenge
                 }
             },
-            tasks = state.tasks.filter { it.challengeId !in outdated },
+            tasks = state.tasks
+                .filter { it.challengeId !in outdated }
+                .map { task -> newOwnSources[task.id]?.let { task.copy(ownSources = it) } ?: task },
             participations = state.participations.mapNotNull { participation ->
                 val id = participation.challengeId
                 when {
@@ -212,6 +221,7 @@ object SampleData {
                 target = task.targetValue,
                 unit = task.unitValue,
                 timed = task.isTimed,
+                ownSources = task.allowsOwnSources,
             )
         }
     }
@@ -272,5 +282,6 @@ internal fun task(title: String) = TaskDraft(title = title)
 internal fun measured(title: String, target: Int, unit: String) =
     TaskDraft(title = title, measured = true, target = target.toString(), unit = unit)
 
-internal fun timed(title: String, minutes: Int) =
-    TaskDraft(title = title, measured = true, target = minutes.toString(), timed = true)
+/** A timed task; [ownSources] lets each participant choose their own challenges whose time fills it. */
+internal fun timed(title: String, minutes: Int, ownSources: Boolean = false) =
+    TaskDraft(title = title, measured = true, target = minutes.toString(), timed = true, ownSources = ownSources)

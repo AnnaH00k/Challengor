@@ -209,9 +209,10 @@ private fun AppContent(initialChallengeId: String?, container: AppContainer) {
                     }
                     composable<ChallengeRoute> { entry ->
                         val me = user ?: return@composable
-                        val id = entry.toRoute<ChallengeRoute>().id
+                        val route = entry.toRoute<ChallengeRoute>()
+                        val id = route.id
                         ChallengeDetailScreen(
-                            viewModel = viewModel { ChallengeDetailViewModel(container, id, me.id) },
+                            viewModel = viewModel { ChallengeDetailViewModel(container, id, me.id, route.chooseCounted) },
                             onBack = navController::goBack,
                             onOpenUser = { navController.navigate(UserRoute(it)) },
                             onEdit = { navController.navigate(EditChallengeRoute(id)) },
@@ -336,7 +337,7 @@ private fun AppContent(initialChallengeId: String?, container: AppContainer) {
                             viewModel = viewModel { CreateChallengeViewModel(container, me.id) },
                             onBack = navController::goBack,
                             onCreated = { id ->
-                                navController.navigate(ChallengeRoute(id)) { popUpTo(DashboardRoute) }
+                                navController.navigate(ChallengeRoute(id, chooseCounted = true)) { popUpTo(DashboardRoute) }
                             },
                         )
                     }
