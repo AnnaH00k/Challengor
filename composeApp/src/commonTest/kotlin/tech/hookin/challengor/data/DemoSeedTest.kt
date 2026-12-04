@@ -1,6 +1,7 @@
 package tech.hookin.challengor.data
 
 import kotlinx.datetime.TimeZone
+import tech.hookin.challengor.model.Role
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -40,5 +41,18 @@ class DemoSeedTest {
         assertEquals(first.participations.size, second.participations.size)
         assertEquals(first.timeEntries.size, second.timeEntries.size)
         assertEquals(first.challenges.size, second.challenges.size)
+    }
+
+    @Test
+    fun anOlderDemoUserIsReplacedByCharlotte() {
+        val container = testContainer()
+        // An older demo version left its own user logged in.
+        val old = LocalAccount("demo-mia", "Mia", email = "", createdAt = 0L, role = Role.USER, passwordHash = "", salt = "")
+        container.store.update { it.copy(accounts = listOf(old), currentUserId = old.id) }
+
+        assertTrue(container.seedDemo(timeZone))
+
+        assertEquals(DemoData.USER_ID, container.auth.currentUser()?.id)
+        assertTrue(container.store.current.accounts.none { it.id == old.id })
     }
 }
