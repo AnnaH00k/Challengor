@@ -3,6 +3,26 @@
 package tech.hookin.challengor.ui.screens.calendar
 
 import tech.hookin.challengor.ui.theme.PlainBackdrop
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import com.adamglin.phosphoricons.regular.CaretDown
+import tech.hookin.challengor.ui.screens.stats.TimeStatsScreen
+import tech.hookin.challengor.ui.screens.stats.TimeStatsViewModel
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,17 +30,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,7 +43,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,9 +67,7 @@ import tech.hookin.challengor.ui.LocalAppContainer
 import tech.hookin.challengor.ui.components.AdFormat
 import tech.hookin.challengor.ui.components.AdPlacement
 import tech.hookin.challengor.ui.components.AdSlot
-import tech.hookin.challengor.ui.components.MaxContentWidth
 import tech.hookin.challengor.ui.screens.today.LocalFocusLauncher
-import tech.hookin.challengor.ui.navigation.DemoLaunch
 import tech.hookin.challengor.ui.navigation.ScreenshotRoute
 import tech.hookin.challengor.ui.screens.today.tracker.EntrySheet
 import tech.hookin.challengor.ui.screens.today.tracker.TrackerScreen
@@ -66,64 +78,83 @@ import kotlin.time.Instant
 
 private const val CLOCK_TICK_MILLIS = 30_000L
 
-/** The two modes of the Calendar tab, picked with the segmented row at its top. */
+/** The three modes of the Calendar tab, picked with the small switch in the top bar. */
 enum class CalendarTabMode(val label: String) {
     CALENDAR("Calendar"),
     TRACKER("Tracker"),
+    REPORTS("Reports"),
 }
 
+/** The mode the Calendar tab starts in: debug screenshots of the tracker start there. */
+fun initialCalendarTabMode(route: ScreenshotRoute?): CalendarTabMode =
+    if (route == ScreenshotRoute.TRACKER) CalendarTabMode.TRACKER else CalendarTabMode.CALENDAR
+
 /**
- * The Calendar tab: the calendar itself or the tracker (Clockify-style time tracking), switched with
- * a segmented row at the top. [onOpenTimeStats] opens the tracker's reports.
+ * The Calendar tab: the calendar itself, the tracker (Clockify-style time tracking) or the reports
+ * (time statistics). The switch for [mode] sits in the dashboard's top bar ([CalendarModeSwitch]).
+ * [onOpenChallengeStats] opens one challenge's reports from the breakdown.
  */
 @Composable
-fun CalendarScreen(userId: String, onOpenTimeStats: () -> Unit, modifier: Modifier = Modifier) {
+fun CalendarScreen(
+    userId: String,
+    mode: CalendarTabMode,
+    onOpenChallengeStats: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val container = LocalAppContainer.current
     // Patterns and animations behind the busy calendar grid would only distract.
     PlainBackdrop()
-    // Kept across recreation; debug screenshots of the tracker start there.
-    var mode by rememberSaveable { mutableStateOf(if (DemoLaunch.route == ScreenshotRoute.TRACKER) CalendarTabMode.TRACKER else CalendarTabMode.CALENDAR) }
-    Column(modifier = modifier.fillMaxSize()) {
-        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            TabModeRow(
-                selected = mode,
-                onSelect = { mode = it },
-                modifier = Modifier
-                    .widthIn(max = MaxContentWidth)
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, top = 12.dp, end = 16.dp),
+    Box(modifier = modifier.fillMaxSize()) {
+        when (mode) {
+            CalendarTabMode.CALENDAR -> CalendarView(userId, showAd = true)
+            CalendarTabMode.TRACKER -> TrackerScreen(
+                viewModel = viewModel(key = "tracker-$userId") { TrackerViewModel(container, userId) },
             )
-        }
-        Box(modifier = Modifier.weight(1f)) {
-            when (mode) {
-                CalendarTabMode.CALENDAR -> CalendarView(userId, showAd = true)
-                CalendarTabMode.TRACKER -> TrackerScreen(
-                    viewModel = viewModel(key = "tracker-$userId") { TrackerViewModel(container, userId) },
-                    onOpenTimeStats = onOpenTimeStats,
-                )
-            }
+            CalendarTabMode.REPORTS -> TimeStatsScreen(
+                viewModel = viewModel(key = "reports-$userId") { TimeStatsViewModel(container, userId, null) },
+                onBack = {},
+                onOpenChallengeStats = onOpenChallengeStats,
+                embedded = true,
+            )
         }
     }
 }
 
-/** Segments in brand colours, like the Explore hub's: the selected one is filled. */
+/**
+ * A small three-way switch for the top bar: 32dp tall, short labels, the selected one filled.
+ * Kept small so the calendar below gets most of the screen.
+ */
 @Composable
-private fun TabModeRow(selected: CalendarTabMode, onSelect: (CalendarTabMode) -> Unit, modifier: Modifier = Modifier) {
+fun CalendarModeSwitch(selected: CalendarTabMode, onSelect: (CalendarTabMode) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    SingleChoiceSegmentedButtonRow(modifier = modifier) {
+    val shape = RoundedCornerShape(percent = 50)
+    Row(
+        modifier = modifier
+            .height(32.dp)
+            .clip(shape)
+            .border(1.dp, colors.outline, shape)
+            .selectableGroup(),
+    ) {
         CalendarTabMode.entries.forEachIndexed { index, entry ->
-            SegmentedButton(
-                selected = entry == selected,
-                onClick = { onSelect(entry) },
-                shape = SegmentedButtonDefaults.itemShape(index, CalendarTabMode.entries.size),
-                icon = {},
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = colors.primary,
-                    activeContentColor = colors.onPrimary,
-                    inactiveContainerColor = colors.background,
-                    inactiveContentColor = colors.onBackground,
-                ),
-            ) { Text(entry.label) }
+            val active = entry == selected
+            if (index > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(colors.outline))
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .background(if (active) colors.primary else colors.background)
+                    .selectable(selected = active, role = Role.Tab, onClick = { onSelect(entry) })
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    entry.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (active) colors.onPrimary else colors.onBackground,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
     }
 }
@@ -246,7 +277,7 @@ internal fun CalendarView(
                 )
             }
             // Below the grid, never over it: dragging and resizing events stays free.
-            if (showAd) AdSlot(AdPlacement.CALENDAR, AdFormat.BANNER, Modifier.padding(vertical = 4.dp))
+            if (showAd) AdSlot(AdPlacement.CALENDAR, AdFormat.BANNER, Modifier.padding(vertical = 2.dp))
         }
         SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter))
     }
@@ -325,7 +356,10 @@ internal fun CalendarView(
     }
 }
 
-/** Month and year, previous / today / next, a "new event" button and the Day · Week · Month switch. */
+/**
+ * One row: previous / month and year / next, "Today", a small Day · Week · Month picker and
+ * a "new event" button. About 40dp tall, so the grid below gets the room.
+ */
 @Composable
 private fun CalendarHeader(
     title: String,
@@ -340,46 +374,70 @@ private fun CalendarHeader(
         CalendarMode.WEEK -> "week"
         CalendarMode.MONTH -> "month"
     }
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            IconButton(onClick = { onShift(-1) }, modifier = Modifier.size(40.dp)) {
-                Icon(PhosphorIcons.Regular.CaretLeft, contentDescription = "Previous $unit")
-            }
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = { onShift(1) }, modifier = Modifier.size(40.dp)) {
-                Icon(PhosphorIcons.Regular.CaretRight, contentDescription = "Next $unit")
-            }
-            TextButton(onClick = onToday) { Text("Today") }
-            IconButton(onClick = onNew) { Icon(PhosphorIcons.Regular.CalendarPlus, contentDescription = "New event") }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().height(40.dp).padding(horizontal = 4.dp),
+    ) {
+        IconButton(onClick = { onShift(-1) }, modifier = Modifier.size(36.dp)) {
+            Icon(PhosphorIcons.Regular.CaretLeft, contentDescription = "Previous $unit")
         }
-        ModeRow(mode, onModeChange, Modifier.fillMaxWidth())
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = { onShift(1) }, modifier = Modifier.size(36.dp)) {
+            Icon(PhosphorIcons.Regular.CaretRight, contentDescription = "Next $unit")
+        }
+        HeaderButton(onClick = onToday) { Text("Today", style = MaterialTheme.typography.labelLarge, maxLines = 1) }
+        ViewPicker(mode, onModeChange)
+        IconButton(onClick = onNew, modifier = Modifier.size(40.dp)) {
+            Icon(PhosphorIcons.Regular.CalendarPlus, contentDescription = "New event")
+        }
     }
 }
 
-/** Segments in brand colours, like the Explore hub's: the selected one is filled. */
+/** A small text button, 32dp tall, narrower than Material's text button. */
 @Composable
-private fun ModeRow(selected: CalendarMode, onSelect: (CalendarMode) -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    SingleChoiceSegmentedButtonRow(modifier = modifier) {
-        CalendarMode.entries.forEachIndexed { index, entry ->
-            SegmentedButton(
-                selected = entry == selected,
-                onClick = { onSelect(entry) },
-                shape = SegmentedButtonDefaults.itemShape(index, CalendarMode.entries.size),
-                icon = {},
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = colors.primary,
-                    activeContentColor = colors.onPrimary,
-                    inactiveContainerColor = colors.background,
-                    inactiveContentColor = colors.onBackground,
-                ),
-            ) { Text(entry.label, maxLines = 1) }
+private fun HeaderButton(onClick: () -> Unit, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(percent = 50)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier
+            .height(32.dp)
+            .clip(shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp),
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) { content() }
+    }
+}
+
+/** "Month ▾": opens a menu with Day, Week and Month. */
+@Composable
+private fun ViewPicker(selected: CalendarMode, onSelect: (CalendarMode) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        HeaderButton(onClick = { open = true }) {
+            Text(selected.label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Icon(PhosphorIcons.Regular.CaretDown, contentDescription = "Change view", modifier = Modifier.size(14.dp))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            CalendarMode.entries.forEach { entry ->
+                DropdownMenuItem(
+                    text = {
+                        Text(entry.label, fontWeight = if (entry == selected) FontWeight.Bold else FontWeight.Normal)
+                    },
+                    onClick = {
+                        open = false
+                        onSelect(entry)
+                    },
+                )
+            }
         }
     }
 }

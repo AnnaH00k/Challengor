@@ -51,7 +51,6 @@ import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.CaretDown
 import com.adamglin.phosphoricons.regular.CaretUp
-import com.adamglin.phosphoricons.regular.ChartBar
 import com.adamglin.phosphoricons.regular.PencilSimple
 import com.adamglin.phosphoricons.regular.Play
 import com.adamglin.phosphoricons.regular.ClockCounterClockwise
@@ -89,11 +88,11 @@ private sealed interface SheetTarget {
 }
 
 /**
- * The Today tab in tracker mode: a timer bar, this week's total and the entries grouped by day.
- * [onOpenTimeStats] opens the reports (the time statistics).
+ * The Calendar tab in tracker mode: a timer bar, this week's total and the entries grouped by day.
+ * Reports are the third mode of the Calendar tab's switch.
  */
 @Composable
-fun TrackerScreen(viewModel: TrackerViewModel, onOpenTimeStats: () -> Unit) {
+fun TrackerScreen(viewModel: TrackerViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val running = state.running
     // Ticks once a second while a timer runs.
@@ -113,7 +112,6 @@ fun TrackerScreen(viewModel: TrackerViewModel, onOpenTimeStats: () -> Unit) {
         item(key = "week") {
             WeekHeader(
                 totalMillis = state.weekTotalMillis(now),
-                onOpenReports = onOpenTimeStats,
                 onAddManual = { sheet = SheetTarget.New },
             )
         }
@@ -553,23 +551,15 @@ internal fun TaskPicker(
 }
 
 @Composable
-private fun WeekHeader(totalMillis: Long, onOpenReports: () -> Unit, onAddManual: () -> Unit) {
+private fun WeekHeader(totalMillis: Long, onAddManual: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("This week", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onBackground)
-                Text(
-                    formatDuration(totalMillis),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-            TextButton(onClick = onOpenReports) {
-                Icon(PhosphorIcons.Regular.ChartBar, contentDescription = null, modifier = Modifier.size(18.dp))
-                Text("Reports", modifier = Modifier.padding(start = 6.dp))
-            }
-        }
+        Text("This week", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onBackground)
+        Text(
+            formatDuration(totalMillis),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
         TextButton(onClick = onAddManual) {
             Icon(PhosphorIcons.Regular.ClockCounterClockwise, contentDescription = null, modifier = Modifier.size(18.dp))
             Text("Add manual entry", modifier = Modifier.padding(start = 6.dp))

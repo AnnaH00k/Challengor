@@ -145,10 +145,7 @@ fun OverviewScreen(
                 }
                 Column(modifier = Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Gap)) {
                     OverviewPanel(modifier = Modifier.weight(1f).fillMaxWidth(), title = "Tracker") {
-                        TrackerScreen(
-                            viewModel = viewModel(key = "tracker-$userId") { TrackerViewModel(container, userId) },
-                            onOpenTimeStats = onOpenTimeStats,
-                        )
+                        TrackerScreen(viewModel = viewModel(key = "tracker-$userId") { TrackerViewModel(container, userId) })
                     }
                     ReportCard(userId, onOpenTimeStats)
                     Spacer(Modifier.height(FabRoom - Gap))

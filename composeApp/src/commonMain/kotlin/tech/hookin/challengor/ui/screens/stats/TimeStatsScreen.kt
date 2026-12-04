@@ -107,13 +107,19 @@ private val StatsPeriod.label: String
 /**
  * Tracked time by day, week, month or year: the total, a bar chart split by challenge or task,
  * a breakdown and, for a single day, the entries themselves.
+ * [embedded] drops the top bar and back button, for the Calendar tab's "Reports" mode.
  */
 @Composable
 fun TimeStatsScreen(
     viewModel: TimeStatsViewModel,
     onBack: () -> Unit,
     onOpenChallengeStats: (String) -> Unit,
+    embedded: Boolean = false,
 ) {
+    if (embedded) {
+        TimeStatsContent(viewModel, onOpenChallengeStats)
+        return
+    }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     Scaffold(
         topBar = { BackTopBar(title = "Time · ${state.title}", onBack = onBack) },

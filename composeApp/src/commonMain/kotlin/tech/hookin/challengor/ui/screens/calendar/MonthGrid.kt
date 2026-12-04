@@ -47,7 +47,7 @@ internal fun MonthGrid(
     val colors = MaterialTheme.colorScheme
     val lineColor = colors.outlineVariant
     Column(modifier = modifier.fillMaxSize()) {
-        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
             DayOfWeek.entries.forEach { day ->
                 Text(
                     day.shortName,

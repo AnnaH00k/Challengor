@@ -69,7 +69,9 @@ import tech.hookin.challengor.ui.components.rememberAdGate
 import tech.hookin.challengor.ui.navigation.AppLinks
 import tech.hookin.challengor.ui.navigation.DemoLaunch
 import tech.hookin.challengor.ui.navigation.ScreenshotRoute
+import tech.hookin.challengor.ui.screens.calendar.CalendarModeSwitch
 import tech.hookin.challengor.ui.screens.calendar.CalendarScreen
+import tech.hookin.challengor.ui.screens.calendar.initialCalendarTabMode
 import tech.hookin.challengor.ui.screens.explore.ExploreHub
 import tech.hookin.challengor.ui.screens.explore.ExploreSegment
 import tech.hookin.challengor.ui.screens.overview.HomeLayout
@@ -114,6 +116,7 @@ fun DashboardScreen(
     onOpenSupport: () -> Unit,
     onOpenSettings: () -> Unit = {},
     onOpenTimeStats: () -> Unit = {},
+    onOpenChallengeStats: (String) -> Unit = {},
     onShareDay: (participationId: String, date: LocalDate) -> Unit = { _, _ -> },
 ) {
     BadgeCelebrationHost(user.id)
@@ -128,6 +131,8 @@ fun DashboardScreen(
             },
         )
     }
+    // Calendar, tracker or reports on the Calendar tab, switched in the top bar.
+    var calendarMode by rememberSaveable { mutableStateOf(initialCalendarTabMode(DemoLaunch.route)) }
     // The part of the Explore hub that shows; set it together with [section] to open a specific one.
     var exploreSegment by rememberSaveable { mutableStateOf(ExploreSegment.Default) }
     val wide = isWideScreen()
@@ -205,16 +210,22 @@ fun DashboardScreen(
             val todayState by todayViewModel.uiState.collectAsStateWithLifecycle()
             // On the dashboard the day navigation sits above Today's column instead.
             val todayTab = section == DashboardSection.TODAY && !onOverview
+            val calendarTab = section == DashboardSection.CALENDAR && !onOverview
             DashboardTopBar(
                 title = if (onOverview) OVERVIEW_LABEL else section.label,
                 onLogoClick = {
                     section = DashboardSection.TODAY
                     todayViewModel.goToToday()
                 },
-                centerContent = if (todayTab) {
-                    { DayNavigator(state = todayState, onShiftDays = todayViewModel::shiftDays) }
-                } else {
-                    null
+                centerContent = when {
+                    todayTab -> {
+                        { DayNavigator(state = todayState, onShiftDays = todayViewModel::shiftDays) }
+                    }
+                    // A small switch here instead of a row above the calendar, so the grid gets the room.
+                    calendarTab -> {
+                        { CalendarModeSwitch(selected = calendarMode, onSelect = { calendarMode = it }) }
+                    }
+                    else -> null
                 },
             ) {
                 if (user.isAdmin) {
@@ -307,7 +318,11 @@ fun DashboardScreen(
                         onShareDay = onShareDay,
                     )
 
-                    DashboardSection.CALENDAR -> CalendarScreen(userId = user.id, onOpenTimeStats = onOpenTimeStats)
+                    DashboardSection.CALENDAR -> CalendarScreen(
+                        userId = user.id,
+                        mode = calendarMode,
+                        onOpenChallengeStats = onOpenChallengeStats,
+                    )
 
                     DashboardSection.EXPLORE -> ExploreHub(
                         userId = user.id,
