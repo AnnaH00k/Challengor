@@ -18,9 +18,13 @@
 * { box-sizing: border-box; }
 
 html { scroll-behavior: smooth; }
+/* Never a sideways scrollbar: cut off anything that sticks out (glows, phones before they fly in). "clip" makes no
+   scroll box, so the pinned (sticky) sections keep working. */
+html, body { overflow-x: clip; }
 
 body {
     margin: 0;
+    cursor: default; /* the arrow over text, not the text cursor; links keep the hand */
     background: var(--bg);
     color: var(--text);
     font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
