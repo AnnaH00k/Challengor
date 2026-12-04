@@ -7,6 +7,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -135,12 +138,16 @@ private fun Tutorial(onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     val last = pager.currentPage == introPages.lastIndex
 
-    Column(
+    Box(
         modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        contentAlignment = Alignment.Center,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().widthIn(max = IntroMaxWidth).weight(1f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = IntroMaxWidth)
+                .fillMaxHeight()
+                .heightIn(max = IntroMaxHeight),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
@@ -168,13 +175,15 @@ private fun Tutorial(onDone: () -> Unit) {
 @Composable
 private fun IntroPageContent(index: Int, page: IntroPage) {
     val colors = MaterialTheme.colorScheme
+    BoxWithConstraints(Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .verticalScroll(rememberScrollState())
+            .heightIn(min = maxHeight)
             .padding(horizontal = 24.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
     ) {
         Box(Modifier.fillMaxWidth().height(140.dp), contentAlignment = Alignment.Center) {
             when (index) {
@@ -192,14 +201,14 @@ private fun IntroPageContent(index: Int, page: IntroPage) {
             textAlign = TextAlign.Center,
         )
         page.lead?.let {
-            Text(it, style = MaterialTheme.typography.bodyLarge, color = colors.onBackground, modifier = Modifier.fillMaxWidth())
+            Text(it, style = MaterialTheme.typography.bodyLarge, color = colors.onBackground, modifier = TextBlock)
         }
         if (page.items.isNotEmpty()) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = TextBlock) {
                 page.items.forEachIndexed { i, item -> IntroItemRow(i + 1, item) }
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = TextBlock) {
             page.bullets.forEach { line ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(
@@ -212,6 +221,7 @@ private fun IntroPageContent(index: Int, page: IntroPage) {
                 }
             }
         }
+    }
     }
 }
 
@@ -258,8 +268,12 @@ private fun PageDots(count: Int, current: Int) {
     }
 }
 
-/** Phones use the full width; wide screens keep the text readable. */
-private val IntroMaxWidth = 640.dp
+/** Phones use the full size; wide and tall screens get one compact block in the middle. */
+private val IntroMaxWidth = 560.dp
+private val IntroMaxHeight = 760.dp
+
+/** Lists stay narrow and centered under the title; each line is still left-aligned. */
+private val TextBlock = Modifier.fillMaxWidth().widthIn(max = 460.dp)
 
 @Preview
 @Composable
