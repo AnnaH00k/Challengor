@@ -8,10 +8,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
-import tech.hookin.challengor.data.DemoData
 import tech.hookin.challengor.ui.navigation.DemoLaunch
 import tech.hookin.challengor.ui.navigation.ScreenshotRoute
 import tech.hookin.challengor.data.AppContainer
@@ -33,11 +31,11 @@ class CalendarViewModel(
 ) : ViewModel() {
     private data class View(val mode: CalendarMode, val anchor: LocalDate)
 
-    // The debug screenshot shows a week with days of tracked time behind it (see DemoData.CALENDAR_DAYS_BACK).
+    // The debug screenshot shows the whole month, which reads better than a busy week.
     private val view = MutableStateFlow(
         View(
-            CalendarMode.WEEK,
-            container.clock.today().let { if (DemoLaunch.route == ScreenshotRoute.CALENDAR) it.minus(DemoData.CALENDAR_DAYS_BACK, DateTimeUnit.DAY) else it },
+            if (DemoLaunch.route == ScreenshotRoute.CALENDAR) CalendarMode.MONTH else CalendarMode.WEEK,
+            container.clock.today(),
         ),
     )
 
