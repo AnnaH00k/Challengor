@@ -1,6 +1,7 @@
 // Hero: a 3D "C" built from stacked copies of img/logo.png with CSS translateZ.
 // The logo has a dark square behind the C, so we key that out once on a canvas and use the result for every layer.
-// It turns slowly on its own (±12°) and turns strongly toward the mouse (up to ±48°). It never reacts to scrolling.
+// It turns slowly on its own (±12°), tilts toward the mouse and circles when the mouse touches it.
+// It never reacts to scrolling.
 const LAYERS = 14;
 const GAP = 1.5; // px between layers
 
@@ -45,19 +46,36 @@ export function initHeroC(reduced) {
 
     if (reduced) return;
 
-    let tx = 0, ty = 0, mx = 0, my = 0, raf = 0, visible = true;
+    // When the mouse touches the C (a circle around its centre), it starts circling around its vertical axis.
+    // It speeds up while the mouse stays on it; after the mouse leaves it slows down and settles facing front.
+    const SPEED = 240; // degrees per second at full spin
+    let tx = 0, ty = 0, mx = 0, my = 0, raf = 0, visible = true, last = 0;
+    let over = false, spin = 0, vel = 0;
     addEventListener("pointermove", (e) => {
         const r = box.getBoundingClientRect();
-        tx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (innerWidth / 2)));
-        ty = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (innerHeight / 2)));
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        tx = Math.max(-1, Math.min(1, (e.clientX - cx) / (innerWidth / 2)));
+        ty = Math.max(-1, Math.min(1, (e.clientY - cy) / (innerHeight / 2)));
+        over = Math.hypot(e.clientX - cx, e.clientY - cy) < r.width * 0.46;
     }, { passive: true });
+    document.addEventListener("pointerleave", () => (over = false));
 
     function frame(now) {
+        const dt = Math.min(now - (last || now), 50) / 1000;
+        last = now;
         mx += (tx - mx) * 0.06;
         my += (ty - my) * 0.06;
+        if (over) {
+            vel += (SPEED - vel) * Math.min(1, dt * 2.5);
+        } else if (vel > 0) {
+            // Coast down, then ease into the next full turn so it ends facing front.
+            const rest = (360 - (spin % 360)) % 360;
+            vel = Math.max(Math.min(vel * (1 - dt * 1.2), rest * 2.2 + 8), 0);
+            if (rest < 0.5 && vel < 12) { vel = 0; spin = Math.round(spin / 360) * 360; }
+        }
+        spin += vel * dt;
         const idle = 12 * Math.sin((now / 1000) * (Math.PI * 2 / 10)); // one slow swing every 10 s
-        rot.style.transform = "translate3d(" + (mx * 28).toFixed(1) + "px," + (my * 20).toFixed(1) + "px,0) rotateX(" +
-            (6 - my * 34).toFixed(2) + "deg) rotateY(" + (idle * (1 - Math.abs(mx)) + mx * 48).toFixed(2) + "deg) rotateZ(" + (mx * -6).toFixed(2) + "deg)";
+        rot.style.transform = "rotateX(" + (6 - my * 14).toFixed(2) + "deg) rotateY(" + (idle + mx * 18 + spin).toFixed(2) + "deg)";
         raf = requestAnimationFrame(frame);
     }
     function sync() {
