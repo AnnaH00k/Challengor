@@ -1,7 +1,7 @@
 // Hero: a 3D "C" built from stacked copies of img/logo.png with CSS translateZ.
 // The logo has a dark square behind the C, so we key that out once on a canvas and use the result for every layer.
-// It turns slowly on its own (±12°), tilts toward the mouse and circles when the mouse touches it.
-// It never reacts to scrolling.
+// It turns slowly on its own (±12°). Only when the mouse comes close it tilts toward it, and it circles
+// when the mouse touches it. It never reacts to scrolling.
 const LAYERS = 14;
 const GAP = 1.5; // px between layers
 
@@ -54,11 +54,14 @@ export function initHeroC(reduced) {
     addEventListener("pointermove", (e) => {
         const r = box.getBoundingClientRect();
         const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-        tx = Math.max(-1, Math.min(1, (e.clientX - cx) / (innerWidth / 2)));
-        ty = Math.max(-1, Math.min(1, (e.clientY - cy) / (innerHeight / 2)));
-        over = Math.hypot(e.clientX - cx, e.clientY - cy) < r.width * 0.46;
+        const dx = e.clientX - cx, dy = e.clientY - cy, d = Math.hypot(dx, dy);
+        // Only near the C: full tilt within its own size, fading out to nothing at 1.4× its width away.
+        const near = Math.max(0, Math.min(1, (r.width * 1.4 - d) / (r.width * 0.9)));
+        tx = Math.max(-1, Math.min(1, dx / (r.width * 0.6))) * near;
+        ty = Math.max(-1, Math.min(1, dy / (r.width * 0.6))) * near;
+        over = d < r.width * 0.46;
     }, { passive: true });
-    document.addEventListener("pointerleave", () => (over = false));
+    document.addEventListener("pointerleave", () => { over = false; tx = ty = 0; });
 
     function frame(now) {
         const dt = Math.min(now - (last || now), 50) / 1000;
@@ -75,7 +78,7 @@ export function initHeroC(reduced) {
         }
         spin += vel * dt;
         const idle = 12 * Math.sin((now / 1000) * (Math.PI * 2 / 10)); // one slow swing every 10 s
-        rot.style.transform = "rotateX(" + (6 - my * 14).toFixed(2) + "deg) rotateY(" + (idle + mx * 18 + spin).toFixed(2) + "deg)";
+        rot.style.transform = "rotateX(" + (6 - my * 22).toFixed(2) + "deg) rotateY(" + (idle + mx * 28 + spin).toFixed(2) + "deg)";
         raf = requestAnimationFrame(frame);
     }
     function sync() {
