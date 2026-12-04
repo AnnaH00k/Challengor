@@ -155,8 +155,8 @@ android {
         applicationId = "tech.hookin.challengor"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 2
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "1.1"
         // AdMob app ID, used in AndroidManifest.xml.
         manifestPlaceholders["admobAppId"] = "ca-app-pub-8710642569603774~6431136730"
     }
