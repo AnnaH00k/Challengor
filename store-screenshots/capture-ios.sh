@@ -40,6 +40,8 @@ SCREENS=(
 # The App Store takes at most 10 per set.
 STORE_PREMIUM=(01 02 03 04 05 09 10 12 13 14)
 STORE_FREE=(01 02 03 04 09 10 12 13 14 08)
+# Premium also takes the screens the framed store pictures need (frames/pictures.json), so they never fall back to Android shots.
+FRAMES_EXTRA=(06 07 11)
 route_of() { for s in $SCREENS; do [[ ${s%%:*} == $1 ]] && { echo ${${s#*:}%%:*}; return; }; done; }
 name_of() { for s in $SCREENS; do [[ ${s%%:*} == $1 ]] && { echo ${s##*:}; return; }; done; }
 
@@ -82,7 +84,7 @@ for mode in ${=MODES:-free premium}; do
   dir=$OUT/$mode
   mkdir -p $dir
   [[ -z "$ONLY" ]] && rm -f $dir/*.png(N)
-  if [[ $mode == premium ]]; then set=($STORE_PREMIUM); else set=($STORE_FREE); fi
+  if [[ $mode == premium ]]; then set=($STORE_PREMIUM $FRAMES_EXTRA); else set=($STORE_FREE); fi
   for nn in $set; do shot $adfree $nn $dir/$(name_of $nn).png; done
 done
 

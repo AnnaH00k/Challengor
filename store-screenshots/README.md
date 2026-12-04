@@ -38,6 +38,7 @@ The stores take fewer screenshots than there are screens, so each set is a pick 
 | Google Play free     | 01 02 03 09 10 13 14 08 (max 8)            |
 | App Store premium    | 01 02 03 04 05 09 10 12 13 14 (max 10)     |
 | App Store free       | 01 02 03 04 09 10 12 13 14 08 (max 10)     |
+| iOS/iPad extra       | 06 07 11 in `premium`, for the framed pictures |
 | Website premium      | all but 08                                 |
 | Website free         | 01 02 08                                   |
 
@@ -116,7 +117,9 @@ store-screenshots/capture-ios.sh <iPhone 17 Pro Max udid> ios
 store-screenshots/capture-ios.sh <iPad Pro 13-inch udid> ios-ipad
 ```
 
-`xcrun simctl list devices` shows the udids. The script builds `iosApp` (Debug) with
+`xcrun simctl list devices` shows the udids. Build once for the iPhone, then reuse it for the iPad:
+`SKIP_BUILD=1 store-screenshots/capture-ios.sh <iPad udid> ios-ipad`. In `premium` the script also takes 06, 07
+and 11, which only the framed store pictures use. The script builds `iosApp` (Debug) with
 `xcodebuild`, installs it, and sets `xcrun simctl status_bar ... override --time 9:41
 --batteryState charged --batteryLevel 100`. It then takes every shot with `xcrun simctl io <udid>
 screenshot`. Set `SKIP_BUILD=1` to reuse the last build.
@@ -153,7 +156,8 @@ frames/pictures.json   the 8 pictures: headline, sub-line, devices, stickers, po
 frames/compose.html    lays out one picture: compose.html?id=<picture id>&size=<android|ios|ipad>
 frames/style.css       colours (brand forest green, sage, a warm orange accent), frames, stickers
 frames/ring.png        the app icon's brush ring on a transparent background, faint in the back
-frames/render.ps1      renders every picture with headless Chrome or Edge
+frames/render.ps1      renders every picture with headless Chrome or Edge (Windows)
+frames/render.sh       the same on macOS
 store/<size>/NN-id.png the result: android 1080 x 1920, ios 1320 x 2868, ipad 2064 x 2752
 ```
 
@@ -161,6 +165,19 @@ store/<size>/NN-id.png the result: android 1080 x 1920, ios 1320 x 2868, ipad 20
 powershell -ExecutionPolicy Bypass -File store-screenshots\frames\render.ps1
 powershell -ExecutionPolicy Bypass -File store-screenshots\frames\render.ps1 -Sizes ios -Ids today,time
 ```
+
+On macOS use `render.sh` (zsh, Google Chrome; keep it in step with `render.ps1`):
+
+```sh
+store-screenshots/frames/render.sh --sizes ios,ipad
+store-screenshots/frames/render.sh --sizes ios --ids today,time
+```
+
+It flags a picture whose size is wrong or that misses a screenshot.
+
+`style.css` uses Windows fonts (Segoe UI Variable Display, Ink Free, Segoe UI Emoji). A Mac does not have
+them and falls back to other fonts, so its pictures look different. Use `render.sh` for previews only and
+render the pictures for the stores on Windows with `render.ps1`.
 
 Each size takes its screenshots from the first folder in `sources` that has the file: `android/premium`,
 `ios/premium` or `ios-ipad/premium`, then `web/premium`. A device can name another size's sources with

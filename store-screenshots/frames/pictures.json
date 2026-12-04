@@ -44,7 +44,17 @@
       "stickers": [
         { "text": "🔥 39-day streak", "x": 0.88, "y": 0.12, "rot": 8, "scale": 1.1 },
         { "text": "❄️ Freeze saved me!", "x": 0.1, "y": 0.5, "rot": -9, "style": "sage" }
-      ]
+      ],
+      "sizes": {
+        "ios": { "stickers": [
+            { "text": "🔥 128-day streak", "x": 0.88, "y": 0.12, "rot": 8, "scale": 1.1 },
+            { "text": "❄️ Freeze saved me!", "x": 0.1, "y": 0.5, "rot": -9, "style": "sage" }
+          ] },
+        "ipad": { "stickers": [
+            { "text": "🔥 128-day streak", "x": 0.88, "y": 0.12, "rot": 8, "scale": 1.1 },
+            { "text": "❄️ Freeze saved me!", "x": 0.1, "y": 0.5, "rot": -9, "style": "sage" }
+          ] }
+      }
     },
     {
       "id": "time",
@@ -60,7 +70,15 @@
         { "text": "⏱ 35 h 25 min|tracked this week", "x": 0.82, "y": 0.62, "rot": 6 }
       ],
       "sizes": {
+        "ios": { "stickers": [
+            { "text": "⬇ Import from Clockify", "x": 0.5, "y": 0.0, "rot": -3, "style": "sage" },
+            { "text": "⏱ 44 h 06 min|tracked this week", "x": 0.82, "y": 0.62, "rot": 6 }
+          ] },
         "ipad": {
+          "stickers": [
+            { "text": "⬇ Import from Clockify", "x": 0.5, "y": 0.0, "rot": -3, "style": "sage" },
+            { "text": "⏱ 44 h 06 min|tracked this week", "x": 0.82, "y": 0.62, "rot": 6 }
+          ],
           "devices": [
             { "screen": "09-calendar", "x": -0.06, "y": 0, "h": 1, "rot": -2, "tilt": 4, "z": 1 },
             { "screen": "10-tracker", "from": "ios", "x": 0.42, "y": 0.24, "h": 0.8, "rot": 4, "z": 2 }
@@ -84,24 +102,15 @@
           "tilt": 12,
           "z": 1,
           "dim": 0.1,
-          "only": ["android"]
+          "only": ["android", "ios"]
         },
         { "screen": "02-challenge-journey", "x": 0.25, "y": 0, "h": 1, "rot": 2, "z": 2 }
       ],
       "polaroids": [
-        { "src": "../demo-media/photos/adventure/03.jpg", "caption": "Day 196 ⛺", "x": 0.95, "y": 0.42, "rot": 9, "w": 0.27 },
-        { "src": "../demo-media/photos/reading/02.jpg", "caption": "Day 34 📚", "x": 0.04, "y": 0.72, "rot": -10, "w": 0.25 },
-        { "src": "../demo-media/photos/outdoors/04.jpg", "caption": "Day 203", "x": 0.9, "y": 0.86, "rot": -5, "w": 0.24 }
-      ],
-      "sizes": {
-        "ios": {
-          "polaroids": [
-            { "src": "../demo-media/photos/adventure/03.jpg", "caption": "Day 196 ⛺", "x": 1.0, "y": 0.3, "rot": 9, "w": 0.19 },
-            { "src": "../demo-media/photos/reading/02.jpg", "caption": "Day 34 📚", "x": 0.0, "y": 0.56, "rot": -10, "w": 0.18 },
-            { "src": "../demo-media/photos/outdoors/04.jpg", "caption": "Day 203", "x": 0.98, "y": 0.82, "rot": -5, "w": 0.18 }
-          ]
-        }
-      }
+        { "src": "../demo-media/photos/mountains/03.jpg", "caption": "Day 196 ⛰️", "x": 0.95, "y": 0.42, "rot": 9, "w": 0.27 },
+        { "src": "../demo-media/photos/study/02.jpg", "caption": "Day 34 📚", "x": 0.04, "y": 0.72, "rot": -10, "w": 0.25 },
+        { "src": "../demo-media/photos/trail/04.jpg", "caption": "Day 203", "x": 0.9, "y": 0.86, "rot": -5, "w": 0.24 }
+      ]
     },
     {
       "id": "focus",
