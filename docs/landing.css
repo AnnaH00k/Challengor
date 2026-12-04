@@ -227,6 +227,24 @@ section[id] { scroll-margin-top: 64px; }
 .js.motion .cta-mark img { --a: 0deg; }
 .js.motion .cta-mark.in img { animation: stamp-once 1.6s cubic-bezier(.3, .1, .2, 1) both; }
 @keyframes stamp-once { from { --a: 0deg; transform: rotate(-360deg); } to { --a: 360deg; transform: none; } }
+.cta-lead { margin-left: auto; margin-right: auto; }
+
+/* The way out (js/finalec.js, .finale-on): the section is pinned, the 3D C lands around the box #cta-ring, and the
+   text sits in the ring's hole (about 0.6 of the ring), so its size follows the ring (container units). */
+.finale-on .cta { height: 170vh; padding: 0; }
+/* The pin leaves room for the footer (107px), so at the very end of the page the ring is still whole. */
+.finale-on .cta-pin { position: sticky; top: 64px; height: calc(100vh - 64px - 108px); display: grid; place-items: center; }
+.finale-on .cta-ring {
+    --s: min(calc(100vh - 64px - 108px - 64px), 700px, 86vw);
+    width: var(--s); height: var(--s); max-width: none; padding: 0; margin: 0 auto;
+    display: grid; place-items: center; container-type: size;
+}
+.finale-on .cta-mark { display: none; }
+.finale-on .cta-body { width: 44cqw; opacity: var(--in, 0); transform: translateY(calc((1 - var(--in, 0)) * 3cqw)); }
+.finale-on .cta-body h2 { font-size: 4.7cqw; line-height: 1.12; margin: 0 0 2cqw; }
+.finale-on .cta-lead { font-size: 2.1cqw; margin: 0 auto 3cqw; max-width: 36cqw; }
+.finale-on .cta .buttons { flex-direction: column; align-items: center; gap: 1.2cqw; }
+.finale-on .cta .btn { font-size: max(13px, 1.95cqw); padding: 1.3cqw 2.6cqw; }
 
 /* ---------- And much more: the feature list and the gallery ----------
    Default: the list, then a swipe row of six screens. With .more-on (js/gallery3d.js: wide and tall screens,

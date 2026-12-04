@@ -1,4 +1,4 @@
-// The hero C in 3D: the logo's own brush stamp, stacked in thin layers for depth, in the depth scene (js/depth3d.js). It sits on the glass (z = 0) exactly where the
+// The hero C in 3D: the logo's own brush stamp (js/stamp3d.js) in the depth scene (js/depth3d.js). It sits on the glass (z = 0) exactly where the
 // hero's .c3d box is, so it lines up with the page.
 // 1. Arrive: it draws itself like a turning loader while the page loads, then slows down and settles with its
 //    opening on the right.
@@ -6,82 +6,24 @@
 //    leaves, it coasts and settles facing front again.
 // 3. Step through (wide screens, motion allowed): the hero is pinned for one screen of scrolling. The text fades
 //    out first, then the camera flies through the C's opening into the stars. Scrolling back plays it in reverse.
+import { buildStamp, SIZE } from "./stamp3d.js";
+
 const SAGE = 0xC5CDB6;
 const DEG = Math.PI / 180;
 const TAU = Math.PI * 2;
-// The logo's stamp, measured in img/logo-1024.png: the ring's centre in texture space, and the brush path from the
-// blunt end on the right (-4°) counter-clockwise over the top to the frayed tail at the lower right (-60°).
-const CX = 0.499, CY = 0.508;
-const START = -4 * DEG, SPAN = 304 * DEG;
-const PLANE = 2;                     // the whole image is 2 x 2 units...
-const SIZE = PLANE * 0.72;           // ...and the stamp about 1.44 of it
-const LAYERS = 16, DEPTH = 0.11;     // thickness from stacked copies, like a pressed stamp
 const HEADER = 64;
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const seg = (p, a, b) => clamp01((p - a) / (b - a));
 const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
-// The logo with its dark square keyed out, so only the sage brush stamp stays (same key as js/heroc.js).
-async function stampTexture(THREE) {
-    const img = new Image();
-    img.src = "img/logo-1024.png";
-    await img.decode();
-    const size = 1024;
-    const c = document.createElement("canvas");
-    c.width = c.height = size;
-    const g = c.getContext("2d");
-    g.drawImage(img, 0, 0, size, size);
-    const data = g.getImageData(0, 0, size, size);
-    const p = data.data;
-    for (let i = 0; i < p.length; i += 4) {
-        let a = (p[i + 1] - 60) / (190 - 60);
-        a = a < 0 ? 0 : a > 1 ? 1 : a;
-        p[i] = 197; p[i + 1] = 205; p[i + 2] = 182; p[i + 3] = Math.round(a * 255);
-    }
-    g.putImageData(data, 0, 0);
-    const tex = new THREE.CanvasTexture(c);
-    tex.anisotropy = 4;
-    return tex;
-}
-
 export async function createPortalC(depth, { box, hero, portal, loadProgress, reduced }) {
     const { THREE, scene } = depth;
     const root = document.documentElement;
     const wide = matchMedia("(min-width: 760px)");
-    const map = await stampTexture(THREE);
 
-    // One shader for every layer: the stamp with crisp edges, darker toward the back, and an angle mask that
-    // reveals the stroke along the brush path while it loads.
-    const uniforms = { map: { value: map }, reveal: { value: reduced ? 1 : 0 }, glow: { value: 0 } };
-    const vertexShader = "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
-    const fragmentShader = `
-        uniform sampler2D map; uniform float reveal; uniform float glow; uniform float shade;
-        varying vec2 vUv;
-        void main() {
-            vec4 t = texture2D(map, vUv);
-            if (t.a < 0.5) discard;
-            vec2 p = vUv - vec2(${CX}, ${CY});
-            float a = mod(atan(p.y, p.x) - (${START.toFixed(5)}) + 6.28319, 6.28319);
-            if (reveal < 1.0 && a > reveal * ${SPAN.toFixed(5)}) discard;
-            vec3 c = t.rgb * shade;
-            c = mix(c, vec3(0.93, 0.96, 0.88), glow * shade * 0.45);
-            gl_FragColor = vec4(c, 1.0);
-        }`;
-    const geo = new THREE.PlaneGeometry(PLANE, PLANE);
-    const spin = new THREE.Group();   // loader turn around the view axis
-    for (let i = 0; i < LAYERS; i++) {
-        const k = i / (LAYERS - 1); // 0 = back, 1 = front
-        const m = new THREE.ShaderMaterial({
-            uniforms: { ...uniforms, shade: { value: i === LAYERS - 1 ? 1 : 0.3 + 0.45 * k } },
-            vertexShader, fragmentShader, side: THREE.DoubleSide,
-        });
-        const layer = new THREE.Mesh(geo, m);
-        layer.position.z = (k - 0.5) * DEPTH;
-        spin.add(layer);
-    }
-    // The ring's centre (not the image's) is the pivot.
-    spin.children.forEach((l) => l.position.set((0.5 - CX) * PLANE, (0.5 - CY) * PLANE, l.position.z));
+    // The stamp, drawn along its brush path like a loader (js/stamp3d.js).
+    const { group: spin, uniforms } = await buildStamp(THREE, { reveal: reduced ? 1 : 0 });
 
     const turn = new THREE.Group();   // holds the loader turn
     turn.add(spin);

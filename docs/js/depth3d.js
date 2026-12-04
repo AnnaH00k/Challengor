@@ -73,7 +73,7 @@ export function initDepth(reduced) {
     // The glass at the start: H x W world units at z = 0, matching the viewport exactly.
     const view = () => { const H = 2 * D * TAN; return { W: H * (w / h), H, w, h }; };
 
-    let fly = 0, aimX = 0, aimY = 0;
+    let fly = 0, aimX = 0, aimY = 0, rush = 0;
     let mx = 0, my = 0, tmx = 0, tmy = 0, t = 0, last = 0, raf = 0;
     const hooks = [];
 
@@ -94,6 +94,7 @@ export function initDepth(reduced) {
         for (const f of hooks) f(dt);
         place();
         if (!reduced) group.position.y = scrollY * 0.0035;
+        group.position.z = rush * 9;
         group.rotation.y = t * 0.01;
         warm.rotation.z = t * 0.006;
         renderer.render(scene, camera);
@@ -138,6 +139,8 @@ export function initDepth(reduced) {
         onFrame(f) { hooks.push(f); request(); },
         // f: 0 (in front of the C) .. 1 (through it); x, y: the C's centre on the glass.
         setFly(f, x, y) { fly = f; aimX = x; aimY = y; },
+        // r: 0..1, the stars rush toward the camera (the finale, js/finalec.js).
+        setRush(r) { rush = r; },
         // Where the glass is now (after the fly-through it lies deeper), and the head offset. Objects that must
         // line up with the page are placed relative to this.
         glass() {

@@ -38,6 +38,14 @@ import("./depth3d.js")
             figures: [...document.querySelectorAll("#gallery figure")],
             reduced,
         })).catch((e) => console.warn("3D gallery unavailable", e));
+        // The way out: the finale C lands around the final call. Without it the small CSS stamp paints itself.
+        import("./finalec.js").then((m) => m.createFinaleC(depth, {
+            section: document.getElementById("cta"),
+            pin: document.querySelector(".cta-pin"),
+            box: document.getElementById("cta-ring"),
+            body: document.querySelector(".cta-body"),
+            reduced,
+        })).catch((e) => console.warn("3D finale unavailable", e));
     })
     .catch((e) => {
         console.warn("3D hero unavailable", e);
