@@ -220,7 +220,7 @@ export async function createPhone({ canvas, stage, shots, reduced }) {
     }
 
     // State: the pose from story.js, the mouse tilt, and the screen crossfade.
-    let pose = { tx: 0, ty: 0, rz: 0, rx: 0, ry: 0, sc: 1, dark: 1, glow: 0, screen: 0, still: true };
+    let pose = { tx: 0, ty: 0, rz: 0, rx: 0, ry: 0, sc: 1, dark: 0, glow: 0, screen: 0, still: true };
     let current = 0, fade = 1;
     let mx = 0, my = 0, tmx = 0, tmy = 0;
     let active = true, onScreen = true, raf = 0, last = 0, dirty = true;

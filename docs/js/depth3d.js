@@ -47,8 +47,8 @@ export function initDepth(reduced) {
         return new THREE.Points(geo, mat);
     }
     const group = new THREE.Group();
-    const sage = field(1500, 46, -32, 3, 0.09, 0xC5CDB6, 0.55);
-    const warm = field(70, 30, -14, 2, 0.16, 0xA94802, 0.45);
+    const sage = field(2000, 46, -32, 3, 0.09, 0xC5CDB6, 0.58);
+    const warm = field(90, 30, -14, 2, 0.16, 0xA94802, 0.45);
     group.add(sage, warm);
     scene.add(group);
 
@@ -64,8 +64,8 @@ export function initDepth(reduced) {
     let mx = 0, my = 0, tmx = 0, tmy = 0, t = 0, last = 0, raf = 0;
     function draw() {
         const sy = scrollY;
-        camera.position.x = mx * 1.4;
-        camera.position.y = -my * 0.9;
+        camera.position.x = mx * 1.9;
+        camera.position.y = -my * 1.2;
         camera.lookAt(target);
         group.position.y = sy * 0.0035;
         group.rotation.y = t * 0.01;

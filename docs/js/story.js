@@ -1,5 +1,5 @@
 // Feature story played by scrolling (wide screens). The phone's whole pose is a pure function of the story
-// progress p (0..1): eased keyframes for arrive → light up → 4 turns. p itself is smoothed toward the
+// progress p (0..1): eased keyframes for arrive → glow → 4 turns. p itself is smoothed toward the
 // scroll position each frame, so the phone never shakes. No randomness, no sin(scroll).
 // The pose drives the Three.js phone (js/phone3d.js) when WebGL works, otherwise the CSS phone.
 // Reduced motion: the phone stands still and the screens crossfade. Narrow screens: inline phones fly in.
@@ -102,9 +102,9 @@ export function initStory(reduced) {
         rz = 32 * spin; ry = -55 * spin; rx = 18 * spin;
         const land = clamp01(1 - Math.abs(ty) / (0.3 * sh)) * clamp01(1 - tx / (0.4 * sw));
 
-        // 2. Light up: dark screen → glow → Today.
+        // 2. Landing glow. The screen already shows Today while the phone flies in, so it is never black.
         const l = seg(p, K.light[0], K.light[1]);
-        const darkO = 1 - easeInOutCubic(seg(l, 0.3, 1));
+        const darkO = 0;
         const glowO = l < 0.5 ? bell(l) : Math.max(bell(l), 0.25);
 
         // 3. Steps: a full turn on the long axis per step; the screen swaps at 180°, while the back faces you.
