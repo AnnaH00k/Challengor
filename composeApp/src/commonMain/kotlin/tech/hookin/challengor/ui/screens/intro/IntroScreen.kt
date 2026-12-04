@@ -8,7 +8,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,8 +23,10 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -138,16 +139,9 @@ private fun Tutorial(onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     val last = pager.currentPage == introPages.lastIndex
 
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center,
-    ) {
+    val content: @Composable () -> Unit = {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = IntroMaxWidth)
-                .fillMaxHeight()
-                .heightIn(max = IntroMaxHeight),
+            modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
@@ -161,13 +155,48 @@ private fun Tutorial(onDone: () -> Unit) {
                 IntroPageContent(index, introPages[index])
             }
             PageDots(count = introPages.size, current = pager.currentPage)
-            MainButton(
-                text = if (last) "Let's go" else "Next",
-                onClick = {
-                    if (last) onDone() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
-                },
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // A mouse can't swipe the pager, so the web needs a way back.
+                if (pager.currentPage > 0) {
+                    TextButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }) {
+                        Text("Back")
+                    }
+                }
+                MainButton(
+                    text = if (last) "Let's go" else "Next",
+                    onClick = {
+                        if (last) onDone() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
+                    },
+                )
+            }
             Spacer(Modifier.height(8.dp))
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (maxWidth >= IntroCardBreakpoint) {
+            // Wide windows (web, desktop, tablets): one card in the middle, like a phone screen.
+            Surface(
+                modifier = Modifier
+                    .padding(24.dp)
+                    .widthIn(max = IntroCardWidth)
+                    .heightIn(max = IntroCardHeight)
+                    .fillMaxSize(),
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 2.dp,
+                shadowElevation = 4.dp,
+            ) {
+                content()
+            }
+        } else {
+            content()
         }
     }
 }
@@ -201,7 +230,13 @@ private fun IntroPageContent(index: Int, page: IntroPage) {
             textAlign = TextAlign.Center,
         )
         page.lead?.let {
-            Text(it, style = MaterialTheme.typography.bodyLarge, color = colors.onBackground, modifier = TextBlock)
+            Text(
+                it,
+                style = MaterialTheme.typography.bodyLarge,
+                color = colors.onBackground,
+                textAlign = TextAlign.Center,
+                modifier = TextBlock,
+            )
         }
         if (page.items.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = TextBlock) {
@@ -225,7 +260,7 @@ private fun IntroPageContent(index: Int, page: IntroPage) {
     }
 }
 
-/** One option on its own card: a number, the name in bold and a short description below. */
+/** One option: a number, the name in bold and a short description below. */
 @Composable
 private fun IntroItemRow(number: Int, item: IntroItem) {
     val colors = MaterialTheme.colorScheme
@@ -268,12 +303,16 @@ private fun PageDots(count: Int, current: Int) {
     }
 }
 
-/** Phones use the full size; wide and tall screens get one compact block in the middle. */
-private val IntroMaxWidth = 560.dp
-private val IntroMaxHeight = 760.dp
+/** From this width on, the tutorial is a card in the middle of the window; phones use the full screen. */
+private val IntroCardBreakpoint = 600.dp
+private val IntroCardWidth = 480.dp
+private val IntroCardHeight = 760.dp
 
-/** Lists stay narrow and centered under the title; each line is still left-aligned. */
-private val TextBlock = Modifier.fillMaxWidth().widthIn(max = 460.dp)
+/**
+ * Lists stay narrow and centered under the title; each line is left-aligned.
+ * The max comes first: after fillMaxWidth() it would be ignored.
+ */
+private val TextBlock = Modifier.widthIn(max = 400.dp).fillMaxWidth()
 
 @Preview
 @Composable
