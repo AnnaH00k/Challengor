@@ -175,6 +175,13 @@ object LegalTexts {
                     "§ 25 Abs. 1 TDDDG). Sie können sie jederzeit über \"Cookie settings\" unten auf jeder Seite " +
                     "widerrufen; die Analytics-Cookies werden dann gelöscht. Google ist nach dem EU-US Data " +
                     "Privacy Framework zertifiziert.",
+                "Google AdSense: Die Website und die Webversion laden den Werbedienst Google AdSense der Google " +
+                    "Ireland Limited. Im EWR, im Vereinigten Königreich und in der Schweiz fragt Google zuerst mit " +
+                    "einem eigenen Hinweis nach Ihrer Einwilligung, bevor Cookies oder personenbezogene Daten für " +
+                    "Werbung genutzt werden; ohne Einwilligung zeigt Google nur nicht personalisierte oder " +
+                    "eingeschränkte Anzeigen. Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO, " +
+                    "§ 25 Abs. 1 TDDDG), für nicht personalisierte Anzeigen mein berechtigtes Interesse an der " +
+                    "Finanzierung von Challengor (Art. 6 Abs. 1 lit. f DSGVO).",
             ),
         ),
         LegalSection(
