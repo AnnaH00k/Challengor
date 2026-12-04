@@ -1,6 +1,6 @@
 // Hero: a 3D "C" built from stacked copies of img/logo.png with CSS translateZ.
 // The logo has a dark square behind the C, so we key that out once on a canvas and use the result for every layer.
-// It turns slowly on its own (±12°) and tilts toward the mouse. It never reacts to scrolling.
+// It turns slowly on its own (±12°) and turns strongly toward the mouse (up to ±48°). It never reacts to scrolling.
 const LAYERS = 14;
 const GAP = 1.5; // px between layers
 
@@ -56,7 +56,8 @@ export function initHeroC(reduced) {
         mx += (tx - mx) * 0.06;
         my += (ty - my) * 0.06;
         const idle = 12 * Math.sin((now / 1000) * (Math.PI * 2 / 10)); // one slow swing every 10 s
-        rot.style.transform = "rotateX(" + (6 - my * 14).toFixed(2) + "deg) rotateY(" + (idle + mx * 18).toFixed(2) + "deg)";
+        rot.style.transform = "translate3d(" + (mx * 28).toFixed(1) + "px," + (my * 20).toFixed(1) + "px,0) rotateX(" +
+            (6 - my * 34).toFixed(2) + "deg) rotateY(" + (idle * (1 - Math.abs(mx)) + mx * 48).toFixed(2) + "deg) rotateZ(" + (mx * -6).toFixed(2) + "deg)";
         raf = requestAnimationFrame(frame);
     }
     function sync() {

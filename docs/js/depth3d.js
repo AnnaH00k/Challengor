@@ -1,6 +1,6 @@
-// Depth background: one fixed WebGL canvas behind the page with soft dots spread through a deep space.
-// The camera follows the mouse a little and looks at a far point, so near dots shift more than far ones (real
-// parallax). Scrolling moves the field up slowly. Drawn once and kept still with reduced motion.
+// Depth background: one fixed WebGL canvas behind the page with soft dots and bright stars spread through a deep
+// space. The camera follows the mouse (strongly in the hero, lightly further down) and looks at a far point, so
+// near dots shift more than far ones (real parallax). Scrolling moves the field up slowly. Still with reduced motion.
 import * as THREE from "../vendor/three.module.min.js";
 
 const BG = 0x1F2C13;
@@ -47,9 +47,10 @@ export function initDepth(reduced) {
         return new THREE.Points(geo, mat);
     }
     const group = new THREE.Group();
-    const sage = field(1500, 46, -32, 3, 0.09, 0xC5CDB6, 0.55);
-    const warm = field(70, 30, -14, 2, 0.16, 0xA94802, 0.45);
-    group.add(sage, warm);
+    const sage = field(4200, 52, -34, 3, 0.085, 0xC5CDB6, 0.6);
+    const stars = field(260, 26, -8, 3.5, 0.17, 0xF2F5EC, 0.85); // bright stars close by, they move the most
+    const warm = field(140, 34, -16, 2, 0.16, 0xA94802, 0.5);
+    group.add(sage, stars, warm);
     scene.add(group);
 
     let w = 0, h = 0;
@@ -64,9 +65,13 @@ export function initDepth(reduced) {
     let mx = 0, my = 0, tmx = 0, tmy = 0, t = 0, last = 0, raf = 0;
     function draw() {
         const sy = scrollY;
-        camera.position.x = mx * 1.4;
-        camera.position.y = -my * 0.9;
+        // In the hero the mouse swings the camera hard; further down it calms to a light parallax.
+        const hero = 1 - Math.min(sy / innerHeight, 1);
+        const amp = 1.4 + 3.6 * hero;
+        camera.position.x = mx * amp;
+        camera.position.y = -my * amp * 0.7;
         camera.lookAt(target);
+        camera.rotation.z += mx * 0.08 * hero;
         group.position.y = sy * 0.0035;
         group.rotation.y = t * 0.01;
         warm.rotation.z = t * 0.006;
@@ -76,7 +81,7 @@ export function initDepth(reduced) {
         const dt = Math.min(now - last, 100) / 1000;
         last = now;
         t += dt;
-        const k = 1 - Math.pow(1 - 0.04, dt * 60);
+        const k = 1 - Math.pow(1 - 0.06, dt * 60);
         mx += (tmx - mx) * k;
         my += (tmy - my) * k;
         draw();
