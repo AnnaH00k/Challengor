@@ -388,10 +388,10 @@
 </footer>
 
 <script>
-    // Store listings: fill in once the apps are live. Empty means the button shows "Coming soon".
+    // Store listings. An empty value makes the button show "Coming soon".
     var STORE_URLS = {
         play: "https://play.google.com/store/apps/details?id=tech.hookin.challengor",
-        appStore: ""   // https://apps.apple.com/app/id<number from App Store Connect>
+        appStore: "https://apps.apple.com/app/id6841293252"
     };
     document.querySelectorAll("[data-store]").forEach(function (a) {
         var url = STORE_URLS[a.getAttribute("data-store")];
