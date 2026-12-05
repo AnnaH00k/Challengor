@@ -94,8 +94,10 @@ flowchart LR
 - **Class map**: tab *Class map* (zoom view with search, or `documentation/generated/classmap/`). A UML class diagram of everything in
   `shared` and `composeApp` `commonMain`: one box per class, interface, object and enum (fields, then functions), one
   «file» box per file with top-level functions, one «expect» box per platform seam. Lines show inheritance, fields
-  and uses. Printed the same way as the wall map; page 1 has the legend. No box is ever cut by a seam: boxes are
-  packed into the safe area of each sheet, and a box taller than a sheet is split into `(1/2)`, `(2/2)`.
+  and uses. Printed the same way as the wall map; page 1 has the legend. No box is ever cut by a seam, and a box
+  taller than a sheet is split into `(1/2)`, `(2/2)`. Boxes sit in a grid; lines run only in the gaps between columns
+  and rows, each in its own lane and colour (neighbouring lanes differ), never under a box. In the portal's zoom view,
+  hover a line to bring it forward, or click a box to show only its lines.
 
 **Hand-written** – update when you change:
 

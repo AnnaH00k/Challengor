@@ -2,6 +2,7 @@ package tech.hookin.challengor.docgen
 
 import java.io.File
 import java.nio.file.Files
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -114,13 +115,37 @@ class ClassMapTest {
                 repeat((i * 7) % 23 + 1) { fields += CmLine("+ field$it: List<Map<String, Item$i>>") }
                 repeat(if (i % 31 == 0) 90 else (i * 5) % 11) { methods += CmLine("+ method$it(a: Int, b: String): Boolean") }
                 if (i > 0) fieldTypes += "Box${i - 1}"
+                // Long lines across the poster too, so channels and lanes fill up.
+                if (i % 5 == 0) useTypes += "Box${(i * 37 + 11) % 140}"
+                if (i % 9 == 0) supertypes += "Box${(i * 53 + 3) % 140}"
             }
         }
         val map = ClassMap(boxes)
         assertTrue(map.cols >= 2 && map.rows >= 2, "should cross seams both ways, got ${map.cols} × ${map.rows}")
         assertEquals(emptyList(), map.problems())
         assertTrue(map.items.any { it.title.first().endsWith("(1/2)") || it.title.first().contains("(1/") }, "tall boxes are split")
-        map.items.forEach { assertTrue(it.w <= SLOT_W + 0.01, "${it.title} is ${it.w} mm wide") }
+        map.items.forEach { assertTrue(it.w <= COL_W + 0.01, "${it.title} is ${it.w} mm wide") }
+        assertEquals(map.edges.size, map.routes.size, "every line is drawn")
+    }
+
+    @Test
+    fun linesAreOrthogonalAndEndOnBoxSides() {
+        val map = ClassMap(parse())
+        assertTrue(map.routes.isNotEmpty())
+        map.routes.forEach { r ->
+            r.points.zipWithNext { a, b ->
+                assertTrue(abs(a.first - b.first) < 1e-6 || abs(a.second - b.second) < 1e-6, "segment $a → $b is not straight")
+            }
+            val from = map.items.first { it.box?.key == r.edge.from }
+            val to = map.items.first { it.box?.key == r.edge.to }
+            val (sx, sy) = r.points.first()
+            val (ex, ey) = r.points.last()
+            assertTrue(abs(sx - from.x) < 1e-6 || abs(sx - from.right) < 1e-6, "starts on a side of ${from.box?.name}")
+            assertTrue(sy in from.y..from.bottom)
+            assertTrue(abs(ex - to.x) < 1e-6 || abs(ex - to.right) < 1e-6, "ends on a side of ${to.box?.name}")
+            assertTrue(ey in to.y..to.bottom)
+        }
+        assertEquals(emptyList(), map.lineProblems())
     }
 
     @Test

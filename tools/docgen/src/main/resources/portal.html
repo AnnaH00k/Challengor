@@ -64,6 +64,11 @@
   .zoom-view:active { cursor:grabbing; }
   .zoom-view svg { width:100%; height:100%; display:block; }
   .zoom-view .hit { fill:#ffd400; fill-opacity:0.55; }
+  /* Class map lines: hover one to bring it forward, click a box to show only its lines. */
+  .zoom-view svg:has(.edge:hover) .edge:not(:hover) { opacity:0.15; }
+  .zoom-view .edge:hover path:nth-of-type(2), .zoom-view .edge.on path:nth-of-type(2) { stroke-width:0.9; }
+  .zoom-view svg.focus .edge { opacity:0.1; }
+  .zoom-view svg.focus .edge.on { opacity:1; }
   .toolbar .find { min-width:200px; }
   #wallprint { display:none; }
   @page { size: A4 portrait; margin: 0; }
@@ -368,6 +373,15 @@
         svg.appendChild(g);
         zoom = d3.zoom().scaleExtent([0.5, 120]).on('zoom', (e) => g.setAttribute('transform', e.transform));
         d3.select(svg).call(zoom).on('dblclick.zoom', null);
+        // Click a box: only its lines stay strong. Click empty space: all lines again.
+        svg.addEventListener('click', (e) => {
+          const box = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.dataset && el.dataset.box);
+          svg.querySelectorAll('.edge.on').forEach((el) => el.classList.remove('on'));
+          if (!box) { svg.classList.remove('focus'); return; }
+          const name = box.dataset.box;
+          svg.querySelectorAll('.edge').forEach((el) => { if (el.dataset.from === name || el.dataset.to === name) el.classList.add('on'); });
+          svg.classList.add('focus');
+        });
       }
       // Screen pixels per map millimetre at zoom 1 (the whole map fitted).
       function baseScale() {
