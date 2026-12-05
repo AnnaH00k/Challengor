@@ -1,4 +1,4 @@
-// Google Analytics for the website and the web app (/app/), following Google's consent message.
+// Google Analytics and Google Tag Manager for the website and the web app (/app/), following Google's consent message.
 // The consent banner itself comes from AdSense (Privacy & messaging → European regulations), loaded by the
 // adsbygoogle.js script on every page. It answers through the standard TCF API (__tcfapi):
 //  - EU rules don't apply (outside the EEA, UK and Switzerland): Analytics loads.
@@ -8,6 +8,7 @@
 // Any link with data-consent-open (footer "Cookie settings") opens Google's message again.
 (function () {
     var GA_ID = 'G-9111JNCVNW';
+    var GTM_ID = 'GTM-58V4X33V';
     var GOOGLE_VENDOR = 755;
     var TCF_WAIT_MS = 10000;
     var loaded = false;
@@ -27,6 +28,12 @@
         s.async = true;
         s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID;
         document.head.appendChild(s);
+        // Tag Manager: same consent as Analytics.
+        window.dataLayer.push({ 'gtm.start': Date.now(), event: 'gtm.js' });
+        var t = document.createElement('script');
+        t.async = true;
+        t.src = 'https://www.googletagmanager.com/gtm.js?id=' + GTM_ID;
+        document.head.appendChild(t);
     }
 
     // Removes the Analytics cookies after someone withdraws who had agreed before.
