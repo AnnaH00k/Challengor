@@ -7,7 +7,7 @@
 //  - No answer (ad blocker, script blocked): Analytics stays off.
 // Any link with data-consent-open (footer "Cookie settings") opens Google's message again.
 (function () {
-    var GA_ID = 'G-DZWMD4C8X2';
+    var GA_ID = 'G-9111JNCVNW';
     var GOOGLE_VENDOR = 755;
     var TCF_WAIT_MS = 10000;
     var loaded = false;
