@@ -54,7 +54,7 @@ generator whenever a commit contains `.kt`/`.kts` files and adds the result to t
 ### Developer portal (`docs/dev/`)
 
 The generator also writes `docs/dev/index.html`: one page with tabs **Mindmap** (clickable, collapsible, search),
-**Diagrams**, **Pages**, **Platforms**, **Docs**, **Print wall map** and **Print class map** (the A4 puzzles, each with "Export SVG").
+**Diagrams**, **Pages**, **Platforms**, **Docs**, **Wall map** and **Class map** (each a zoomable view with search, plus the A4 sheets to print and "Export SVG").
 Its content is encrypted (AES-256-GCM, key from PBKDF2-SHA256) with the password in the git-ignored file
 `docs.password` in the repository root. Without that file the generator skips the portal and prints a warning.
 

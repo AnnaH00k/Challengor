@@ -145,11 +145,11 @@ private fun generatedIndex(f: Facts, wall: WallMap, classMap: ClassMap): String 
     append("| expect declarations | ").append(f.expects.size).append(" |\n")
     append("| Mind map nodes | ").append(buildMindMap(f).count()).append(" |\n")
     append("| Class map boxes / lines | ").append(classMap.boxes.size).append(" / ").append(classMap.edges.size).append(" |\n\n")
-    append("## Printing the wall map\n\nOpen the portal (`docs/dev/`, tab *Print wall map*) and print, or print `wallmap/assembly.svg` ")
+    append("## Printing the wall map\n\nOpen the portal (`docs/dev/`, tab *Wall map*, button *Print wall map*) and print, or print `wallmap/assembly.svg` ")
     append("and the `tile-*.svg` files at 100 % on A4 portrait. Cut the left and top margin of each sheet at the cut marks, ")
     append("keep the shaded 5 mm strip on the right and bottom, and lay the next sheet over it. The label in the corner ")
     append("(e.g. `B3`: column B, row 3) and the arrows to the neighbours tell where each sheet goes.\n\n")
-    append("## Printing the class map\n\nThe same way: portal tab *Print class map*, or `classmap/assembly.svg` and the `tile-*.svg` ")
+    append("## Printing the class map\n\nThe same way: portal tab *Class map*, button *Print class map*, or `classmap/assembly.svg` and the `tile-*.svg` ")
     append("files at 100 % on A4 portrait. The assembly page explains the boxes and lines.\n")
 }
 

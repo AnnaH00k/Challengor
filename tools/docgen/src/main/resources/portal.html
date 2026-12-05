@@ -59,6 +59,12 @@
   .wall-grid .tile, .assembly { background:#fff; box-shadow:0 1px 6px #0008; filter:invert(1) hue-rotate(180deg); }
   .wall-grid .tile svg, .assembly svg { width:100%; height:auto; display:block; }
   .assembly { max-width:420px; }
+  /* Zoom view: the whole map on white (as on paper), drag to move, scroll or pinch to zoom. */
+  .zoom-view { position:absolute; left:0; right:0; bottom:0; top:49px; background:#fff; overflow:hidden; cursor:grab; touch-action:none; }
+  .zoom-view:active { cursor:grabbing; }
+  .zoom-view svg { width:100%; height:100%; display:block; }
+  .zoom-view .hit { fill:#ffd400; fill-opacity:0.55; }
+  .toolbar .find { min-width:200px; }
   #wallprint { display:none; }
   @page { size: A4 portrait; margin: 0; }
   @media print {
@@ -91,8 +97,8 @@
     <button class="tab" data-tab="pages">Pages</button>
     <button class="tab" data-tab="platforms">Platforms</button>
     <button class="tab" data-tab="docs">Docs</button>
-    <button class="tab" data-tab="wall">Print wall map</button>
-    <button class="tab" data-tab="classmap">Print class map</button>
+    <button class="tab" data-tab="wall">Wall map</button>
+    <button class="tab" data-tab="classmap">Class map</button>
     <span class="spacer"></span>
     <span id="commit" style="font-size:12px;color:#cfd6c6"></span>
     <a id="gh-docs" target="_blank" rel="noopener">Docs on GitHub</a>
@@ -114,23 +120,39 @@
     <section id="tab-platforms"><div class="split"><nav class="side" id="pf-side"></nav><div class="doc" id="pf-view"></div></div></section>
     <section id="tab-docs"><div class="split"><nav class="side" id="doc-side"></nav><div class="doc" id="doc-view"></div></div></section>
     <section id="tab-wall">
-      <div class="toolbar">
+      <div class="toolbar" id="wall-toolbar">
+        <button class="btn light" id="wall-mode">Show sheets</button>
+        <span id="wall-zoomtools" style="display:contents">
+          <input class="find" id="wall-find" type="search" placeholder="Find text, Enter for next…">
+          <button class="btn light" id="wall-in">+</button>
+          <button class="btn light" id="wall-out">−</button>
+          <button class="btn light" id="wall-fit">Fit</button>
+        </span>
         <button class="btn" id="wall-print">Print wall map</button>
         <button class="btn light" id="wall-svg">Export SVG</button>
         <span id="wall-info" style="color:var(--muted);font-size:13px"></span>
       </div>
-      <div class="wall-preview">
+      <div class="zoom-view" id="wall-zoom"></div>
+      <div class="wall-preview" id="wall-sheets" style="display:none">
         <div class="assembly" id="wall-assembly"></div>
         <div class="wall-grid" id="wall-grid"></div>
       </div>
     </section>
     <section id="tab-classmap">
-      <div class="toolbar">
+      <div class="toolbar" id="classmap-toolbar">
+        <button class="btn light" id="classmap-mode">Show sheets</button>
+        <span id="classmap-zoomtools" style="display:contents">
+          <input class="find" id="classmap-find" type="search" placeholder="Find a class or member, Enter for next…">
+          <button class="btn light" id="classmap-in">+</button>
+          <button class="btn light" id="classmap-out">−</button>
+          <button class="btn light" id="classmap-fit">Fit</button>
+        </span>
         <button class="btn" id="classmap-print">Print class map</button>
         <button class="btn light" id="classmap-svg">Export SVG</button>
         <span id="classmap-info" style="color:var(--muted);font-size:13px"></span>
       </div>
-      <div class="wall-preview">
+      <div class="zoom-view" id="classmap-zoom"></div>
+      <div class="wall-preview" id="classmap-sheets" style="display:none">
         <div class="assembly" id="classmap-assembly"></div>
         <div class="wall-grid" id="classmap-grid"></div>
       </div>
@@ -332,6 +354,71 @@
         const a = document.createElement('a'); a.href = url; a.download = fileName; a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       };
+
+      // Zoom view: the full SVG, wrapped in one <g> that d3.zoom moves and scales.
+      const view = $(key + '-zoom');
+      let svg = null, g = null, zoom = null;
+      function placeView() { view.style.top = $(key + '-toolbar').offsetHeight + 'px'; }
+      function buildZoom() {
+        view.innerHTML = w.full;
+        svg = view.querySelector('svg');
+        svg.removeAttribute('width'); svg.removeAttribute('height');
+        g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        while (svg.firstChild) g.appendChild(svg.firstChild);
+        svg.appendChild(g);
+        zoom = d3.zoom().scaleExtent([0.5, 120]).on('zoom', (e) => g.setAttribute('transform', e.transform));
+        d3.select(svg).call(zoom).on('dblclick.zoom', null);
+      }
+      // Screen pixels per map millimetre at zoom 1 (the whole map fitted).
+      function baseScale() {
+        const vb = svg.viewBox.baseVal, r = svg.getBoundingClientRect();
+        return Math.min(r.width / vb.width, r.height / vb.height);
+      }
+      const animate = () => d3.select(svg).transition().duration(450);
+      $(key + '-in').onclick = () => zoom.scaleBy(animate(), 1.6);
+      $(key + '-out').onclick = () => zoom.scaleBy(animate(), 1 / 1.6);
+      $(key + '-fit').onclick = () => animate().call(zoom.transform, d3.zoomIdentity);
+
+      // Find: box names (bold) first, then members; Enter jumps to the next hit.
+      let hits = [], hit = -1, lastQ = '', mark = null;
+      const find = $(key + '-find');
+      find.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        const q = find.value.trim().toLowerCase();
+        if (!q) return;
+        if (q !== lastQ) {
+          const all = Array.from(g.querySelectorAll('text')).filter((t) => t.textContent.toLowerCase().includes(q));
+          hits = all.filter((t) => t.getAttribute('font-weight') === 'bold').concat(all.filter((t) => t.getAttribute('font-weight') !== 'bold'));
+          hit = -1; lastQ = q;
+        }
+        if (!hits.length) { $(key + '-info').textContent = 'Not found: ' + find.value; return; }
+        hit = (hit + 1) % hits.length;
+        const b = hits[hit].getBBox();
+        if (mark) mark.remove();
+        mark = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        mark.setAttribute('class', 'hit');
+        mark.setAttribute('x', b.x - 1); mark.setAttribute('y', b.y - 0.6);
+        mark.setAttribute('width', b.width + 2); mark.setAttribute('height', b.height + 1.2);
+        hits[hit].parentNode.insertBefore(mark, hits[hit]);
+        // About 4 screen pixels per millimetre: 3.5 mm text reads at ~14 px.
+        const vb = svg.viewBox.baseVal, k = Math.max(1, 4 / baseScale());
+        const t = d3.zoomIdentity.translate(vb.x + vb.width / 2 - k * (b.x + b.width / 2), vb.y + vb.height / 2 - k * (b.y + b.height / 2)).scale(k);
+        animate().call(zoom.transform, t);
+        $(key + '-info').textContent = (hit + 1) + ' / ' + hits.length + ' for "' + find.value + '"';
+      });
+
+      // Zoom view by default; "Show sheets" switches to the print preview.
+      let zooming = true;
+      function showMode() {
+        view.style.display = zooming ? 'block' : 'none';
+        $(key + '-sheets').style.display = zooming ? 'none' : 'block';
+        $(key + '-zoomtools').style.display = zooming ? 'contents' : 'none';
+        $(key + '-mode').textContent = zooming ? 'Show sheets' : 'Zoom view';
+        if (zooming) { placeView(); if (!svg) buildZoom(); }
+      }
+      $(key + '-mode').onclick = () => { zooming = !zooming; showMode(); };
+      window.addEventListener('resize', placeView);
+      showMode();
     }
 
     route();

@@ -88,10 +88,10 @@ flowchart LR
   Without it, the generator still writes `documentation/generated/` but skips `docs/dev/index.html` and prints a warning.
   The page decrypts in the browser (WebCrypto: PBKDF2-SHA256, 310,000 iterations → AES-256-GCM). An unchanged content
   keeps the same ciphertext, so the page only changes when the docs do.
-- **Wall map**: tab *Print wall map* in the portal (or the SVGs in `documentation/generated/wallmap/`). Print at 100 %
+- **Wall map**: tab *Wall map* in the portal (zoom view to read it on screen, *Show sheets* and *Print wall map* for paper) (or the SVGs in `documentation/generated/wallmap/`). Print at 100 %
   on A4 portrait; page 1 is the assembly map, then one sheet per tile (label like `B3` in the corner, neighbours at the
   edges, cut marks and a 5 mm overlap strip on the right and bottom).
-- **Class map**: tab *Print class map* (or `documentation/generated/classmap/`). A UML class diagram of everything in
+- **Class map**: tab *Class map* (zoom view with search, or `documentation/generated/classmap/`). A UML class diagram of everything in
   `shared` and `composeApp` `commonMain`: one box per class, interface, object and enum (fields, then functions), one
   «file» box per file with top-level functions, one «expect» box per platform seam. Lines show inheritance, fields
   and uses. Printed the same way as the wall map; page 1 has the legend. No box is ever cut by a seam: boxes are
