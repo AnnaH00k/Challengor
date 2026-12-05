@@ -148,14 +148,26 @@ is faked and shows a frame of the demo's work timelapse.
 
 ## Store pictures (marketing frames)
 
-`frames/` turns the screenshots into the pictures the stores show: a headline, a short line, the
-screenshots in drawn phone or tablet frames, stickers and polaroids of the demo photos.
+`frames/` turns the screenshots into the pictures the stores show. The style is plain: each picture
+names one function with a short headline and one sub-line, above one whole, upright device in a drawn
+frame on a calm forest-green background. No emojis, stickers or tilted and cut-off phones. The header
+has a fixed height, so the phone is the same size in every picture; keep headlines to one line.
+
+| #  | id       | Headline               | Screen               |
+|----|----------|------------------------|----------------------|
+| 01 | today    | Your day at a glance   | 01-today             |
+| 02 | create   | Build any challenge    | 12-create            |
+| 03 | tracker  | Track your time        | 10-tracker           |
+| 04 | calendar | Plan in a calendar     | 09-calendar          |
+| 05 | reports  | Reports for every goal | 13-stats             |
+| 06 | focus    | Focus mode             | 03-focus-recording   |
+| 07 | journey  | Progress in photos     | 02-challenge-journey |
+| 08 | private  | Private by design      | 07-moments           |
 
 ```
-frames/pictures.json   the 8 pictures: headline, sub-line, devices, stickers, polaroids, chips, ribbon
+frames/pictures.json   the 8 pictures: headline, sub-line, devices
 frames/compose.html    lays out one picture: compose.html?id=<picture id>&size=<android|ios|ipad>
-frames/style.css       colours (brand forest green, sage, a warm orange accent), frames, stickers
-frames/ring.png        the app icon's brush ring on a transparent background, faint in the back
+frames/style.css       colours (brand forest green, sage) and the device frames
 frames/render.ps1      renders every picture with headless Chrome or Edge (Windows)
 frames/render.sh       the same on macOS
 store/<size>/NN-id.png the result: android 1080 x 1920, ios 1320 x 2868, ipad 2064 x 2752
@@ -163,29 +175,27 @@ store/<size>/NN-id.png the result: android 1080 x 1920, ios 1320 x 2868, ipad 20
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File store-screenshots\frames\render.ps1
-powershell -ExecutionPolicy Bypass -File store-screenshots\frames\render.ps1 -Sizes ios -Ids today,time
+powershell -ExecutionPolicy Bypass -File store-screenshots\frames\render.ps1 -Sizes ios -Ids today,tracker
 ```
 
 On macOS use `render.sh` (zsh, Google Chrome; keep it in step with `render.ps1`):
 
 ```sh
 store-screenshots/frames/render.sh --sizes ios,ipad
-store-screenshots/frames/render.sh --sizes ios --ids today,time
+store-screenshots/frames/render.sh --sizes ios --ids today,tracker
 ```
 
-It flags a picture whose size is wrong or that misses a screenshot.
+It flags a picture whose size is wrong or that misses a screenshot. `style.css` uses Segoe UI Variable
+Display, which a Mac does not have, so use `render.sh` for previews and render the store pictures on Windows.
 
-`style.css` uses Windows fonts (Segoe UI Variable Display, Ink Free, Segoe UI Emoji). A Mac does not have
-them and falls back to other fonts, so its pictures look different. Use `render.sh` for previews only and
-render the pictures for the stores on Windows with `render.ps1`.
+The iPhone and iPad pictures use the iOS and iPad shots only (all 8 screens are in `ios/premium` and
+`ios-ipad/premium`), so no Android screen ends up in the App Store.
 
 Each size takes its screenshots from the first folder in `sources` that has the file: `android/premium`,
 `ios/premium` or `ios-ipad/premium`, then `web/premium`. A device can name another size's sources with
-`"from": "ios"` (the iPad pictures put an iPhone next to the iPad). Items with `"only": ["android"]` are
-left out elsewhere, and `"sizes": { "ipad": {...} }` overrides fields for one size. The ribbon
-"Friends & groups – coming soon" is Android only: Apple does not allow features that are not in the app
-(guideline 2.3). Google Play takes at most 8 pictures; there are 8.
+`"from": "ios"`; several devices stand side by side, upright and whole. Items with `"only": ["android"]`
+are left out elsewhere, and `"sizes": { "ipad": {...} }` overrides fields for one size. Google Play takes
+at most 8 pictures; there are 8.
 
 To look at a picture in a browser, start Chrome with `--allow-file-access-from-files` (the page reads
-`pictures.json`). The polaroids use photos from `demo-media/photos` (Unsplash licence, see its
-`CREDITS.md`).
+`pictures.json`).
