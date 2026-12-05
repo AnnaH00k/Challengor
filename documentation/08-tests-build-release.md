@@ -73,7 +73,7 @@ Details: project `README.md`, section "Releasing to the stores".
 flowchart LR
     C["git commit<br/>with .kt / .kts files"] --> H[".githooks/pre-commit"]
     H --> G["./gradlew -q :tools:docgen:run"]
-    G --> O1["documentation/generated/*<br/>models, navigation, pages, platforms,<br/>repositories, structure, mindmap, wallmap/"]
+    G --> O1["documentation/generated/*<br/>models, navigation, pages, platforms,<br/>repositories, structure, mindmap,<br/>wallmap/, classmap/"]
     G -->|"docs.password exists"| O2["docs/dev/index.html<br/>(encrypted portal)"]
     O1 --> A["git add documentation/generated docs/dev"]
     O2 --> A
@@ -91,6 +91,11 @@ flowchart LR
 - **Wall map**: tab *Print wall map* in the portal (or the SVGs in `documentation/generated/wallmap/`). Print at 100 %
   on A4 portrait; page 1 is the assembly map, then one sheet per tile (label like `B3` in the corner, neighbours at the
   edges, cut marks and a 5 mm overlap strip on the right and bottom).
+- **Class map**: tab *Print class map* (or `documentation/generated/classmap/`). A UML class diagram of everything in
+  `shared` and `composeApp` `commonMain`: one box per class, interface, object and enum (fields, then functions), one
+  «file» box per file with top-level functions, one «expect» box per platform seam. Lines show inheritance, fields
+  and uses. Printed the same way as the wall map; page 1 has the legend. No box is ever cut by a seam: boxes are
+  packed into the safe area of each sheet, and a box taller than a sheet is split into `(1/2)`, `(2/2)`.
 
 **Hand-written** – update when you change:
 

@@ -101,7 +101,7 @@ private fun parseDeclarations(f: SourceFile, from: Int, to: Int, parent: String?
     }
 }
 
-private fun skipSpaces(text: String, from: Int): Int {
+internal fun skipSpaces(text: String, from: Int): Int {
     var i = from
     while (i < text.length && text[i].isWhitespace()) i++
     return i
@@ -110,7 +110,7 @@ private fun skipSpaces(text: String, from: Int): Int {
 private fun lineEnd(text: String, from: Int): Int = text.indexOf('\n', from).let { if (it < 0) text.length else it }
 
 /** The `{` opening the class body after a supertype list, or -1 if the declaration has no body. */
-private fun findBodyStart(text: String, from: Int, to: Int): Int {
+internal fun findBodyStart(text: String, from: Int, to: Int): Int {
     var depth = 0
     var i = from
     while (i < to) {
@@ -132,7 +132,7 @@ private fun findBodyStart(text: String, from: Int, to: Int): Int {
     return -1
 }
 
-private fun parseEnumEntries(body: String): List<String> {
+internal fun parseEnumEntries(body: String): List<String> {
     // Entries end at the first top-level `;`.
     var depth = 0
     var end = body.length

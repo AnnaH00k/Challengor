@@ -15,11 +15,13 @@ fun main(args: Array<String>) {
     require(File(root, "settings.gradle.kts").isFile) { "Not the repository root: $root (pass the root folder as the first argument)" }
     val result = generate(root)
     println("docgen: ${result.written} file(s) changed, ${result.unchanged} unchanged in documentation/generated" +
-        ", wall map ${result.wallCols} x ${result.wallRows} = ${result.wallCols * result.wallRows} A4 tiles")
+        ", wall map ${result.wallCols} x ${result.wallRows} = ${result.wallCols * result.wallRows} A4 tiles" +
+        ", class map ${result.classCols} x ${result.classRows} = ${result.classCols * result.classRows} A4 tiles")
     result.warnings.forEach { System.err.println("docgen: WARNING: $it") }
 }
 
-class Result(val written: Int, val unchanged: Int, val wallCols: Int, val wallRows: Int, val warnings: List<String>)
+class Result(
+    val written: Int, val unchanged: Int, val wallCols: Int, val wallRows: Int, val classCols: Int, val classRows: Int, val warnings: List<String>)
 
 fun generate(root: File): Result {
     val repo = Repo(root)
@@ -53,26 +55,26 @@ fun generate(root: File): Result {
     val writer = Writer()
     val mind = buildMindMap(facts)
     val wall = WallMap(mind)
+    val classFiles = repo.files.filter { (it.module == "shared" || it.module == "composeApp") && it.sourceSet == "commonMain" }
+    val classMap = ClassMap(parseClassBoxes(classFiles, facts.expects))
     // The commit line changes only together with real content: if everything but the line is as on disk,
     // the old line stays, so re-running after a commit (or without code changes) gives no diff.
     val previous = File(out, "README.md").takeIf { it.isFile }?.readText()
         ?.let { Regex("from commit `([0-9a-f]+)`").find(it)?.groupValues?.get(1) }
     facts.commit = previous ?: commit
-    var generated = generatedMarkdown(facts, mind, wall)
+    var generated = generatedMarkdown(facts, mind, wall, classMap)
     if (previous != null && previous != commit && generated.any { (name, text) -> !Writer.sameAsFile(File(out, name), text) }) {
         facts.commit = commit
-        generated = generatedMarkdown(facts, mind, wall)
+        generated = generatedMarkdown(facts, mind, wall, classMap)
     }
     generated.forEach { (name, text) -> writer.write(File(out, name), text) }
     // Wall map tiles; old tiles of a bigger grid are removed.
-    val wallDir = File(out, "wallmap")
-    val wallFiles = linkedMapOf("assembly.svg" to wall.assemblySvg(), "full.svg" to wall.fullSvg())
-    for (r in 0 until wall.rows) for (c in 0 until wall.cols) wallFiles["tile-${wall.label(c, r)}.svg"] = wall.tileSvg(c, r)
-    wallFiles.forEach { (name, text) -> writer.write(File(wallDir, name), text) }
-    wallDir.listFiles()?.filter { it.name !in wallFiles }?.forEach { it.delete(); writer.written++ }
+    writePoster(File(out, "wallmap"), wall, writer)
+    writePoster(File(out, "classmap"), classMap, writer)
 
     val warnings = mutableListOf<String>()
     wall.problems().forEach { warnings += "wall map: $it" }
+    classMap.problems().forEach { warnings += "class map: $it" }
     val passwordFile = File(root, "docs.password")
     if (!passwordFile.isFile) {
         warnings += "docs.password not found in the repository root: skipped the encrypted portal docs/dev/index.html. " +
@@ -80,13 +82,13 @@ fun generate(root: File): Result {
     } else {
         val password = passwordFile.readText().trim()
         if (password.length < 8) warnings += "docs.password is shorter than 8 characters: skipped docs/dev/index.html."
-        else writePortal(root, facts, mind, wall, generated, password, writer, warnings)
+        else writePortal(root, facts, mind, wall, classMap, generated, password, writer, warnings)
     }
-    return Result(writer.written, writer.unchanged, wall.cols, wall.rows, warnings)
+    return Result(writer.written, writer.unchanged, wall.cols, wall.rows, classMap.cols, classMap.rows, warnings)
 }
 
 private fun writePortal(
-    root: File, facts: Facts, mind: Node, wall: WallMap, generated: Map<String, String>,
+    root: File, facts: Facts, mind: Node, wall: WallMap, classMap: ClassMap, generated: Map<String, String>,
     password: String, writer: Writer, warnings: MutableList<String>,
 ) {
     val vendor = File(root, "tools/docgen/vendor")
@@ -99,7 +101,7 @@ private fun writePortal(
     File(root, "documentation/testing.md").takeIf { it.isFile }?.let { docs += PortalDoc("documentation/testing.md", "Testing", it.readText()) }
     GENERATED.forEach { (file, title) -> generated[file]?.let { docs += PortalDoc("documentation/generated/$file", "$title (generated)", it) } }
     val portal = Portal(repoUrl(root), facts.commit)
-    val payload = portal.payload(docs, mind, wall)
+    val payload = portal.payload(docs, mind, wall, classMap)
     val page = File(root, "docs/dev/index.html")
     // Same content as the page already holds? Keep its envelope, so the file doesn't change.
     val envelope = Portal.envelopeOf(page)?.takeIf { Crypto.decrypt(it, password) == payload } ?: Crypto.encrypt(payload, password)
@@ -107,8 +109,8 @@ private fun writePortal(
     Portal.VENDOR_FILES.forEach { name -> writer.copy(File(vendor, name), File(root, "docs/dev/vendor/$name")) }
 }
 
-private fun generatedMarkdown(facts: Facts, mind: Node, wall: WallMap): Map<String, String> = linkedMapOf(
-    "README.md" to generatedIndex(facts, wall),
+private fun generatedMarkdown(facts: Facts, mind: Node, wall: WallMap, classMap: ClassMap): Map<String, String> = linkedMapOf(
+    "README.md" to generatedIndex(facts, wall, classMap),
     "models.md" to modelsMarkdown(facts),
     "navigation.md" to navigationMarkdown(facts),
     "pages.md" to pagesMarkdown(facts),
@@ -118,7 +120,7 @@ private fun generatedMarkdown(facts: Facts, mind: Node, wall: WallMap): Map<Stri
     "mindmap.md" to mindMapMarkdown(mind, facts),
 )
 
-private fun generatedIndex(f: Facts, wall: WallMap): String = buildString {
+private fun generatedIndex(f: Facts, wall: WallMap, classMap: ClassMap): String = buildString {
     append(header("Generated documentation", f,
         "These files are written by `tools/docgen` from the source code. Never edit them by hand; change the code " +
             "(or the generator) and run `./gradlew :tools:docgen:run`. The hand-written chapters are in [`documentation/`](../README.md)."))
@@ -131,18 +133,31 @@ private fun generatedIndex(f: Facts, wall: WallMap): String = buildString {
     append("| [structure.md](structure.md) | Modules, source sets and packages with file counts |\n")
     append("| [mindmap.md](mindmap.md) | The whole app as a [markmap](https://markmap.js.org/) mind map |\n")
     append("| [wallmap/](wallmap/) | The mind map as ").append(wall.tileCount).append(" A4 tiles (")
-        .append(wall.cols).append(" × ").append(wall.rows).append(") plus `assembly.svg` (page 1) and `full.svg` |\n\n")
+        .append(wall.cols).append(" × ").append(wall.rows).append(") plus `assembly.svg` (page 1) and `full.svg` |\n")
+    append("| [classmap/](classmap/) | UML class diagram of every class, file and `expect` (fields, functions, lines) as ")
+        .append(classMap.tileCount).append(" A4 tiles (").append(classMap.cols).append(" × ").append(classMap.rows)
+        .append(") plus `assembly.svg` (page 1, with the legend) and `full.svg` |\n\n")
     append("## Numbers\n\n| What | Count |\n|---|--:|\n")
     append("| Model classes | ").append(f.models.size).append(" |\n")
     append("| Routes | ").append(f.nav.routes.size).append(" (").append(f.nav.destinations.size).append(" in the NavHost) |\n")
     append("| ViewModels | ").append(f.viewModels.size).append(" |\n")
     append("| Container components | ").append(f.container.components.size).append(" |\n")
     append("| expect declarations | ").append(f.expects.size).append(" |\n")
-    append("| Mind map nodes | ").append(buildMindMap(f).count()).append(" |\n\n")
+    append("| Mind map nodes | ").append(buildMindMap(f).count()).append(" |\n")
+    append("| Class map boxes / lines | ").append(classMap.boxes.size).append(" / ").append(classMap.edges.size).append(" |\n\n")
     append("## Printing the wall map\n\nOpen the portal (`docs/dev/`, tab *Print wall map*) and print, or print `wallmap/assembly.svg` ")
     append("and the `tile-*.svg` files at 100 % on A4 portrait. Cut the left and top margin of each sheet at the cut marks, ")
     append("keep the shaded 5 mm strip on the right and bottom, and lay the next sheet over it. The label in the corner ")
-    append("(e.g. `B3`: column B, row 3) and the arrows to the neighbours tell where each sheet goes.\n")
+    append("(e.g. `B3`: column B, row 3) and the arrows to the neighbours tell where each sheet goes.\n\n")
+    append("## Printing the class map\n\nThe same way: portal tab *Print class map*, or `classmap/assembly.svg` and the `tile-*.svg` ")
+    append("files at 100 % on A4 portrait. The assembly page explains the boxes and lines.\n")
+}
+
+/** Writes a poster's pages into [dir] and removes old tiles of a bigger grid. */
+private fun writePoster(dir: File, poster: TiledPoster, writer: Writer) {
+    val files = poster.files()
+    files.forEach { (name, text) -> writer.write(File(dir, name), text) }
+    dir.listFiles()?.filter { it.name !in files }?.forEach { it.delete(); writer.written++ }
 }
 
 /** Writes files only when their content changes, and counts. */

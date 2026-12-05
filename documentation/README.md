@@ -6,7 +6,7 @@ All diagrams are [Mermaid](https://mermaid.js.org/) and render directly in:
 - **Android Studio / IntelliJ**: open a Markdown file → preview (top right, "Preview"). If diagrams show as code:
   *Settings → Languages & Frameworks → Markdown → Markdown Extensions → Mermaid*.
 - **GitHub**: renders Mermaid automatically.
-- **The developer portal** `docs/dev/` (password protected, see below): mind map, all diagrams, pages, and the A4 wall map.
+- **The developer portal** `docs/dev/` (password protected, see below): mind map, all diagrams, pages, the A4 wall map and the A4 class map.
 
 > Why `documentation/` and not `docs/`? `docs/` is the public GitHub Pages website (landing page and web app).
 > Everything there is public on the internet. The only developer page there, `docs/dev/index.html`, is encrypted.
@@ -46,6 +46,7 @@ change the code and run
 | [structure.md](generated/structure.md) | Modules, source sets and packages with file counts |
 | [mindmap.md](generated/mindmap.md) | The whole app as a [markmap](https://markmap.js.org/) mind map |
 | [wallmap/](generated/wallmap/) | The mind map cut into A4 tiles to print and glue on a wall |
+| [classmap/](generated/classmap/) | UML class diagram of every class, file and `expect` (fields, functions, lines), cut into A4 tiles the same way |
 
 The pre-commit hook (`.githooks/pre-commit`, install once with `scripts/install-hooks.sh` or `.ps1`) runs the
 generator whenever a commit contains `.kt`/`.kts` files and adds the result to the commit.
@@ -53,7 +54,7 @@ generator whenever a commit contains `.kt`/`.kts` files and adds the result to t
 ### Developer portal (`docs/dev/`)
 
 The generator also writes `docs/dev/index.html`: one page with tabs **Mindmap** (clickable, collapsible, search),
-**Diagrams**, **Pages**, **Platforms**, **Docs** and **Print wall map** (the A4 puzzle, plus "Export SVG").
+**Diagrams**, **Pages**, **Platforms**, **Docs**, **Print wall map** and **Print class map** (the A4 puzzles, each with "Export SVG").
 Its content is encrypted (AES-256-GCM, key from PBKDF2-SHA256) with the password in the git-ignored file
 `docs.password` in the repository root. Without that file the generator skips the portal and prints a warning.
 

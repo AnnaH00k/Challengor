@@ -13,7 +13,7 @@ class Portal(private val repoUrl: String, private val commit: String?) {
     private val blob = "$repoUrl/blob/master/"
     private val raw = "$repoUrl/raw/master/"
 
-    fun payload(docs: List<PortalDoc>, mind: Node, wall: WallMap): String {
+    fun payload(docs: List<PortalDoc>, mind: Node, wall: WallMap, classMap: TiledPoster): String {
         val paths = docs.map { it.path }.toSet()
         val htmlDocs = docs.map { d ->
             val md = Markdown { target -> resolveLink(d.path, target, paths) }
@@ -47,17 +47,21 @@ class Portal(private val repoUrl: String, private val commit: String?) {
             val content = n.link?.let { "<a href=\"${Markdown.esc(resolveLink(mindPath, it, paths))}\">$label</a>" } ?: label
             return obj("content" to content.json, "label" to n.label.json, "children" to arr(n.children.map { tree(it) }))
         }
-        val tiles = (0 until wall.rows).flatMap { r -> (0 until wall.cols).map { c -> obj("label" to wall.label(c, r).json, "svg" to wall.tileSvg(c, r).json) } }
+        fun poster(p: TiledPoster): Json {
+            val tiles = (0 until p.rows).flatMap { r -> (0 until p.cols).map { c -> obj("label" to p.label(c, r).json, "svg" to p.tileSvg(c, r).json) } }
+            return obj(
+                "cols" to p.cols.json, "rows" to p.rows.json,
+                "assembly" to p.assemblySvg().json, "full" to p.fullSvg().json, "tiles" to arr(tiles),
+            )
+        }
         return obj(
             "commit" to (commit ?: "").json,
             "repo" to repoUrl.json,
             "mindmap" to tree(mind),
             "diagrams" to arr(diagrams),
             "docs" to arr(htmlDocs),
-            "wall" to obj(
-                "cols" to wall.cols.json, "rows" to wall.rows.json,
-                "assembly" to wall.assemblySvg().json, "full" to wall.fullSvg().json, "tiles" to arr(tiles),
-            ),
+            "wall" to poster(wall),
+            "classmap" to poster(classMap),
         ).render()
     }
 

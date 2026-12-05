@@ -139,7 +139,7 @@ A new repository? → Add it to `AppContainer` as a `val` and wire it up.
 | What | Where |
 |---|---|
 | Explanations, hand-made diagrams | `documentation/0*.md` (Markdown + Mermaid) |
-| Generated diagrams, tables, mind map, wall map | `tools/docgen/src/main/kotlin/.../docgen/` (`Models.kt`, `Navigation.kt`, `Platforms.kt`, `Repositories.kt`, `Writers.kt`, `MindMap.kt`, `WallMap.kt`) |
+| Generated diagrams, tables, mind map, wall map, class map | `tools/docgen/src/main/kotlin/.../docgen/` (`Models.kt`, `Navigation.kt`, `Platforms.kt`, `Repositories.kt`, `Writers.kt`, `MindMap.kt`, `WallMap.kt`, `ClassMap.kt`; the A4 pages of both maps in `A4Tiles.kt`) |
 | Portal page (tabs, unlock form, print view) | `tools/docgen/src/main/resources/portal.html` |
 | Vendored scripts (d3, markmap-view, mermaid) | `tools/docgen/vendor/` (see its README) |
 

@@ -92,6 +92,7 @@
     <button class="tab" data-tab="platforms">Platforms</button>
     <button class="tab" data-tab="docs">Docs</button>
     <button class="tab" data-tab="wall">Print wall map</button>
+    <button class="tab" data-tab="classmap">Print class map</button>
     <span class="spacer"></span>
     <span id="commit" style="font-size:12px;color:#cfd6c6"></span>
     <a id="gh-docs" target="_blank" rel="noopener">Docs on GitHub</a>
@@ -121,6 +122,17 @@
       <div class="wall-preview">
         <div class="assembly" id="wall-assembly"></div>
         <div class="wall-grid" id="wall-grid"></div>
+      </div>
+    </section>
+    <section id="tab-classmap">
+      <div class="toolbar">
+        <button class="btn" id="classmap-print">Print class map</button>
+        <button class="btn light" id="classmap-svg">Export SVG</button>
+        <span id="classmap-info" style="color:var(--muted);font-size:13px"></span>
+      </div>
+      <div class="wall-preview">
+        <div class="assembly" id="classmap-assembly"></div>
+        <div class="wall-grid" id="classmap-grid"></div>
       </div>
     </section>
   </main>
@@ -245,7 +257,8 @@
       pages: () => { buildSide('pages'); if (!new URLSearchParams(location.hash.slice(1)).get('doc')) openDoc('pages', firstOf('pages').path); },
       platforms: () => { buildSide('platforms'); if (!new URLSearchParams(location.hash.slice(1)).get('doc')) openDoc('platforms', firstOf('platforms').path); },
       docs: () => { buildSide('docs'); if (!new URLSearchParams(location.hash.slice(1)).get('doc')) openDoc('docs', firstOf('docs').path); },
-      wall: initWall,
+      wall: () => initPoster('wall', 'c', 'challengor-mindmap.svg'),
+      classmap: () => initPoster('classmap', 'k', 'challengor-classmap.svg'),
     };
 
     // ---------- mind map
@@ -297,22 +310,26 @@
       renderMermaid(view);
     }
 
-    // ---------- wall map
-    function initWall() {
-      const w = data.wall;
-      $('wall-info').textContent = w.cols + ' × ' + w.rows + ' = ' + (w.cols * w.rows) + ' A4 sheets plus the assembly page. Print at 100 % (no scaling), portrait, no margins.';
-      $('wall-assembly').innerHTML = w.assembly;
-      const grid = $('wall-grid');
+    // ---------- printable posters (wall map, class map): same page format, own clip-path id prefix
+    function initPoster(key, idp, fileName) {
+      const w = data[key];
+      $(key + '-info').textContent = w.cols + ' × ' + w.rows + ' = ' + (w.cols * w.rows) + ' A4 sheets plus the assembly page. Print at 100 % (no scaling), portrait, no margins.';
+      $(key + '-assembly').innerHTML = w.assembly;
+      const grid = $(key + '-grid');
       grid.style.gridTemplateColumns = 'repeat(' + w.cols + ', minmax(90px, 200px))';
       w.tiles.forEach((t) => { const d = document.createElement('div'); d.className = 'tile'; d.title = t.label; d.innerHTML = t.svg; grid.appendChild(d); });
       // The print version holds its own copies (clip-path ids would otherwise be doubled with the preview).
-      const sheets = [w.assembly].concat(w.tiles.map((t) => t.svg.replace(/id="c([A-Z]+\d+)"/g, 'id="p$1"').replace(/url\(#c([A-Z]+\d+)\)/g, 'url(#p$1)')));
-      $('wallprint').innerHTML = sheets.map((s) => '<div class="sheet">' + s + '</div>').join('');
-      $('wall-print').onclick = () => { document.body.classList.add('print-wall'); window.print(); };
+      const idRe = new RegExp('id="' + idp + '([A-Z]+\\d+)"', 'g');
+      const urlRe = new RegExp('url\\(#' + idp + '([A-Z]+\\d+)\\)', 'g');
+      const sheets = [w.assembly].concat(w.tiles.map((t) => t.svg.replace(idRe, 'id="p$1"').replace(urlRe, 'url(#p$1)')));
+      $(key + '-print').onclick = () => {
+        $('wallprint').innerHTML = sheets.map((s) => '<div class="sheet">' + s + '</div>').join('');
+        document.body.classList.add('print-wall'); window.print();
+      };
       window.addEventListener('afterprint', () => document.body.classList.remove('print-wall'));
-      $('wall-svg').onclick = () => {
+      $(key + '-svg').onclick = () => {
         const url = URL.createObjectURL(new Blob([w.full], { type: 'image/svg+xml' }));
-        const a = document.createElement('a'); a.href = url; a.download = 'challengor-mindmap.svg'; a.click();
+        const a = document.createElement('a'); a.href = url; a.download = fileName; a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       };
     }

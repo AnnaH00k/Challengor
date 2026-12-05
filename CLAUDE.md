@@ -39,7 +39,8 @@ Package `tech.hookin.challengor`. All app data is one `LocalState` JSON document
 - Hand-written chapters: `documentation/01-overview.md` … `09-pages.md` (+ `testing.md`). Update them when you change
   what they explain (new screen → `09-pages.md`; new `SCHEMA_VERSION` → migration table in `03-data-model.md`).
 - **`documentation/generated/` is generated – never edit it.** Run `./gradlew :tools:docgen:run`. It writes models,
-  navigation, pages, platforms, repositories, structure, the markmap mind map and the A4 wall-map SVGs, deterministically.
+  navigation, pages, platforms, repositories, structure, the markmap mind map and the A4 wall-map and class-map SVGs,
+  deterministically.
 - The pre-commit hook `.githooks/pre-commit` runs docgen when `.kt`/`.kts` files are staged and stages the output; it never
   blocks a commit. Install per clone with `scripts/install-hooks.sh` / `.ps1` (`git config core.hooksPath .githooks`).
 - `docs/dev/index.html` (portal) is only written when the git-ignored `docs.password` exists. Never commit `docs.password`.

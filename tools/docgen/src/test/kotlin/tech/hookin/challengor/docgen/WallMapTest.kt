@@ -55,7 +55,7 @@ class WallMapTest {
         // Normal rows are evenly spaced; at each seam there is one bigger jump.
         val normal = WallMap.rowHeight(leaves.first().font)
         assertEquals(wall.rows - 1, gaps.count { it > normal + 0.01 }, "one jump per seam")
-        leaves.forEach { assertEquals(null, WallMap.bandHit(it.top, it.bottom, WallMap.STEP_Y), it.node.label) }
+        leaves.forEach { assertEquals(null, TiledPoster.bandHit(it.top, it.bottom, TiledPoster.STEP_Y), it.node.label) }
     }
 
     @Test
@@ -66,7 +66,7 @@ class WallMapTest {
         repeat(30) { n = n.add("PersonalTaskRepository $it") }
         val wall = WallMap(root)
         assertTrue(wall.cols >= 3)
-        wall.placed.forEach { assertEquals(null, WallMap.bandHit(it.x, it.right, WallMap.STEP_X), it.node.label) }
+        wall.placed.forEach { assertEquals(null, TiledPoster.bandHit(it.x, it.right, TiledPoster.STEP_X), it.node.label) }
         assertEquals(emptyList(), wall.problems())
     }
 
@@ -75,8 +75,8 @@ class WallMapTest {
         val wall = WallMap(tree(seed = 3, branches = 8, maxKids = 6, depth = 4))
         for (c in 0 until wall.cols) for (r in 0 until wall.rows) {
             wall.marginTexts(c, r).forEach { t ->
-                assertTrue(t.x0 >= WallMap.PRINT_SAFE && t.y0 >= WallMap.PRINT_SAFE, "${t.text} on ${wall.label(c, r)}")
-                assertTrue(t.x1 <= WallMap.PAGE_W - WallMap.PRINT_SAFE && t.y1 <= WallMap.PAGE_H - WallMap.PRINT_SAFE, "${t.text} on ${wall.label(c, r)}")
+                assertTrue(t.x0 >= TiledPoster.PRINT_SAFE && t.y0 >= TiledPoster.PRINT_SAFE, "${t.text} on ${wall.label(c, r)}")
+                assertTrue(t.x1 <= TiledPoster.PAGE_W - TiledPoster.PRINT_SAFE && t.y1 <= TiledPoster.PAGE_H - TiledPoster.PRINT_SAFE, "${t.text} on ${wall.label(c, r)}")
             }
         }
     }
@@ -86,14 +86,14 @@ class WallMapTest {
         val wall = WallMap(tree(seed = 5, branches = 6, maxKids = 5, depth = 4))
         val (texts, _) = wall.assemblyTexts()
         assertTrue(texts.size > 6, "the long instructions are wrapped onto more lines")
-        texts.forEach { assertTrue(it.x1 <= WallMap.PAGE_W - WallMap.MARGIN + 0.01, it.text) }
+        texts.forEach { assertTrue(it.x1 <= TiledPoster.PAGE_W - TiledPoster.MARGIN + 0.01, it.text) }
     }
 
     @Test
     fun bandHitFindsTheSeamAndItsSafetyBorder() {
-        val step = WallMap.STEP_X
-        assertEquals(null, WallMap.bandHit(10.0, 20.0, step))
-        assertEquals(step - WallMap.SAFE to step + WallMap.OVERLAP + WallMap.SAFE, WallMap.bandHit(step - 10, step - 1, step))
-        assertEquals(null, WallMap.bandHit(step + WallMap.OVERLAP + WallMap.SAFE, step + 40, step))
+        val step = TiledPoster.STEP_X
+        assertEquals(null, TiledPoster.bandHit(10.0, 20.0, step))
+        assertEquals(step - TiledPoster.SAFE to step + TiledPoster.OVERLAP + TiledPoster.SAFE, TiledPoster.bandHit(step - 10, step - 1, step))
+        assertEquals(null, TiledPoster.bandHit(step + TiledPoster.OVERLAP + TiledPoster.SAFE, step + 40, step))
     }
 }
