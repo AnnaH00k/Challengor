@@ -287,6 +287,11 @@ emulator for the website, the iPad and iPhone shots in the simulators.
   uses a different profile. **Merge into one profile** (if both profiles hold data, the user picks which one stays,
   with names and item counts) / **Keep separate** (remembered) / **Not now** (asks again after the next start).
   See [3.6 Sync](03-data-model.md#36-sync-between-devices).
+- **"New: sync your devices"** (`ui/components/WhatsNewPrompt.kt`, shown once over the whole app): explains sync in
+  four short lines. **Set up sync** opens Settings scrolled to this section (`SettingsRoute(section = "SYNC")`);
+  **Not now** closes it for good. Skipped on the very first start (it shows on the next one), when sync isn't
+  available on the device, when sync is already on, and in screenshot demos. Stored per device in Settings
+  `whats_new_seen`; for a later feature, change `WHATS_NEW_SYNC`.
 - **Delete all my data** and **Import backup** ask one more thing while sync is on, because other devices would send
   their data back: **Disconnect and delete on this device** / **Delete everywhere** (profiles stay), and
   **Disconnect and restore** / **Restore and sync** (the backup is merged with the other devices' data; newer wins).

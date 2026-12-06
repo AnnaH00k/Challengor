@@ -53,8 +53,10 @@ import tech.hookin.challengor.ui.navigation.ContactRoute
 import tech.hookin.challengor.ui.navigation.SettingsRoute
 import tech.hookin.challengor.ui.screens.settings.ClockifyMergeOffer
 import tech.hookin.challengor.ui.screens.settings.ProfileMergePrompt
+import tech.hookin.challengor.ui.components.WhatsNewPrompt
 import tech.hookin.challengor.ui.screens.settings.SettingsActions
 import tech.hookin.challengor.ui.screens.settings.SettingsScreen
+import tech.hookin.challengor.ui.screens.settings.SettingsSection
 import tech.hookin.challengor.ui.screens.contact.ContactScreen
 import tech.hookin.challengor.ui.navigation.TimeStatsRoute
 import tech.hookin.challengor.ui.navigation.TimelapseRoute
@@ -208,7 +210,7 @@ private fun AppContent(initialChallengeId: String?, container: AppContainer) {
                             onOpenTimeStats = { navController.navigate(TimeStatsRoute()) },
                             onOpenChallengeStats = { navController.navigate(TimeStatsRoute(it)) },
                             onOpenSupport = { navController.navigate(SupportRoute) },
-                            onOpenSettings = { navController.navigate(SettingsRoute) },
+                            onOpenSettings = { navController.navigate(SettingsRoute()) },
                             onShareDay = { pid, date -> navController.navigate(shareRoute(pid, date)) },
                         )
                     }
@@ -309,8 +311,10 @@ private fun AppContent(initialChallengeId: String?, container: AppContainer) {
                         }
                     }
                 }
-                composable<SettingsRoute> {
+                composable<SettingsRoute> { entry ->
                     val me = user ?: return@composable
+                    val scrollTo = entry.toRoute<SettingsRoute>().section
+                        ?.let { name -> SettingsSection.entries.find { it.name == name } }
                     Scaffold(
                         topBar = { BackTopBar(title = "Settings", onBack = navController::goBack) },
                         containerColor = MaterialTheme.colorScheme.background,
@@ -335,6 +339,7 @@ private fun AppContent(initialChallengeId: String?, container: AppContainer) {
                                     onDeleteAllDataEverywhere = container::deleteAllDataEverywhere,
                                     onDisconnectSyncAndImportBackup = container::disconnectSyncAndImportBackup,
                                 ),
+                                scrollTo = scrollTo,
                             )
                         }
                     }
@@ -373,6 +378,9 @@ private fun AppContent(initialChallengeId: String?, container: AppContainer) {
                     WorkLapseLeftovers(onFinished = { navController.navigate(WorkLapseRoute(it)) })
                     user?.let { ClockifyMergeOffer(it.id) }
                     ProfileMergePrompt()
+                    WhatsNewPrompt(
+                        onOpenSync = { navController.navigate(SettingsRoute(SettingsSection.SYNC.name)) },
+                    )
                 }
                 CorruptDataNotice(container.store)
             }

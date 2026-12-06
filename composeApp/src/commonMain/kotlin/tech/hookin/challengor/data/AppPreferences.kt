@@ -145,7 +145,17 @@ class AppPreferences(private val settings: Settings) {
         _tutorialSeen.value = true
     }
 
-    private val _askToRecordWorkLapse = MutableStateFlow(settings.getBoolean(KEY_ASK_WORK_LAPSE, true))
+    private val _whatsNewSeen = MutableStateFlow(settings.getString(KEY_WHATS_NEW_SEEN, ""))
+
+    /** Id of the last "What's new" pop-up the user closed on this device; empty when none. */
+    val whatsNewSeen: StateFlow<String> = _whatsNewSeen.asStateFlow()
+
+    fun markWhatsNewSeen(id: String) {
+        settings.putString(KEY_WHATS_NEW_SEEN, id)
+        _whatsNewSeen.value = id
+    }
+
+    private val _askToRecordWorkLapse =MutableStateFlow(settings.getBoolean(KEY_ASK_WORK_LAPSE, true))
 
     /** Offer a work timelapse when a task timer starts; off after "Don't ask again". */
     val askToRecordWorkLapse: StateFlow<Boolean> = _askToRecordWorkLapse.asStateFlow()
@@ -217,6 +227,7 @@ class AppPreferences(private val settings: Settings) {
         const val KEY_NOTIFICATIONS = "notifications"
         const val KEY_NOTIFICATION_PROMPT_DISMISSED = "notification_prompt_dismissed"
         const val KEY_TUTORIAL_SEEN = "tutorial_seen"
+        const val KEY_WHATS_NEW_SEEN = "whats_new_seen"
         const val KEY_ENTITLEMENTS = "entitlements"
         const val KEY_ASK_WORK_LAPSE = "ask_work_lapse"
         const val KEY_CURRENCY = "currency"

@@ -12,7 +12,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,6 +67,8 @@ import tech.hookin.challengor.ui.utils.message
 import tech.hookin.challengor.ui.utils.problem
 import tech.hookin.challengor.ui.utils.rememberFileOpener
 import tech.hookin.challengor.ui.utils.rememberFileSender
+
+private const val MAX_SCROLL_STEPS = 30
 
 /** The parts of the Settings screen, top to bottom. */
 enum class SettingsSection(val title: String) {
@@ -122,6 +129,8 @@ fun SettingsScreen(
     theme: AppTheme,
     customTheme: CustomThemeColors,
     actions: SettingsActions,
+    /** Opened from a pop-up that points to one part of Settings; the list starts there. */
+    scrollTo: SettingsSection? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val profile = state.profile ?: run {
@@ -159,8 +168,24 @@ fun SettingsScreen(
         )
     }
 
-    ContentList {
-        settingsSections(profile.isAdmin, notificationsSupported).forEach { section ->
+    val sections = settingsSections(profile.isAdmin, notificationsSupported)
+    val listState = rememberLazyListState()
+    LaunchedEffect(scrollTo) {
+        val key = "title-${scrollTo?.name ?: return@LaunchedEffect}"
+        // Wait for the first layout, then page down until the section title is on screen.
+        snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
+        repeat(MAX_SCROLL_STEPS) {
+            listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }?.let {
+                listState.animateScrollToItem(it.index)
+                return@LaunchedEffect
+            }
+            if (!listState.canScrollForward) return@LaunchedEffect
+            listState.scrollBy(listState.layoutInfo.viewportSize.height * 0.8f)
+        }
+    }
+
+    ContentList(state = listState) {
+        sections.forEach { section ->
             val title = if (section == SettingsSection.ADS && !platformHasAds) "Support" else section.title
             item(key = "title-${section.name}") { SectionTitle(title) }
             when (section) {

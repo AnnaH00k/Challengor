@@ -40,9 +40,12 @@ data object SupportRoute
 @Serializable
 data object ContactRoute
 
-/** The own account's settings, opened with the gear on the Profile tab. */
+/**
+ * The own account's settings, opened with the gear on the Profile tab. [section]: name of a
+ * `SettingsSection` to scroll to, e.g. from the "What's new" pop-up.
+ */
 @Serializable
-data object SettingsRoute
+data class SettingsRoute(val section: String? = null)
 
 /** [chooseCounted]: just created, so ask right away what counts for its tasks if nothing is chosen yet. */
 @Serializable
