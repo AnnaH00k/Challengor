@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <meta name="referrer" content="no-referrer">
+    <title>Challengor login</title>
+</head>
+<body style="font-family: sans-serif; padding: 2em;">
+<p id="text">Finishing the login…</p>
+<script>
+    // The login page (OneDrive) sends the browser here with ?code=…&state=… after the user logs in.
+    // This page hands its URL to the app window that opened the popup and closes itself.
+    // Only same-origin windows get it: postMessage names this origin, and a BroadcastChannel never
+    // leaves the origin. The app checks the state and swaps the code for tokens with PKCE.
+    (function () {
+        var message = { type: 'challengor-oauth', url: window.location.href };
+        var sent = false;
+        try {
+            if (window.opener && !window.opener.closed) {
+                window.opener.postMessage(message, window.location.origin);
+                sent = true;
+            }
+        } catch (e) {}
+        // The login site may cut the link to the opener; a channel still reaches the app.
+        try {
+            if (typeof BroadcastChannel !== 'undefined') {
+                var channel = new BroadcastChannel('challengor-oauth');
+                channel.postMessage(message);
+                channel.close();
+                sent = true;
+            }
+        } catch (e) {}
+        // Don't keep the code in the history.
+        try { window.history.replaceState(null, '', window.location.pathname); } catch (e) {}
+        document.getElementById('text').textContent = sent
+            ? 'You are logged in. This window closes now.'
+            : 'You are logged in. Close this window and go back to Challengor.';
+        setTimeout(function () { window.close(); }, 300);
+    })();
+</script>
+</body>
+</html>
