@@ -18,3 +18,8 @@
 # Readable stack traces in Play Console (upload mapping.txt, which bundleRelease includes automatically).
 -keepattributes SourceFile, LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# Ktor client (cloud sync): optional JVM classes it looks for but Android doesn't have.
+-dontwarn java.lang.management.ManagementFactory
+-dontwarn java.lang.management.RuntimeMXBean
+-dontwarn org.slf4j.impl.StaticLoggerBinder

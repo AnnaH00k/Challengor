@@ -2,6 +2,7 @@ package tech.hookin.challengor.ui.screens.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
@@ -89,7 +90,7 @@ fun SyncStatus.describe(nowMillis: Long): String = when (this) {
     SyncStatus.Off -> "Not connected"
     is SyncStatus.Idle -> lastSyncedAt?.let { "Synced ${syncTime(it, nowMillis)}" } ?: "Connected"
     is SyncStatus.Syncing -> detail ?: "Syncing…"
-    SyncStatus.NeedsPermission -> "Access to the folder is needed again. Tap Sync now."
+    SyncStatus.NeedsPermission -> "Access to the folder or login is needed again. Tap Sync now."
     SyncStatus.Offline -> "Offline. Changes stay on this device and sync later."
     is SyncStatus.Error -> "Sync problem: $message"
     is SyncStatus.DeviceTooNew -> "Update the app to sync with $deviceName"
@@ -158,7 +159,8 @@ class SyncViewModel(private val container: AppContainer) : ViewModel() {
 
     private fun launchAction(action: suspend () -> Unit) {
         input.update { it.copy(busy = true, message = null) }
-        viewModelScope.launch {
+        // Undispatched: runs inside the tap until it first waits, so browsers allow a login popup.
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 action()
             } finally {

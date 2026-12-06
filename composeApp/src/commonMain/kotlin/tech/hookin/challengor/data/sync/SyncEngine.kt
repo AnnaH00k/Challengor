@@ -215,8 +215,11 @@ class SyncEngine(
     suspend fun requestAccess() {
         val link = _link.value ?: return
         val provider = providerFor(link) as? NeedsUserGesture ?: return
+        // E.g. a cloud login page: only when access is really gone, not on every tap.
+        if (provider.askOnlyWhenLost && _status.value !is SyncStatus.NeedsPermission) return
         try {
-            provider.requestAccess(link)
+            // The next sync opens the backend again with the new access.
+            if (provider.requestAccess(link)) mutex.withLock { backend = null }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -327,6 +330,8 @@ class SyncEngine(
                     // Best effort: the folder may be gone already.
                 }
             }
+            // E.g. deletes the cloud login tokens.
+            if (link != null) providerFor(link)?.forget(link)
             settings.remove(KEY_LINK)
             settings.remove(KEY_LAST_HASH)
             resetSession()
@@ -396,7 +401,7 @@ class SyncEngine(
         if (e !is SyncException.Offline && e !is SyncException.Other) backend = null
         when (e) {
             is SyncException.Offline -> SyncStatus.Offline
-            is SyncException.NoPermission -> SyncStatus.NeedsPermission
+            is SyncException.NoPermission, is SyncException.AuthExpired -> SyncStatus.NeedsPermission
             else -> SyncStatus.Error(e.message ?: "Sync failed")
         }
     } catch (e: Exception) {

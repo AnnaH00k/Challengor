@@ -270,12 +270,15 @@ emulator for the website, the iPad and iPhone shots in the simulators.
 [3.6 Sync](03-data-model.md#36-sync-between-devices).
 
 - **Not connected**: one button per connector of the platform (`rememberSyncConnectors()`, unsupported ones hidden).
-  "Choose folder" on desktop, Android, iOS and in Chrome or Edge (the system or browser folder picker). Other browsers
-  have no folder access, so the section says sync isn't available there yet.
+  "Choose folder" on desktop, Android, iOS and in Chrome or Edge (the system or browser folder picker).
+  **Connect OneDrive** and **Connect Google Drive** on every platform, each only when its client id is set up
+  ([Cloud sync setup](sync-cloud-setup.md)); they open the cloud's login and link that account. Without any
+  supported connector the section says sync isn't available there yet.
 - **First connect**: an empty folder connects at once. A folder with other devices' data asks first:
   **Merge (recommended)** / **Use the folder's data** (replaces this device's data, sample challenges stay) / **Cancel**.
 - **Connected**: where it syncs to, the status line ("Synced 12:04", "Offline…", "Update the app to sync with …"),
-  **Sync now** (on the web it first asks the browser for folder access again if it was lost after a reload), **Disconnect** (asks; optional "Also delete this device's file"; local data always stays),
+  **Sync now** (if access was lost it first asks again: the browser's folder prompt after a reload, or the cloud's
+  login when it ran out), **Disconnect** (asks; optional "Also delete this device's file"; local data always stays),
   the content choice **Text only** / **Text + photos & videos** (stored as `sync_media`; labelled "coming soon" until
   a media `SyncExtension` exists; `MediaSync` is plugged in by default) with the line "Photos and videos use more space
   in your cloud. Work recordings sync between phones only.", **This device's name** (text field + Save; trimmed, at most 40 characters, blank =

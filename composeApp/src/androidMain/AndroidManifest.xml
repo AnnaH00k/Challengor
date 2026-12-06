@@ -67,6 +67,34 @@
             </intent-filter>
         </activity-alias>
 
+        <!--
+            Cloud sync logins (data/sync/auth/OAuthActivity.kt): an invisible step that opens the
+            Microsoft login in a Custom Tab or Google's sign-in sheet, and the receiver of the login
+            redirect msauth://<package>/<signature hash> (registered in Microsoft Entra as the Android platform).
+        -->
+        <activity
+            android:name=".data.sync.auth.OAuthActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity
+            android:name=".data.sync.auth.OAuthRedirectActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="${applicationId}"
+                    android:scheme="msauth" />
+            </intent-filter>
+        </activity>
+
         <!-- Notifications: due alarms, their buttons, and re-planning after reboot or time changes. -->
         <receiver
             android:name=".notifications.NotificationAlarmReceiver"

@@ -35,6 +35,9 @@ interface SyncProvider {
 
     /** How often the engine looks for changes of other devices while the app is open. */
     val pullIntervalMillis: Long get() = if (kind == SyncProviderKind.FOLDER) 30_000L else 60_000L
+
+    /** Called on disconnect: drops what [link] keeps on this device, e.g. cloud login tokens. Must not throw. */
+    suspend fun forget(link: SyncLink) {}
 }
 
 /**
@@ -44,6 +47,9 @@ interface SyncProvider {
 interface NeedsUserGesture {
     /** Asks for access to [link] again (may show a prompt). Returns whether access is granted now. */
     suspend fun requestAccess(link: SyncLink): Boolean
+
+    /** `true`: ask only when the status is [SyncStatus.NeedsPermission] (e.g. a cloud login page), not on every tap. */
+    val askOnlyWhenLost: Boolean get() = false
 }
 
 /**

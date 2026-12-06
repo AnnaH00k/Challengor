@@ -453,7 +453,7 @@ That is why **a new field with a default value can be added without a migration*
 ## 3.6 Sync between devices
 
 Code: `composeApp/src/commonMain/.../data/sync/`. Each device writes **only its own** file to a sync root (a picked
-folder, later also a OneDrive or Google Drive app folder) and reads all the others, so no device ever overwrites
+folder, the app's OneDrive folder or a "Challengor" folder in Google Drive) and reads all the others, so no device ever overwrites
 another one's file.
 
 ```
@@ -568,7 +568,9 @@ change the status; waits get longer after errors (up to 10 minutes).
 `rememberSyncConnectors()` in `SyncProviders.<platform>.kt`), and `SyncExtension`s in the `AppContainer` constructor
 (run after every sync with the open `SyncBackend`, e.g. media sync).
 A provider whose access can only come back from a user tap implements `NeedsUserGesture`; "Sync now" calls
-`SyncEngine.requestAccess()` before it syncs.
+`SyncEngine.requestAccess()` before it syncs. Providers with `askOnlyWhenLost = true` (the clouds) are only asked when
+the status is `NeedsPermission`, so a tap doesn't open a login page every time. `SyncProvider.forget(link)` runs on
+disconnect (the clouds delete their tokens there).
 
 **Paths**: every backend checks paths with `SyncPaths.segments` (relative, "/"-separated; no "..", ".", empty parts,
 absolute paths, `\`, `:` or control characters). Half-written files (`*.tmp`, Chrome's `*.crswap`) are never listed.
@@ -584,3 +586,32 @@ absolute paths, `\`, `:` or control characters). Half-written files (`*.tmp`, Ch
 
 Other browsers (Safari, Firefox) have no folder access, so the folder button is hidden there. After a reload the
 browser may forget the permission: the status asks to tap **Sync now**, which shows the browser's prompt.
+
+**Cloud backends** (`data/sync/cloud/`, `data/sync/auth/`; registering the app: [Cloud sync setup](sync-cloud-setup.md)).
+Both are `CloudSyncProvider`s built once in `CloudSync` and use the Ktor client (`cloudHttpClient()`: OkHttp, Darwin,
+Java, fetch). `SyncLink.token` is only an **account key** (`onedrive-<id>`, `gdrive-<permissionId>`); the tokens live in
+the `SecretStore` (`sync_tokens_<key>`) and are deleted on disconnect. A cloud without a client id in `sync.properties`
+(→ generated `SyncCloudConfig`) has `isSupported = false` and its button is hidden.
+
+| | OneDrive (`OneDriveBackend`) | Google Drive (`GoogleDriveBackend`) |
+|---|---|---|
+| API and scopes | Microsoft Graph; `Files.ReadWrite.AppFolder User.Read offline_access` | Drive v3; `drive.file` |
+| Sync root | `/me/drive/special/approot` (shown as Apps/Challengor) | a visible folder "Challengor" in My Drive, found by `appProperties` `challengorRoot=1`; its id is kept in the `SecretStore` |
+| Addressing | by path (`approot:/devices/x.json:`); Graph makes missing folders | by id: names are looked up per parent and cached; a stale id (404) is looked up again once |
+| Listing | `children`, pages followed via `@odata.nextLink` | `files.list` with `'<id>' in parents`, pages via `nextPageToken` |
+| Upload | ≤ 4 MB one `PUT …/content`; above an upload session in 5 MiB pieces (no token on the session URL) | ≤ 5 MB `multipart`; above `resumable` in 8 MiB pieces (`308` + `Range` says how much arrived) |
+| Download | the short-lived `@microsoft.graph.downloadUrl` (no token) | `alt=media` |
+| Version | `eTag` | `version` |
+
+| Platform | OneDrive login | Google login | Tokens kept in |
+|---|---|---|---|
+| Android | Custom Tab via `OAuthActivity`, redirect `msauth://<package>/<signature hash>` | Play services `Identity.getAuthorizationClient` (access token only, renewed silently) | `KeystoreSecretStore` (AES-GCM key in the Android Keystore, prefs file `sync_secrets`, left out of backups) |
+| iOS | `ASWebAuthenticationSession`, redirect `msauth.<bundle id>://auth` | same, redirect `com.googleusercontent.apps.<id>:/oauth2redirect` | `KeychainSecretStore` (after first unlock, this device only) |
+| Desktop | system browser + one-shot server on `127.0.0.1`, redirect `http://localhost:<port>/` | same, `http://127.0.0.1:<port>/` | `SettingsSecretStore` (`secret_` keys in java.util.prefs) |
+| Web | popup → `oauth-callback.html` (same origin; `postMessage` with an origin check, or a `BroadcastChannel`) | Google Identity Services token client (no refresh token: after about an hour "Sync now" shows the popup again) | `SettingsSecretStore` (`secret_` keys in localStorage) |
+
+Logins are OAuth 2.0 with PKCE (`Pkce.kt`, S256; public clients, no secret except Google's non-secret desktop one).
+Errors (`CloudHttp`): no connection → `Offline`; 401 → renew the token once and retry, then `AuthExpired`; 403 →
+`NoPermission` (Google's 403 rate limits excepted); 429 and 5xx → wait (`Retry-After`, at most 2 min, else 1, 2, 4, 8 s)
+and retry up to five tries. A refresh the server refuses (`invalid_grant`) and `AuthExpired` both show as
+`NeedsPermission`: **Sync now** shows the login again for the same account (another account is refused).

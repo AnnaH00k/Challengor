@@ -25,6 +25,7 @@ All diagrams are [Mermaid](https://mermaid.js.org/) and render directly in:
 | 8 | [Tests, build and release](08-tests-build-release.md) | Running tests, building, publishing, keeping these docs up to date |
 | 9 | [Pages](09-pages.md) | Every screen and route: composable, ViewModel, what it shows, where it leads, screenshots |
 | – | [Testing](testing.md) | Test conventions and helpers (written separately) |
+| – | [Cloud sync setup](sync-cloud-setup.md) | Registering the app with Microsoft Entra and Google Cloud for OneDrive and Google Drive sync |
 | – | [Generated](generated/README.md) | Diagrams and tables generated from the code (see below) |
 
 ## Generated documentation

@@ -32,3 +32,6 @@ keystore.properties
 
 # Password of the encrypted developer portal docs/dev/index.html (tools/docgen); never commit it
 docs.password
+
+# Cloud sync client ids (OneDrive, Google Drive), see sync.properties.example
+sync.properties

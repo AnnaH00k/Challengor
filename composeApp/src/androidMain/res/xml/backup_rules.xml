@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older: back up app data but not photo files (the 25 MB limit would stop all backups). -->
+<!-- Android 11 and older: back up app data but not photo files (the 25 MB limit would stop all backups).
+     Cloud login tokens stay too: their Keystore key can't move to another phone. -->
 <full-backup-content>
     <exclude domain="file" path="photos/" />
+    <exclude domain="sharedpref" path="sync_secrets.xml" />
 </full-backup-content>

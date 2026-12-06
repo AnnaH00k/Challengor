@@ -1,0 +1,18 @@
+# Cloud sync client ids. Copy this file to "sync.properties" (git-ignored) in the project root and fill in
+# the values; the steps are in documentation/sync-cloud-setup.md. An empty value hides that cloud where it
+# is needed. None of these are passwords, but keep them out of git anyway.
+
+# Microsoft Entra app (OneDrive), "Application (client) ID". Used on every platform.
+ms.clientId=
+
+# Google Cloud OAuth clients (Google Drive), all in the same Google Cloud project.
+# Web client: the web app (Google Identity Services).
+google.webClientId=
+# iOS client: the iPhone and iPad app.
+google.iosClientId=
+# Desktop client: the desktop app. Google calls the second value a secret, but it isn't one for desktop apps.
+google.desktopClientId=
+google.desktopClientSecret=
+# Android needs no id in the app (Google matches the package name and the signing SHA-1). Set this to true
+# once the Android OAuth clients exist, so the button shows.
+google.androidEnabled=false
