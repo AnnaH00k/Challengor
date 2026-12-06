@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Week 1 vs week 16</title>
+<link rel="stylesheet" href="../../shared/brand.css">
+<style>
+  /* split screen hook */
+  .half { position: absolute; top: 0; width: 540px; height: 1920px; overflow: hidden; }
+  .half img { width: 100%; height: 100%; object-fit: cover; }
+  .half::after { content: ""; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(14,22,9,.55) 0%, rgba(14,22,9,.15) 30%, rgba(14,22,9,.25) 60%, rgba(14,22,9,.75) 100%); }
+  #left { left: 0; } #left img { filter: grayscale(.7) brightness(.75); object-position: 50% 50%; }
+  #right { left: 540px; } #right img { object-position: 62% 50%; }
+  #divider { position: absolute; left: 537px; top: 0; width: 6px; height: 1920px; background: var(--sage-light); transform-origin: 50% 0; }
+  .lab { text-align: center; font-weight: 800; letter-spacing: -.02em; color: #fff; text-shadow: 0 6px 30px rgba(0,0,0,.6); white-space: nowrap; }
+  .lab.wk { font-size: 84px; letter-spacing: .02em; }
+  .lab.big { font-size: 150px; line-height: 1; }
+  .lab.sub { font-size: 64px; font-weight: 700; color: var(--sage-light); }
+  #title { font-size: 64px; font-weight: 800; padding: 16px 36px; border-radius: 999px; background: rgba(14,22,9,.82); color: var(--sage-light);
+    white-space: nowrap; box-shadow: 0 0 0 3px var(--sage); }
+  /* polaroids */
+  .polaroid { left: 0; top: 0; }
+  .polaroid.p { width: 600px; height: 720px; }
+  .polaroid.l { width: 760px; height: 640px; }
+  .polaroid span { font-size: 34px; }
+  .week { font-size: 110px; font-weight: 800; letter-spacing: -.03em; color: var(--sage-light); white-space: nowrap; }
+  .week b { color: var(--warm); }
+  .reel .phone { --pw: 560px; }
+</style>
+</head>
+<body>
+<div class="stage reel">
+  <div class="glow a" id="glow"></div>
+
+  <!-- split hook -->
+  <div class="half" id="left"><img src="../../../../store-screenshots/demo-media/photos/running/06.jpg" alt=""></div>
+  <div class="half" id="right"><img src="../../../../store-screenshots/demo-media/photos/running/04.jpg" alt=""></div>
+  <div id="divider"></div>
+  <div class="a" id="title">Charlotte's marathon prep</div>
+  <div class="a lab wk" id="lw1">WEEK 1</div>
+  <div class="a lab wk" id="lw16">WEEK 16</div>
+  <div class="a lab big" id="lk1">5 km</div>
+  <div class="a lab big" id="lk16">28 km</div>
+  <div class="a lab sub" id="ls1">wheezing</div>
+  <div class="a lab sub" id="ls16">+ Chico</div>
+
+  <!-- the pile of runs -->
+  <div class="a polaroid p" id="pw1"><img src="../../../../store-screenshots/demo-media/photos/running/06.jpg" alt=""><span>week 1 · 5 km</span></div>
+  <div class="a polaroid l" id="pl1"><img src="../../../../store-screenshots/demo-media/photos/running/01.jpg" alt=""><span>intervals</span></div>
+  <div class="a polaroid p" id="pl2"><img src="../../../../store-screenshots/demo-media/photos/running/05.jpg" alt=""><span>fog run</span></div>
+  <div class="a polaroid l" id="pl3"><img src="../../../../store-screenshots/demo-media/photos/running/02.jpg" alt=""><span>track day</span></div>
+  <div class="a polaroid p" id="pl4"><img src="../../../../store-screenshots/demo-media/photos/running/07.jpg" alt=""><span>long run</span></div>
+  <div class="a polaroid l" id="pl5"><img src="../../../../store-screenshots/demo-media/photos/running/03.jpg" alt=""><span>tempo</span></div>
+  <div class="a polaroid l" id="pl6"><img src="../../../../store-screenshots/demo-media/photos/running/08.jpg" alt=""><span>easy km</span></div>
+  <div class="a polaroid l" id="pw16"><img src="../../../../store-screenshots/demo-media/photos/running/04.jpg" alt="" style="object-position: 60% 50%"><span>week 16 · 28 km</span></div>
+
+  <!-- words -->
+  <div class="a week" id="wk"></div>
+  <div class="a reel-say" id="s1">First 5k. <span class="s">Wheezing.</span></div>
+  <div class="a note" id="n1"><div class="tag charlotte"><i>C</i>Charlotte's diary</div>“First interval session in years. Ouch.”</div>
+  <div class="a note" id="n2"><div class="tag chico"><i>C</i>About Chico</div>“He talked the whole 24&nbsp;km.”</div>
+  <div class="a reel-say" id="s2">28 km. <span class="s">Chico paced.</span></div>
+  <div class="a note" id="n3"><div class="tag charlotte"><i>C</i>Charlotte's diary</div>“New long-run record: 28&nbsp;km!”</div>
+  <div class="a reel-say sm" id="s3">Every run. <span class="s">One journey.</span></div>
+  <div class="a reel-say sm" id="s4">Share the <em>glow-up.</em></div>
+  <div class="a reel-say sm" id="s5">Next: marathon. <span class="s">Chico brings cake.</span></div>
+
+  <!-- phone: journey, then share card -->
+  <div class="a phone" id="phone">
+    <img class="screen" src="../../../../store-screenshots/web/premium/02-challenge-journey.png" alt="">
+    <img class="scr" id="scrB" src="../../../../store-screenshots/web/premium/06-share-card.png" alt="">
+  </div>
+</div>
+<script src="../../shared/motion.js"></script>
+<script>
+const { E, prog, kf, set, beat, turn, lerp } = M;
+const $ = (id) => document.getElementById(id);
+const LOGO = "../../../../docs/img/logo-1024.png";
+window.DURATION = 21;
+window.COVER_T = 1.6;
+
+// Centre positions (anchor is x 510, y 960).
+const AT = (x, y) => ({ x: x - 510, y: y - 960 });
+
+const pile = [
+  // id, land time, from side, resting rotation, resting offset
+  ["pl1", 6.0, -1, -7, -20, 0], ["pl2", 6.5, 1, 6, 20, -10], ["pl3", 7.0, -1, 3, -10, 10],
+  ["pl4", 7.5, 1, -5, 15, 0], ["pl5", 8.0, -1, 8, -15, -5], ["pl6", 8.5, 1, -3, 10, 5],
+];
+const weeks = [[6.0, 2], [6.5, 4], [7.0, 6], [7.5, 8], [8.0, 10], [8.5, 12], [9.0, 14], [9.5, 15]];
+const PILE_C = AT(510, 830);
+
+function setTime(t) {
+  // --- split hook (0 - 2.6) ---
+  const inL = prog(t, 0, 0.5, E.outQuint), inR = prog(t, 0.1, 0.6, E.outQuint);
+  const outS = prog(t, 2.3, 2.8, E.inQuint);
+  $("left").style.transform = `translate(${-outS * 560}px, ${(1 - inL) * -1920}px)`;
+  $("right").style.transform = `translate(${outS * 560}px, ${(1 - inR) * 1920}px)`;
+  $("left").style.visibility = $("right").style.visibility = outS >= 1 ? "hidden" : "visible";
+  $("divider").style.transform = `scaleY(${prog(t, 0.4, 0.8, E.outQuint) * (1 - outS)})`;
+  const hookOut = 2.3;
+  beat($("title"), t, 0.3, hookOut);
+  $("title").style.top = "330px";
+  for (const [id, x, y, a] of [["lw1", 290, 720, 0.4], ["lw16", 750, 720, 0.6], ["lk1", 290, 880, 0.9], ["lk16", 750, 880, 1.1], ["ls1", 290, 1020, 1.4], ["ls16", 750, 1020, 1.6]]) {
+    const el = $(id); el.style.left = x + "px"; el.style.top = y + "px"; beat(el, t, a, hookOut, { dy: 90 });
+  }
+
+  // --- week 1 (2.6 - 6.0) ---
+  const wk = $("wk");
+  wk.style.top = "350px";
+  let wkText = "", seg = null;
+  for (const g of [[2.6, 6.0], [6.0, 10.0], [10.0, 13.6]]) if (t >= g[0] && t < g[1]) seg = g;
+  if (seg && seg[0] === 2.6) wkText = "Week <b>1</b>";
+  if (seg && seg[0] === 6.0) for (const [a, n] of weeks) if (t >= a) wkText = `Week <b>${n}</b>`;
+  if (seg && seg[0] === 10.0) wkText = "Week <b>16</b>";
+  if (wk.dataset.k !== wkText) { wk.innerHTML = wkText; wk.dataset.k = wkText; }
+  if (seg) beat(wk, t, seg[0], seg[1], { dy: 60 }); else set(wk, { o: 0 });
+
+  // week 1 polaroid: flies in, then joins the pile at 6.0
+  set($("pw1"), kf(t, [
+    { t: 2.6, ...AT(-400, 860), rz: -30, ry: 35, s: 0.9, o: 1 },
+    { t: 3.1, e: "outBack", ...AT(510, 790), rz: -4, ry: 0, s: 1 },
+    { t: 5.8 },
+    { t: 6.2, e: "inOut", ...PILE_C, x: PILE_C.x - 30, rz: -11, s: 0.86 },
+    { t: 10.0 },
+    { t: 10.4, e: "in", y: PILE_C.y + 1900, rz: -25 },
+  ].map((k) => ({ ...k, o: t < 2.6 ? 0 : 1 }))));
+  $("s1").style.top = "1330px"; beat($("s1"), t, 3.1, 4.5);
+  $("n1").style.top = "1330px"; $("n1").style.left = "540px"; beat($("n1"), t, 4.5, 6.0);
+
+  // --- the pile (6.0 - 10.0) ---
+  pile.forEach(([id, land, side, rz, dx, dy], i) => {
+    set($(id), kf(t, [
+      { t: land - 0.4, x: PILE_C.x + side * 1100, y: PILE_C.y - 200, rz: rz + side * 25, ry: side * -30, s: 0.9, o: t < land - 0.4 ? 0 : 1 },
+      { t: land, e: "outQuint", x: PILE_C.x + dx, y: PILE_C.y + dy, rz, ry: 0, s: 0.86 },
+      { t: 10.0 + i * 0.03 },
+      { t: 10.4 + i * 0.03, e: "in", y: PILE_C.y + dy + 1900, rz: rz - side * 20, o: 0 },
+    ]));
+  });
+  $("n2").style.top = "1360px"; $("n2").style.left = "530px"; beat($("n2"), t, 8.0, 10.0);
+
+  // --- week 16 (10.0 - 13.6) ---
+  set($("pw16"), kf(t, [
+    { t: 10.0, ...AT(510, -500), rz: 18, rx: 40, s: 1.2, o: t < 10.0 ? 0 : 1 },
+    { t: 10.6, e: "outBack", ...AT(510, 830), rz: 3, rx: 0, s: 1 },
+    { t: 13.4 },
+    { t: 14.0, e: "inOut", ...AT(510, 980), rz: 0, s: 0.3, o: 0 },
+  ]));
+  set($("glow"), { ...AT(510, 900), s: lerp(0.6, 1, prog(t, 10.4, 11.0, E.out)), o: prog(t, 10.4, 11.0) * (1 - prog(t, 13.2, 13.8)) + prog(t, 14.4, 15.0) * 0.8 * (1 - prog(t, 18.6, 19.0)) });
+  $("s2").style.top = "1330px"; beat($("s2"), t, 10.6, 12.0);
+  $("n3").style.top = "1330px"; $("n3").style.left = "520px"; beat($("n3"), t, 12.0, 13.6);
+
+  // --- phone: journey (13.6), turn to share card (15.5), out (18.6) ---
+  const tp = prog(t, 15.4, 16.0, E.inOut);
+  const tr = turn(tp);
+  const ph = kf(t, [
+    { t: 13.4, ...AT(510, 2700), rx: 50, ry: -30, rz: -8, s: 0.9 },
+    { t: 14.2, e: "outBack", ...AT(510, 1010), rx: 0, ry: 0, rz: 0, s: 1 },
+    { t: 18.6 },
+    { t: 19.1, e: "in", ...AT(510, -900), rx: -30, s: 0.9 },
+  ]);
+  set($("phone"), { ...ph, ry: ph.ry + tr.ry, o: t < 13.4 ? 0 : 1 });
+  // the screen brightens as it lands
+  $("phone").style.filter = `brightness(${lerp(0.55, 1, prog(t, 13.9, 14.4))})`;
+  $("scrB").style.opacity = tr.back ? 1 : 0;
+  for (const [id, a, b] of [["s3", 14.2, 15.4], ["s4", 16.0, 17.2], ["s5", 17.2, 19.0]]) { $(id).style.top = "350px"; beat($(id), t, a, b); }
+
+  // --- end card ---
+  M.endCard(t, 19.0, LOGO);
+}
+M.ready(() => { window.setTime = setTime; setTime(0); });
+</script>
+</body>
+</html>

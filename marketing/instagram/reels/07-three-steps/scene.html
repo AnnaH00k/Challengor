@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How Challengor works</title>
+<link rel="stylesheet" href="../../shared/brand.css">
+<style>
+  .reel .phone { --pw: 440px; }
+  #title { font-size: 104px; }
+</style>
+</head>
+<body>
+<div class="stage reel">
+  <div class="glow a" id="glow"></div>
+
+  <div class="a phone" id="phone">
+    <img class="screen" src="../../../../store-screenshots/web/premium/11-explore.png" alt="">
+    <img class="scr" src="../../../../store-screenshots/web/premium/12-create.png" alt="">
+    <img class="scr" src="../../../../store-screenshots/web/premium/01-today.png" alt="">
+    <img class="scr" src="../../../../store-screenshots/web/premium/14-done.png" alt="">
+    <img class="scr" src="../../../../store-screenshots/web/premium/02-challenge-journey.png" alt="">
+    <img class="scr" src="../../../../store-screenshots/web/premium/13-stats.png" alt="">
+  </div>
+
+  <div class="a reel-say" id="title">How Challengor <em>works</em></div>
+  <div class="a reel-num" id="n0">1</div><div class="a reel-label" id="l0">Find or create</div>
+  <div class="a reel-num" id="n1">2</div><div class="a reel-label" id="l1">Check in daily</div>
+  <div class="a reel-num" id="n2">3</div><div class="a reel-label" id="l2">See your progress</div>
+  <div class="a reel-say" id="last">Start <em>today.</em></div>
+</div>
+<script src="../../shared/motion.js"></script>
+<script>
+const { E, prog, kf, set, beat, turn, lerp } = M;
+const $ = (id) => document.getElementById(id);
+const LOGO = "../../../../docs/img/logo-1024.png";
+window.DURATION = 17;
+window.COVER_T = 2.9;
+const AT = (x, y) => ({ x: x - 510, y: y - 960 });
+
+const parts = M.phone3d($("phone"));
+const scrs = [...document.querySelectorAll("#phone .scr")];
+const RIGHT = 700, LEFT = 330, PY = 1000;
+// Steps: phone lands at A, swaps screen in place at A + 1.5, text leaves at A + 3.0, then it flies to the next side.
+const A = [2.0, 6.0, 10.0];
+const SIDE = [RIGHT, LEFT, RIGHT];
+const TEXT_X = [265, 760, 265];
+const END = 15.0;
+
+function setTime(t) {
+  // every screen change is a turn: in place (step swap) or while flying (next step)
+  const turns = [
+    { a: A[0] + 1.5, d: 0.5, dir: 1 },   // explore -> create
+    { a: A[0] + 3.0, d: 1.0, dir: -1 },  // fly left -> today
+    { a: A[1] + 1.5, d: 0.5, dir: -1 },  // today -> done
+    { a: A[1] + 3.0, d: 1.0, dir: 1 },   // fly right -> journey
+    { a: A[2] + 1.5, d: 0.5, dir: 1 },   // journey -> stats
+  ];
+  let ry = 0, screen = 0;
+  turns.forEach((k, i) => {
+    const p = prog(t, k.a, k.a + k.d, E.inOut);
+    const tr = turn(p);
+    ry += k.dir * tr.ry;
+    if (tr.back) screen = i + 1;
+  });
+  scrs.forEach((el, i) => (el.style.opacity = i + 1 === screen ? 1 : 0));
+
+  const fly = (a) => Math.sin(prog(t, a, a + 1.0, E.inOut) * Math.PI); // arcs towards you mid-flight
+  const ph = kf(t, [
+    { t: 1.5, ...AT(RIGHT + 260, 2500), rx: 45, rz: 14, s: 0.9 },
+    { t: 2.0, e: "outQuint", ...AT(RIGHT, PY), rx: 0, rz: 0, s: 1 },
+    { t: A[0] + 3.0 },
+    { t: A[1], e: "inOut", ...AT(LEFT, PY) },
+    { t: A[1] + 3.0 },
+    { t: A[2], e: "inOut", ...AT(RIGHT, PY) },
+    { t: A[2] + 3.0 },
+    { t: A[2] + 3.5, e: "inOut", ...AT(510, 1020) },
+    { t: END - 0.5 },
+    { t: END, e: "in", ...AT(510, 2900), rx: 45, s: 0.9 },
+  ]);
+  const lift = fly(A[0] + 3.0) + fly(A[1] + 3.0);
+  set($("phone"), { ...ph, z: 320 * lift, y: ph.y - 60 * lift, rz: ph.rz + (fly(A[0] + 3.0) - fly(A[1] + 3.0)) * 6, ry, o: t < 1.5 ? 0 : 1 });
+  const sweepAt = [2.0, A[0] + 2.0, A[1], A[1] + 2.0, A[2], A[2] + 2.0];
+  const sweep = sweepAt.reduce((m, a) => (t >= a && t < a + 0.6 ? prog(t, a, a + 0.6, E.inOut) : m), 0);
+  M.light(parts, ry, sweep);
+  set($("glow"), { x: ph.x, y: ph.y + 40, s: 0.85, o: 0.9 * prog(t, 1.8, 2.4) * (1 - prog(t, END - 0.6, END - 0.1)) });
+
+  // hook, then number + label beside the resting phone
+  $("title").style.top = "900px";
+  beat($("title"), t, -0.4, 1.5, { dy: 0, inDur: 0.4 });
+  A.forEach((a, i) => {
+    const n = $("n" + i), l = $("l" + i);
+    n.style.left = l.style.left = TEXT_X[i] + "px";
+    n.style.top = "800px"; l.style.top = "1090px";
+    beat(n, t, a, a + 3.0, { dy: 140, from: 0.6 });
+    beat(l, t, a + 0.5, a + 3.0);
+  });
+  $("last").style.top = "390px";
+  beat($("last"), t, A[2] + 3.5, END - 0.5);
+
+  M.endCard(t, END, LOGO);
+}
+M.ready(() => { window.setTime = setTime; setTime(0); });
+</script>
+</body>
+</html>

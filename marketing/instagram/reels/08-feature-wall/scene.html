@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Everything in one app</title>
+<link rel="stylesheet" href="../../shared/brand.css">
+<style>
+  .label { font-size: 92px; }
+  .wall .tile.lit { box-shadow: 0 0 0 6px var(--sage), 0 0 90px rgba(197,205,182,.45), 0 30px 80px rgba(0,0,0,.5); }
+</style>
+</head>
+<body>
+<div class="stage reel">
+  <div class="glow a" id="glow"></div>
+  <div class="wall" id="wall"></div>
+
+  <div class="a reel-say" id="title">Everything in <em>one app</em></div>
+  <div class="a reel-say" id="again">Everything in <em>one app</em></div>
+</div>
+<script src="../../shared/motion.js"></script>
+<script>
+const { E, prog, kf, beat, lerp, clamp } = M;
+const $ = (id) => document.getElementById(id);
+const LOGO = "../../../../docs/img/logo-1024.png";
+const SHOT = (n) => `../../../../store-screenshots/web/premium/${n}.png`;
+window.DURATION = 20;
+window.COVER_T = 17.5;
+
+// Visit order. The wall has 2 rows of 5 on a concave curve; the camera snakes along row 1, then back along row 2.
+const VISITS = [
+  ["01-today", "Today"], ["09-calendar", "Calendar"], ["10-tracker", "Time tracker"], ["03-focus-recording", "Focus mode"],
+  ["04-work-timelapse", "Work timelapse"], ["02-challenge-journey", "Photo journey"], ["05-streak-freezes", "Streak freezes"],
+  ["13-stats", "Statistics"], ["11-explore", "Explore"], ["12-create", "Create your own"],
+];
+const ALPHA = 14, R = 580 / (ALPHA * Math.PI / 180), ROW = 1400;
+const rad = (d) => d * Math.PI / 180;
+const tiles = VISITS.map(([shot, label], i) => {
+  const row = i < 5 ? 0 : 1, col = row === 0 ? i : 9 - i;
+  const th = (col - 2) * ALPHA;
+  const p = { x: R * Math.sin(rad(th)), y: (row - 0.5) * ROW, z: R * (1 - Math.cos(rad(th))), th };
+  const el = document.createElement("div");
+  el.className = "tile";
+  el.innerHTML = `<img src="${SHOT(shot)}" alt=""><div class="dim"></div>`;
+  el.style.transform = `translate3d(${p.x}px, ${p.y}px, ${p.z}px) rotateY(${-th}deg)`;
+  $("wall").appendChild(el);
+  const lab = document.createElement("div");
+  lab.className = "a reel-say label";
+  lab.textContent = label;
+  document.querySelector(".stage").appendChild(lab);
+  return { ...p, el, dim: el.querySelector(".dim"), lab };
+});
+
+// Camera: d = distance pushed back (negative = further away), facing tile p at yaw th, plus an extra tilt for the overview.
+const cam = (p, d, extra = {}) => ({ x: p.x, y: p.y, z: p.z, th: p.th, d, rx: 0, ry: 0, ...extra });
+const CENTER = { x: 0, y: 0, z: R * (1 - Math.cos(rad(2 * ALPHA))) * 0.5, th: 0 };
+const L = VISITS.map((_, k) => 1.5 + 1.5 * k);          // tile k lands at L[k], rests 1 s, moves 0.5 s
+const PULL = 16.0, END = 18.0;
+
+const keys = [
+  { t: 0, ...cam(CENTER, -5200, { ry: -28, rx: 10 }) },
+  { t: 1.0, e: "outQuint", ...cam(CENTER, -4300, { ry: -18, rx: 6 }) },
+  { t: 1.5, e: "inOut", ...cam(tiles[0], 0) },
+];
+L.forEach((a, k) => { if (k) keys.push({ t: a - 0.5 }, { t: a, e: "inOut", ...cam(tiles[k], 0) }); });
+keys.push({ t: PULL }, { t: PULL + 1.0, e: "inOutQuint", ...cam(CENTER, -4300, { ry: 10, rx: 4 }) },
+  { t: END - 0.5 }, { t: END, e: "in", ...cam(CENTER, -9000, { ry: 20, rx: 8 }) });
+
+function setTime(t) {
+  const c = kf(t, keys);
+  $("wall").style.transform = `translateZ(${c.d}px) rotateX(${c.rx}deg) rotateY(${c.ry + c.th}deg) translate3d(${-c.x}px, ${-c.y}px, ${-c.z}px)`;
+  $("wall").style.opacity = 1 - prog(t, END - 0.4, END);
+
+  // the tile you look at lights up; all of them light up for the overview
+  const all = prog(t, PULL + 0.4, PULL + 1.0);
+  tiles.forEach((tl, k) => {
+    const on = t >= L[k] - 0.1 && t < L[k] + 1.0;
+    const lit = Math.max(on ? prog(t, L[k] - 0.1, L[k] + 0.2, E.out) * (1 - prog(t, L[k] + 0.8, L[k] + 1.0)) : 0, all);
+    tl.dim.style.opacity = 0.62 * (1 - lit);
+    tl.el.classList.toggle("lit", on && lit > 0.5);
+    tl.lab.style.top = "390px";
+    // labels stay into the sideways glide (tiles stay below them), but leave before the climb to row 2
+    beat(tl.lab, t, L[k], L[k] + (k === 4 ? 1.0 : 1.25), { inDur: 0.35, outDur: 0.25 });
+  });
+  M.set($("glow"), { y: 60, s: 1.1, o: 0.6 * (1 - prog(t, END - 0.6, END - 0.1)) });
+
+  $("title").style.top = "390px";
+  beat($("title"), t, -0.4, 1.0, { dy: 0, inDur: 0.4 });
+  $("again").style.top = "390px";
+  beat($("again"), t, PULL + 0.5, END - 0.4);
+
+  M.endCard(t, END, LOGO);
+}
+M.ready(() => { window.setTime = setTime; setTime(0); });
+</script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+/* Challengor Instagram look: the app's forest greens and sage, like the website and store pictures.
+   Asset paths from a post or reel folder: ../../shared/..., ../../../../store-screenshots/..., ../../../../docs/img/... */
+:root {
+  --forest: #1F2C13;
+  --forest-mid: #24331A;
+  --forest-deep: #0E1609;
+  --app-bg: #1F2B13;
+  --sage: #C5CDB6;
+  --sage-light: #EEF2E6;
+  --muted: #9BA58C;
+  --cream: #F3EEDC;       /* Charlotte's colours: cream and blue */
+  --sky: #8FB8DE;
+  --warm: #F0B66B;        /* only for small highlights: streak flame, stickers */
+  --font: "Segoe UI Variable Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --hand: "Segoe Print", "Comic Sans MS", var(--font); /* sticky notes / Charlotte's own words */
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #000; }
+body { font-family: var(--font); color: var(--sage-light); -webkit-font-smoothing: antialiased; }
+
+/* ---------- canvases ---------- */
+.slide, .stage {
+  position: relative; overflow: hidden;
+  background:
+    radial-gradient(ellipse 80% 50% at 50% 62%, rgba(197, 205, 182, .08), transparent 70%),
+    linear-gradient(180deg, var(--forest-mid) 0%, var(--forest) 45%, var(--forest-deep) 100%);
+}
+.slide { width: 1080px; height: 1350px; }          /* feed post 4:5 */
+.stage { width: 1080px; height: 1920px; }          /* reel 9:16 */
+.slide.cream { background: var(--cream); color: var(--forest); }
+.slide.cream .muted { color: #5d6650; }
+
+/* Reels: keep text out of the top 250 px and bottom 380 px (Instagram buttons and caption). */
+.safe { position: absolute; left: 80px; right: 140px; top: 250px; bottom: 380px; }
+
+/* ---------- type ---------- */
+.eyebrow { font-size: 30px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--sage); }
+.h1 { font-size: 104px; line-height: 1.02; font-weight: 800; letter-spacing: -.03em; }
+.h2 { font-size: 76px; line-height: 1.06; font-weight: 800; letter-spacing: -.02em; }
+.h3 { font-size: 52px; line-height: 1.12; font-weight: 700; letter-spacing: -.01em; }
+.body { font-size: 38px; line-height: 1.38; }
+.muted { color: var(--muted); }
+.accent { color: var(--sage); }
+.hl { background: linear-gradient(transparent 60%, rgba(240, 182, 107, .45) 60%); padding: 0 .08em; }
+
+/* ---------- brand mark (bottom of posts, small) ---------- */
+.brand { position: absolute; left: 0; right: 0; bottom: 48px; display: flex; justify-content: center; align-items: center; gap: 14px;
+  font-size: 26px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; color: var(--sage); opacity: .8; }
+.brand img { width: 44px; height: 44px; border-radius: 24%; }
+.slide.cream .brand { color: var(--forest); }
+.swipe { position: absolute; right: 56px; bottom: 50px; font-size: 28px; font-weight: 600; color: var(--sage); opacity: .85; }
+
+/* ---------- phone with a real screenshot (1080x2160 = 1:2). Set the width with --pw. Never crop the screen. ---------- */
+.phone { --pw: 420px; position: relative; width: var(--pw);
+  border-radius: calc(var(--pw) * .13); padding: calc(var(--pw) * .028);
+  background: linear-gradient(145deg, #2a3320, #0b1207 60%); box-shadow: 0 40px 90px rgba(0,0,0,.55), inset 0 0 0 2px rgba(197,205,182,.18); }
+.phone img.screen { display: block; width: 100%; aspect-ratio: 1 / 2; border-radius: calc(var(--pw) * .105); }
+.phone::after { content: ""; position: absolute; top: calc(var(--pw) * .055); left: 50%; transform: translateX(-50%);
+  width: calc(var(--pw) * .08); height: calc(var(--pw) * .08); border-radius: 50%; background: #050803; }
+
+/* A cut-out of part of a screenshot (zoom on a real element): set background-position/size inline. */
+.zoom { border-radius: 28px; background-repeat: no-repeat; box-shadow: 0 24px 60px rgba(0,0,0,.5), 0 0 0 3px var(--sage); }
+
+/* ---------- callouts and stickers ---------- */
+.callout { position: absolute; display: inline-block; padding: 18px 26px; border-radius: 22px; font-size: 32px; font-weight: 700;
+  background: var(--sage-light); color: var(--forest); box-shadow: 0 16px 40px rgba(0,0,0,.4); }
+.callout.dark { background: var(--forest-deep); color: var(--sage-light); box-shadow: 0 0 0 2px var(--sage), 0 16px 40px rgba(0,0,0,.4); }
+.note { position: absolute; padding: 26px 30px; width: 380px; font-family: var(--hand); font-size: 32px; line-height: 1.3;
+  background: #FFF4C2; color: #3a3320; transform: rotate(-3deg); box-shadow: 0 18px 40px rgba(0,0,0,.35); }
+.pill { display: inline-block; padding: 10px 22px; border-radius: 999px; font-size: 28px; font-weight: 700;
+  background: rgba(197,205,182,.16); color: var(--sage-light); box-shadow: inset 0 0 0 2px rgba(197,205,182,.35); }
+.photo { border-radius: 24px; object-fit: cover; box-shadow: 0 20px 50px rgba(0,0,0,.45); }
+.polaroid { position: absolute; padding: 16px 16px 60px; background: #fbf8ef; box-shadow: 0 20px 50px rgba(0,0,0,.45); }
+.polaroid img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.polaroid span { position: absolute; left: 0; right: 0; bottom: 12px; text-align: center; font-family: var(--hand); font-size: 26px; color: #3a3320; }
+
+/* Characters are never drawn as faces: Charlotte and Chico appear as name tags / initials only. */
+.tag { display: inline-flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 700; }
+.tag i { display: inline-grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; font-style: normal; font-size: 28px; }
+.tag.charlotte i { background: var(--sky); color: var(--forest-deep); }
+.tag.chico i { background: var(--warm); color: var(--forest-deep); }
+
+/* ---------- feed posts: extra helpers (posts/*; use with shared/pin.js) ---------- */
+.abs { position: absolute; }
+.slide.cream .eyebrow { color: #5d6650; }
+.slide.cream .swipe { color: var(--forest); }
+.slide.cream .pill { background: rgba(31, 44, 19, .07); color: var(--forest); box-shadow: inset 0 0 0 2px rgba(31, 44, 19, .28); }
+.slide.cream .hl { background: linear-gradient(transparent 60%, rgba(143, 184, 222, .55) 60%); }
+.h0 { font-size: 132px; line-height: .98; font-weight: 800; letter-spacing: -.035em; }
+.callout.lg { font-size: 36px; padding: 22px 30px; line-height: 1.25; z-index: 4; }
+.callout small { display: block; font-size: 30px; font-weight: 500; opacity: .8; margin-top: 4px; }
+.note.lg { font-size: 36px; z-index: 4; }
+.note.blue { background: #DCEBF7; }
+.note.tilt-r { transform: rotate(3deg); }
+.note b { font-family: var(--font); font-size: .8em; letter-spacing: .04em; display: block; margin-bottom: 6px; opacity: .7; }
+/* Ring on a real element inside a .phone; place with data-box="x,y,w,h" in screenshot pixels (pin.js). */
+.ring { position: absolute; z-index: 2; border-radius: 18px; pointer-events: none;
+  box-shadow: 0 0 0 5px var(--warm), 0 0 0 14px rgba(240, 182, 107, .28); }
+.ring.round { border-radius: 999px; }
+.wires { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; overflow: visible; }
+.n { display: inline-grid; place-items: center; width: 58px; height: 58px; flex: none; border-radius: 50%;
+  background: var(--warm); color: var(--forest-deep); font-weight: 800; font-size: 32px; font-style: normal; }
+.cta-line { font-size: 40px; font-weight: 700; line-height: 1.3; }
+.logo-big { width: 150px; height: 150px; border-radius: 24%; box-shadow: 0 20px 50px rgba(0, 0, 0, .35); }
+.quote { font-family: Georgia, "Times New Roman", serif; font-style: italic; }
+
+/* ---------- reels only (used with shared/motion.js; every animated item is placed by its centre) ---------- */
+.stage.reel { perspective: 2400px; }
+.reel .a { position: absolute; left: 510px; top: 960px; transform: translate(-50%, -50%); }   /* 510 = middle of the safe zone */
+.reel-say { width: 860px; text-align: center; font-size: 92px; line-height: 1.04; font-weight: 800; letter-spacing: -.025em;
+  text-wrap: balance; color: var(--sage-light); text-shadow: 0 6px 30px rgba(0,0,0,.45); }
+.reel-say.sm { font-size: 72px; }
+.reel-say em { font-style: normal; color: var(--warm); }
+.reel-say .s { color: var(--sage); }
+.reel .note { position: absolute; transform: none; font-size: 64px; line-height: 1.15; width: 760px; padding: 34px 40px 40px; }
+.reel .note .tag { display: flex; font-family: var(--font); font-size: 30px; margin-bottom: 14px; color: #3a3320; }
+.reel .phone { --pw: 520px; }
+.reel .phone .screen { position: relative; }
+.reel .phone .scr { position: absolute; left: calc(var(--pw) * .028); top: calc(var(--pw) * .028); width: calc(var(--pw) * .944);
+  aspect-ratio: 1 / 2; border-radius: calc(var(--pw) * .105); }
+.reel .glow { width: 1100px; height: 1100px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgba(197,205,182,.28), rgba(197,205,182,.08) 40%, transparent 68%); }
+.flame { display: inline-flex; align-items: center; gap: 14px; padding: 14px 34px 14px 26px; border-radius: 999px;
+  border: 5px solid var(--warm); color: var(--sage-light); font-size: 84px; font-weight: 800; line-height: 1; background: rgba(14,22,9,.6); }
+.flame svg { width: 72px; height: 72px; fill: none; stroke: var(--warm); stroke-width: 2; }
+.reel-end { position: absolute; inset: 0; }
+.reel-end > * { position: absolute; left: 510px; transform: translate(-50%, -50%); text-align: center; white-space: nowrap; }
+.reel-end img { top: 760px; width: 300px; height: 300px; border-radius: 24%; box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+.reel-end-name { top: 1010px; font-size: 104px; font-weight: 800; letter-spacing: -.03em; color: var(--sage-light); }
+.reel-end-line { top: 1150px; font-size: 64px; font-weight: 700; color: var(--sage); }
+.reel-end-pill { top: 1290px; font-size: 64px; font-weight: 800; padding: 14px 44px; border-radius: 999px; background: var(--sage-light); color: var(--forest); }
+
+/* ---------- neutral app posts (posts/10-12): calm grids, number badges, a tablet frame ---------- */
+/* Tablet with a real iPad screenshot (2064x2752 = 3:4). Set the width with --tw. Never crop the screen. */
+.tablet { --tw: 560px; position: relative; width: var(--tw);
+  border-radius: calc(var(--tw) * .06); padding: calc(var(--tw) * .03);
+  background: linear-gradient(145deg, #2a3320, #0b1207 60%); box-shadow: 0 40px 90px rgba(0,0,0,.45), inset 0 0 0 2px rgba(197,205,182,.18); }
+.tablet img.screen { display: block; width: 100%; aspect-ratio: 2064 / 2752; border-radius: calc(var(--tw) * .035); }
+.n.lg { width: 84px; height: 84px; font-size: 44px; }
+.step-row { display: flex; align-items: center; gap: 26px; }
+.feat-title { font-size: 56px; line-height: 1.06; font-weight: 800; letter-spacing: -.015em; }
+.feat-text { font-size: 36px; line-height: 1.3; color: var(--sage); }
+.slide.cream .feat-text { color: #4a5340; }
+.list { display: flex; flex-direction: column; gap: 50px; }
+.list .item { display: flex; gap: 30px; align-items: flex-start; }
+.list .item .n { width: 76px; height: 76px; font-size: 40px; }
+.slide .pill.lg { font-size: 34px; padding: 14px 30px; }
+
+/* ---------- neutral reels 06-08: phone with depth (M.phone3d), big step numbers, 3D wall ---------- */
+.phone.phone3d { transform-style: preserve-3d; }
+.phone3d .slab { position: absolute; inset: 0; border-radius: calc(var(--pw) * .13); pointer-events: none;
+  background: linear-gradient(145deg, #3b4730, #141c0e 60%); box-shadow: inset 0 0 0 2px rgba(197,205,182,.12); }
+.phone3d .shade, .phone3d .sheen { position: absolute; left: calc(var(--pw) * .028); top: calc(var(--pw) * .028);
+  width: calc(var(--pw) * .944); aspect-ratio: 1 / 2; border-radius: calc(var(--pw) * .105); pointer-events: none; }
+.phone3d .shade { background: #050803; opacity: 0; }
+.phone3d .sheen { opacity: 0; background-image: linear-gradient(105deg, transparent 38%, rgba(238,242,230,.28) 50%, transparent 62%);
+  background-size: 300% 100%; background-repeat: no-repeat; }
+.reel-num { font-size: 300px; line-height: 1; font-weight: 800; letter-spacing: -.04em; color: var(--sage); text-align: center;
+  text-shadow: 0 10px 40px rgba(0,0,0,.45); }
+.reel-label { width: 380px; font-size: 76px; line-height: 1.05; font-weight: 800; letter-spacing: -.025em; text-align: center;
+  text-wrap: balance; color: var(--sage-light); text-shadow: 0 6px 30px rgba(0,0,0,.45); }
+.wall { position: absolute; left: 510px; top: 1020px; width: 0; height: 0; transform-style: preserve-3d; }
+.wall .tile { position: absolute; left: -250px; top: -500px; width: 500px; height: 1000px; border-radius: 48px; overflow: hidden;
+  background: var(--forest-deep); box-shadow: 0 30px 80px rgba(0,0,0,.5), inset 0 0 0 2px rgba(197,205,182,.18); }
+.wall .tile img { display: block; width: 100%; height: 100%; }
+.wall .tile .dim { position: absolute; inset: 0; background: #070b04; }

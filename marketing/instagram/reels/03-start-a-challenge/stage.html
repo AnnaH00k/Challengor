@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Reel 03 – start a challenge (compositor)</title>
+<link rel="stylesheet" href="../../shared/brand.css">
+<style>
+  /* The captured app frame sits in a phone on the brand background. Text stays in the safe zone:
+     y 250..1540, x 80..940. The phone may reach below 1540 (no text there). */
+  .stage { background:
+      radial-gradient(ellipse 70% 40% at 50% 58%, rgba(197, 205, 182, .13), transparent 70%),
+      linear-gradient(180deg, var(--forest-mid) 0%, var(--forest) 45%, var(--forest-deep) 100%); }
+  .cap { position: absolute; left: 80px; width: 860px; top: 262px; text-align: center; opacity: 0;
+    font-size: 72px; line-height: 1.08; font-weight: 800; letter-spacing: -.02em; color: var(--sage-light); }
+  .cap b { color: var(--sage); }
+  .dev { position: absolute; left: 50%; top: 478px; width: 567px; height: 1186px; margin-left: -283.5px;
+    padding: 18px; border-radius: 76px;
+    background: linear-gradient(145deg, #2c3622, #0b1207 60%);
+    box-shadow: 0 50px 110px rgba(0, 0, 0, .6), inset 0 0 0 2px rgba(197, 205, 182, .2); }
+  .scr { position: relative; width: 531px; height: 1150px; border-radius: 60px; overflow: hidden; background: #1F2B13; }
+  .scr img { display: block; width: 100%; height: 100%; }
+  .tap { position: absolute; width: 0; height: 0; }
+  .tap i { position: absolute; left: -60px; top: -60px; width: 120px; height: 120px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(197, 205, 182, .85) 0 30%, rgba(197, 205, 182, .45) 31% 42%, transparent 43%);
+    filter: drop-shadow(0 0 2px rgba(14, 22, 9, .55)) drop-shadow(0 4px 10px rgba(14, 22, 9, .35)); }
+  .tap u { position: absolute; left: -60px; top: -60px; width: 120px; height: 120px; border-radius: 50%;
+    box-shadow: 0 0 0 4px rgba(197, 205, 182, .9), 0 0 0 6px rgba(14, 22, 9, .35); }
+  .end { position: absolute; inset: 0; opacity: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 250px 140px 380px 80px; text-align: center; color: var(--sage-light);
+    background: radial-gradient(ellipse 80% 45% at 50% 42%, rgba(197, 205, 182, .12), transparent 70%),
+                linear-gradient(180deg, var(--forest-mid) 0%, var(--forest) 45%, var(--forest-deep) 100%); }
+  .end img { width: 330px; height: 330px; border-radius: 22%; box-shadow: 0 30px 80px rgba(0, 0, 0, .55), 0 0 0 3px rgba(197, 205, 182, .25); }
+  .end h2 { margin-top: 54px; font-size: 104px; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+  .end p { margin-top: 34px; font-size: 66px; font-weight: 700; line-height: 1.15; }
+  .end .bio { display: inline-block; margin-top: 40px; padding: 18px 44px; border-radius: 999px; font-size: 64px; font-weight: 800;
+    background: var(--sage); color: var(--forest); }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="dev" id="dev"><div class="scr" id="scr"><img id="frame" alt=""></div></div>
+  <div class="end" id="end">
+    <img src="../../../../docs/img/logo-1024.png" alt="">
+    <h2>Challengor</h2>
+    <p>Free on Android, iOS &amp; web</p>
+    <span class="bio">link in bio</span>
+  </div>
+</div>
+<script>
+  const APP_W = 390, SCR_W = 531;          // app CSS px -> screen px
+  const K = SCR_W / APP_W;
+  const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+  const ease = (t) => 1 - (1 - t) ** 3;
+  const smooth = (t) => t * t * (3 - 2 * t);
+  const stage = document.getElementById("stage"), scr = document.getElementById("scr"), frame = document.getElementById("frame");
+  const end = document.getElementById("end"), dev = document.getElementById("dev");
+  let caps = [], taps = [], endAt = Infinity;
+
+  // setup({ captions: [{ from, to, html }], taps: [{ t, x, y }], endAt })
+  window.setup = (cfg) => {
+    caps = cfg.captions.map((c) => {
+      const el = document.createElement("div");
+      el.className = "cap"; el.innerHTML = c.html;
+      stage.insertBefore(el, end);
+      return { ...c, el };
+    });
+    taps = cfg.taps.map((p) => {
+      const el = document.createElement("div");
+      el.className = "tap"; el.innerHTML = "<i></i><u></u>";
+      el.style.left = (p.x * K) + "px"; el.style.top = (p.y * K) + "px";
+      el.style.opacity = 0;
+      scr.appendChild(el);
+      return { ...p, el };
+    });
+    endAt = cfg.endAt;
+    return Promise.all([...document.images].filter((i) => i.src).map((i) => i.decode().catch(() => {})));
+  };
+
+  // Shows a captured app frame (PNG as base64) and draws everything else at reel time t.
+  window.show = async (b64, t) => {
+    if (b64) { frame.src = "data:image/png;base64," + b64; await frame.decode(); }
+    for (const c of caps) {
+      const a = ease(clamp01((t - c.from) / 0.4)), b = clamp01((c.to - t) / 0.3);
+      c.el.style.opacity = Math.min(a, b).toFixed(3);
+      c.el.style.transform = `translateY(${((1 - a) * 28).toFixed(1)}px) scale(${(0.96 + 0.04 * a).toFixed(4)})`;
+    }
+    // Tap: a soft sage dot that appears with the press, then grows and fades; a thin ring spreads out.
+    for (const p of taps) {
+      const d = t - p.t + 0.08;
+      if (d < 0 || d > 0.6) { p.el.style.opacity = 0; continue; }
+      const i = p.el.firstChild, u = p.el.lastChild;
+      const inn = smooth(clamp01(d / 0.1)), out = clamp01((d - 0.18) / 0.42);
+      p.el.style.opacity = (inn * (1 - out)).toFixed(3);
+      i.style.transform = `scale(${(0.55 + 0.35 * ease(clamp01(d / 0.25))).toFixed(3)})`;
+      u.style.transform = `scale(${(0.4 + 0.9 * ease(clamp01(d / 0.6))).toFixed(3)})`;
+      u.style.opacity = (1 - clamp01(d / 0.6)).toFixed(3);
+    }
+    // A gentle settle of the phone at the start.
+    const s = ease(clamp01(t / 0.8));
+    dev.style.transform = `translateY(${((1 - s) * 40).toFixed(1)}px)`;
+    const e = clamp01((t - endAt) / 0.7);
+    end.style.opacity = smooth(e).toFixed(3);
+    const img = end.querySelector("img"), k = ease(clamp01((t - endAt - 0.1) / 0.9));
+    img.style.transform = `scale(${(0.82 + 0.18 * k).toFixed(4)}) rotate(${(-25 * (1 - k)).toFixed(2)}deg)`;
+    end.querySelectorAll("h2, p, .bio").forEach((el, n) => {
+      const r = ease(clamp01((t - endAt - 0.35 - n * 0.15) / 0.6));
+      el.style.opacity = r.toFixed(3);
+      el.style.transform = `translateY(${((1 - r) * 30).toFixed(1)}px)`;
+    });
+  };
+</script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Challengor in 15 seconds</title>
+<link rel="stylesheet" href="../../shared/brand.css">
+<style>
+  .reel .phone { --pw: 520px; }
+  .back { position: absolute; left: calc(var(--pw) * .028); top: calc(var(--pw) * .028); width: calc(var(--pw) * .944); aspect-ratio: 1 / 2;
+    border-radius: calc(var(--pw) * .105); background: linear-gradient(150deg, #2c3722, #0e1609 70%); display: grid; place-items: center; }
+  .back img { width: 34%; opacity: .9; border-radius: 24%; }
+  .word { font-size: 104px; }
+</style>
+</head>
+<body>
+<div class="stage reel">
+  <div class="glow a" id="glow"></div>
+
+  <div class="a phone" id="phone">
+    <img class="screen" src="../../../../store-screenshots/web/premium/01-today.png" alt="">
+    <img class="scr" src="../../../../store-screenshots/web/premium/09-calendar.png" alt="">
+    <img class="scr" src="../../../../store-screenshots/web/premium/10-tracker.png" alt="">
+    <img class="scr" src="../../../../store-screenshots/web/premium/03-focus-recording.png" alt="">
+    <img class="scr" src="../../../../store-screenshots/web/premium/02-challenge-journey.png" alt="">
+    <img class="scr" src="../../../../store-screenshots/web/premium/13-stats.png" alt="">
+    <div class="back" id="back"><img src="../../../../docs/img/logo-1024.png" alt=""></div>
+  </div>
+
+  <div class="a reel-say" id="title">Challengor in <em>15 seconds</em></div>
+  <div class="a reel-say word" id="w0">Today</div>
+  <div class="a reel-say word" id="w1">Calendar</div>
+  <div class="a reel-say word" id="w2">Tracker</div>
+  <div class="a reel-say word" id="w3">Focus</div>
+  <div class="a reel-say word" id="w4">Journey</div>
+  <div class="a reel-say word" id="w5">Stats</div>
+</div>
+<script src="../../shared/motion.js"></script>
+<script>
+const { E, prog, kf, set, beat, turn, lerp } = M;
+const $ = (id) => document.getElementById(id);
+const LOGO = "../../../../docs/img/logo-1024.png";
+window.DURATION = 16;
+window.COVER_T = 1.2;
+const AT = (x, y) => ({ x: x - 510, y: y - 960 });
+
+const parts = M.phone3d($("phone"));
+const scrs = [...document.querySelectorAll("#phone .scr")];
+// Screen i rests from S[i]; the turn to the next screen runs S[i] + 1.5 .. S[i] + 2.0 (swap at the middle).
+const S = [1.5, 3.5, 5.5, 7.5, 9.5, 11.5];
+const END = 14.0;
+
+function setTime(t) {
+  // fly in face-down, flip to Today
+  const flip = turn(1 - prog(t, 0.75, 1.25, E.inOut));
+  let ry = flip.ry, screen = 0, push = 0;
+  for (let i = 0; i < 5; i++) {
+    const p = prog(t, S[i] + 1.5, S[i] + 2.0, E.inOut);
+    const tr = turn(p);
+    ry += (i % 2 ? -1 : 1) * tr.ry;                // turns alternate left and right
+    if (tr.back || p >= 1) screen = i + 1;
+    push = Math.max(push, Math.sin(p * Math.PI));  // dips back into the depth while it turns
+  }
+  const ph = kf(t, [
+    { t: 0, ...AT(510, 2400), rx: 50, rz: -10, s: 0.85 },
+    { t: 0.75, e: "outQuint", ...AT(510, 1020), rx: 0, rz: 0, s: 1 },
+    { t: END - 0.5 },
+    { t: END, e: "in", ...AT(510, 2900), rx: 45, s: 0.9 },
+  ]);
+  set($("phone"), { ...ph, z: ph.z - 260 * push, ry: ph.ry + ry });
+  $("back").style.visibility = flip.back ? "visible" : "hidden";
+  scrs.forEach((el, i) => (el.style.opacity = i + 1 === screen ? 1 : 0));
+  // light: shade by angle, a sheen sweeps across after each landing
+  const lands = [1.25, ...S.slice(1)];
+  const sweep = lands.reduce((m, a) => (t >= a && t < a + 0.6 ? prog(t, a, a + 0.6, E.inOut) : m), 0);
+  M.light(parts, ry, sweep);
+  const pulse = lands.reduce((m, a) => Math.max(m, t >= a ? 1 - prog(t, a, a + 0.5, E.out) : 0), 0);
+  set($("glow"), { ...AT(510, 1020), s: lerp(0.9, 1.05, pulse), o: (0.7 + 0.3 * pulse) * prog(t, 0.8, 1.4) * (1 - prog(t, END - 0.6, END - 0.1)) });
+
+  // words in the top band, each only while the phone rests
+  $("title").style.top = "390px";
+  beat($("title"), t, -0.4, 1.5, { dy: 0, inDur: 0.4 });
+  S.forEach((a, i) => { const el = $("w" + i); el.style.top = "390px"; beat(el, t, a, i < 5 ? a + 1.5 : END - 0.5); });
+
+  M.endCard(t, END, LOGO);
+}
+M.ready(() => { window.setTime = setTime; setTime(0); });
+</script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>06 Her week</title>
+<link rel="stylesheet" href="../../shared/brand.css">
+<style>
+  .slot { position: absolute; z-index: 2; border-radius: 10px; box-shadow: 0 0 0 5px var(--warm), 0 0 0 12px rgba(240,182,107,.28); }
+  .week { font-family: var(--hand); font-size: 38px; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<!-- 1: cover, zoom on this week -->
+<section class="slide">
+  <div class="abs" style="left:80px; top:90px;"><span class="tag charlotte"><i>C</i>Charlotte's week</span></div>
+  <div class="abs h2" style="left:80px; top:170px; width:930px; font-size:84px;">Lectures. Startup. Hindi. Long runs. One calendar.</div>
+  <div class="zoom abs" style="left:54px; top:680px;" data-zoom="../../../../store-screenshots/web/premium/09-calendar.png,0,355,1080,300,.9"></div>
+  <div class="slot" id="mon"  style="left:56px;  top:796px; width:137px; height:41px;"></div>
+  <div class="slot" id="thu"  style="left:474px; top:839px; width:133px; height:41px;"></div>
+  <div class="slot" id="fri"  style="left:613px; top:796px; width:133px; height:41px;"></div>
+  <div class="slot" id="sun"  style="left:890px; top:796px; width:133px; height:41px;"></div>
+  <div class="callout lg" data-to="mon" style="left:60px; top:540px;">Lectures</div>
+  <div class="callout lg" data-to="fri" style="left:420px; top:540px;">Route planning with Chico</div>
+  <div class="callout lg" data-to="thu" style="left:200px; top:1040px;">Hindi tandem</div>
+  <div class="callout lg dark" data-to="sun" style="left:560px; top:1150px;">Long run with Chico</div>
+  <div class="swipe" style="font-size:34px; right:auto; left:80px; bottom:60px;">Swipe →</div>
+</section>
+
+<!-- 2: the whole month -->
+<section class="slide cream">
+  <div class="abs h2" style="left:80px; top:100px; width:920px;">December, sorted.</div>
+  <div class="phone abs" style="--pw:520px; left:60px; top:250px;">
+    <img class="screen" src="../../../../store-screenshots/web/premium/09-calendar.png" alt="">
+    <div class="ring round" id="today" data-box="652,405,86,86"></div>
+    <div class="ring" id="mum" data-box="772,484,154,50"></div>
+  </div>
+  <div class="callout lg" data-to="today" style="left:640px; top:290px; width:390px;">Today: Fri, Dec 4<small>3 of 12 tasks done</small></div>
+  <div class="callout lg dark" data-to="mum" style="left:640px; top:560px; width:390px;">Sat: Mum's birthday<small>Not forgetting that one.</small></div>
+  <div class="note lg" style="left:650px; top:900px; width:370px;">Challenges and real-life plans, side by side.</div>
+</section>
+
+<!-- 3: tracker -->
+<section class="slide">
+  <div class="abs eyebrow" style="left:80px; top:90px;">Tracker</div>
+  <div class="abs h2" style="left:80px; top:140px; width:920px;">Startup hours, start to stop.</div>
+  <div class="callout lg" data-to="trk" style="left:80px; top:450px; width:420px;">Frontend work, running now</div>
+  <div class="callout lg" data-to="wk" style="left:80px; top:650px; width:420px;">35 h 25 min this week</div>
+  <div class="callout lg dark" data-to="mail" style="left:80px; top:850px; width:420px;">Emails: "No challenge"<small>Fair.</small></div>
+  <div class="phone abs" style="--pw:500px; left:540px; top:310px;">
+    <img class="screen" src="../../../../store-screenshots/web/premium/10-tracker.png" alt="">
+    <div class="ring" id="trk" data-box="60,330,960,380"></div>
+    <div class="ring" id="wk" data-box="34,760,390,160"></div>
+    <div class="ring" id="mail" data-box="78,1260,300,130"></div>
+  </div>
+</section>
+
+<!-- 4: CTA -->
+<section class="slide cream">
+  <div class="abs h1" style="left:80px; top:130px; width:920px; font-size:96px;">Your week, finally in one place.</div>
+  <div class="note lg" style="left:110px; top:450px; width:620px; transform:rotate(-2deg);">
+    <div class="week">Mon · lectures<br>Tue · thesis meeting<br>Wed · swim<br>Thu · Hindi tandem<br>Sat · Mum's birthday<br>Sun · long run with Chico</div>
+  </div>
+  <div class="abs" style="left:640px; top:900px;"><span class="tag chico"><i>Ch</i>brings the tea</span></div>
+  <div class="abs cta-line" style="left:80px; top:1080px; width:920px;">Free on Android, iOS and web — link in bio</div>
+  <div class="brand"><img src="../../../../docs/img/logo.png" alt="">Challengor</div>
+</section>
+
+<script src="../../shared/pin.js"></script>
+</body>
+</html>

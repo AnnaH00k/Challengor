@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Things that tried to kill Charlotte's streak</title>
+<link rel="stylesheet" href="../../shared/brand.css">
+<style>
+  .card { width: 860px; height: 136px; display: flex; align-items: center; gap: 28px; padding: 0 34px; border-radius: 30px;
+    background: rgba(14,22,9,.88); box-shadow: 0 0 0 3px rgba(197,205,182,.35), 0 20px 50px rgba(0,0,0,.45); }
+  .card i { flex: none; position: relative; width: 76px; height: 76px; border-radius: 50%; font-style: normal; font-size: 48px; font-weight: 900;
+    display: grid; place-items: center; }
+  .card i.warn { box-shadow: inset 0 0 0 5px var(--warm); color: var(--warm); }
+  .card i.ok { background: var(--sage); color: var(--forest-deep); }
+  .card i.ice { background: var(--sky); color: var(--forest-deep); }
+  .card .t { position: relative; font-size: 64px; font-weight: 800; letter-spacing: -.025em; white-space: nowrap; color: var(--sage-light); }
+  .card .strike { position: absolute; left: -10px; right: -10px; top: 52%; height: 9px; border-radius: 9px; background: var(--warm);
+    transform-origin: 0 50%; }
+  .card.done .t { color: var(--muted); }
+  #title { top: 0; }
+  .flame.big { font-size: 130px; padding: 18px 52px 18px 38px; border-width: 7px; }
+  .flame.big svg { width: 120px; height: 120px; }
+  .roll { display: inline-block; height: 1em; overflow: hidden; line-height: 1; }
+  .roll span { display: block; }
+  .reel .phone { --pw: 540px; }
+  .ring { position: absolute; border-radius: 18px; box-shadow: 0 0 0 6px var(--warm), 0 0 40px rgba(240,182,107,.6); }
+</style>
+</head>
+<body>
+<div class="stage reel">
+  <div class="glow a" id="glow"></div>
+  <div class="a reel-say sm" id="title">Things that tried to kill <em>Charlotte's streak</em></div>
+  <div class="a flame" id="flame"><svg viewBox="0 0 24 24"><path d="M12 2.5c.8 3.6 5.5 5.6 5.5 11a5.5 5.5 0 0 1-11 0c0-2.6 1.2-4.3 2.6-5.5 0 2.2.9 3.6 2.2 3.8C10.6 8.5 10.4 5.5 12 2.5z"/></svg>39</div>
+
+  <div class="a card" id="c0"><i class="warn">!</i><span class="t">The snooze button<b class="strike"></b></span></div>
+  <div class="a card" id="c1"><i class="warn">!</i><span class="t">Chico's sandwich crisis<b class="strike"></b></span></div>
+  <div class="a card" id="c2"><i class="warn">!</i><span class="t">Exam week<b class="strike"></b></span></div>
+  <div class="a card" id="c3"><i class="warn">!</i><span class="t">Chico's 24 km pep talk<b class="strike"></b></span></div>
+  <div class="a card" id="c4"><i class="warn">!</i><span class="t">Chico's birthday party</span></div>
+
+  <div class="a phone" id="phone">
+    <img class="screen" src="../../../../store-screenshots/web/premium/05-streak-freezes.png" alt="">
+    <img class="scr" id="scrB" src="../../../../store-screenshots/web/premium/14-done.png" alt="">
+    <div class="ring" id="ring"></div>
+  </div>
+
+  <div class="a reel-say sm" id="s1">Saved by a <em>streak freeze.</em></div>
+  <div class="a flame big" id="flame2"><svg viewBox="0 0 24 24"><path d="M12 2.5c.8 3.6 5.5 5.6 5.5 11a5.5 5.5 0 0 1-11 0c0-2.6 1.2-4.3 2.6-5.5 0 2.2.9 3.6 2.2 3.8C10.6 8.5 10.4 5.5 12 2.5z"/></svg><span class="roll"><span>39</span><span>40</span></span></div>
+  <div class="a reel-say sm" id="s2">Still alive. <span class="s">Obviously.</span></div>
+</div>
+<script src="../../shared/motion.js"></script>
+<script>
+const { E, prog, kf, set, beat, turn, lerp } = M;
+const $ = (id) => document.getElementById(id);
+const LOGO = "../../../../docs/img/logo-1024.png";
+window.DURATION = 18;
+window.COVER_T = 4.9;
+const AT = (x, y) => ({ x: x - 510, y: y - 960 });
+
+const CARD_Y = [700, 860, 1020, 1180, 1340];
+const LAND = [2.0, 3.5, 5.0, 6.5, 8.0];          // each card lands on a beat, gets crossed out 0.75 s later
+const LIST_OUT = 9.5;
+
+// The phone screen is 0.944 of the phone width, starting at 0.028. The "2/2 freezes" row sits at 4.6-31% x, 86.4-89.4% y.
+function placeRing() {
+  const pw = 540, sw = pw * 0.944, sh = sw * 2, o = pw * 0.028;
+  Object.assign($("ring").style, { left: o + sw * 0.035 + "px", top: o + sh * 0.858 + "px", width: sw * 0.29 + "px", height: sh * 0.044 + "px" });
+}
+
+function setTime(t) {
+  // title + flame pill at the top while the list runs
+  $("title").style.top = "390px";
+  beat($("title"), t, -0.3, LIST_OUT, { dy: 90 });
+  $("flame").style.top = "580px";
+  beat($("flame"), t, 0.9, LIST_OUT);
+  // the flame lights up each time a killer is crossed out
+  const hit = LAND.slice(0, 4).reduce((m, a) => Math.max(m, t >= a + 0.75 ? 1 - prog(t, a + 0.75, a + 1.25, E.out) : 0), 0);
+  $("flame").style.boxShadow = `0 0 ${60 * hit}px rgba(240,182,107,${0.8 * hit})`;
+
+  // the list
+  LAND.forEach((a, i) => {
+    const el = $("c" + i), last = i === 4;
+    const k = kf(t, [
+      { t: a - 0.45, x: 1150, y: CARD_Y[i] - 960, rz: 6, o: t < a - 0.45 ? 0 : 1 },
+      { t: a, e: "outQuint", x: 0, rz: 0 },
+      { t: LIST_OUT + i * 0.06 },
+      { t: LIST_OUT + 0.45 + i * 0.06, e: "in", x: -1250, rz: -6 },
+    ]);
+    // when the party shows up the rest step back a little
+    const back = last ? 0 : prog(t, 8.0, 8.4) * 0.35;
+    set(el, { ...k, o: k.o * (1 - back) });
+    const crossed = !last && t >= a + 0.75;
+    el.classList.toggle("done", crossed);
+    const icon = el.querySelector("i");
+    const state = last ? (t >= 8.9 ? "ice" : "warn") : crossed ? "ok" : "warn";
+    if (icon.className !== state) { icon.className = state; icon.textContent = state === "ok" ? "✓" : state === "ice" ? "❄" : "!"; }
+    const strike = el.querySelector(".strike");
+    if (strike) strike.style.transform = `scaleX(${prog(t, a + 0.75, a + 1.0, E.out)})`;
+  });
+  // the party card glows ice blue when the freeze kicks in
+  const ice = prog(t, 8.9, 9.2, E.out);
+  $("c4").style.boxShadow = `0 0 0 ${3 + 3 * ice}px ${ice > 0 ? "var(--sky)" : "rgba(197,205,182,.35)"}, 0 0 ${70 * ice}px rgba(143,184,222,.7), 0 20px 50px rgba(0,0,0,.45)`;
+
+  // the phone: freeze sheet, then the done screen (40)
+  const tr = turn(prog(t, 12.6, 13.2, E.inOut));
+  const ph = kf(t, [
+    { t: 9.9, ...AT(1500, 1010), ry: 70, rz: 10, s: 0.9 },
+    { t: 10.5, e: "outBack", ...AT(510, 1010), ry: 0, rz: 0, s: 1 },
+    { t: 15.6 },
+    { t: 16.1, e: "in", ...AT(510, 2900), rx: 40, s: 0.9 },
+  ]);
+  set($("phone"), { ...ph, ry: ph.ry + tr.ry, o: t < 9.9 ? 0 : 1 });
+  $("phone").style.filter = `brightness(${lerp(0.55, 1, prog(t, 10.3, 10.8))})`;
+  $("scrB").style.opacity = tr.back ? 1 : 0;
+  const ring = prog(t, 11.0, 11.35, E.outBack) * (1 - prog(t, 12.4, 12.6));
+  $("ring").style.opacity = ring; $("ring").style.transform = `scale(${lerp(1.4, 1, ring)})`;
+  set($("glow"), { ...AT(510, 1000), s: lerp(0.6, 1, prog(t, 10.3, 10.9, E.out)), o: prog(t, 10.3, 10.9) * (1 - prog(t, 15.4, 15.9)) });
+
+  // words above the phone
+  $("s1").style.top = "380px"; beat($("s1"), t, 10.6, 12.6);
+  $("flame2").style.top = "380px"; beat($("flame2"), t, 13.0, 14.6);
+  const roll = prog(t, 13.5, 13.9, E.outBack);
+  $("flame2").querySelector(".roll span").style.marginTop = `${-roll}em`;
+  const lit = prog(t, 13.6, 13.9, E.out) * (1 - prog(t, 14.2, 14.6));
+  $("flame2").style.boxShadow = `0 0 ${90 * lit}px rgba(240,182,107,${0.9 * lit})`;
+  $("s2").style.top = "380px"; beat($("s2"), t, 14.6, 16.0);
+
+  M.endCard(t, 16.0, LOGO);
+}
+placeRing();
+M.ready(() => { window.setTime = setTime; setTime(0); });
+</script>
+</body>
+</html>

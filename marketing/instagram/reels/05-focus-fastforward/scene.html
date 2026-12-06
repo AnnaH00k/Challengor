@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>POV: you finally stopped scrolling</title>
+<link rel="stylesheet" href="../../shared/brand.css">
+<style>
+  .reel .phone { --pw: 520px; }
+  /* overlays drawn in the screenshot's own pixels (1080 x 2160), scaled into the phone screen */
+  .px { position: absolute; left: calc(var(--pw) * .028); top: calc(var(--pw) * .028); width: 1080px; height: 2160px;
+    transform-origin: 0 0; border-radius: 120px; overflow: hidden; pointer-events: none; }
+  .tile { position: absolute; top: 853px; width: 120px; height: 174px; border-radius: 12px; background: #111;
+    color: #fff; font: 700 126px/174px "Segoe UI Variable Display", "Segoe UI", sans-serif; text-align: center; }
+  .tile::after { content: ""; position: absolute; left: 0; right: 0; top: 86px; height: 3px; background: #050505; }
+  #bar { position: absolute; left: 94px; top: 1181px; height: 6px; width: 0; background: #fff; }
+  #barBg { position: absolute; left: 88px; top: 1174px; height: 20px; width: 905px; background: #000; }
+  #barBg::after { content: ""; position: absolute; left: 6px; top: 7px; width: 893px; height: 6px; background: #262626; }
+  #check { position: absolute; left: 573px; top: 1264px; width: 153px; height: 153px; border-radius: 50%;
+    box-shadow: 0 0 0 6px var(--sage-light), 0 0 80px 20px rgba(197,205,182,.7); }
+  #vid { position: absolute; left: 197px; top: 462px; width: 686px; height: 1219px; border-radius: 52px; }
+  .back { position: absolute; left: calc(var(--pw) * .028); top: calc(var(--pw) * .028); width: calc(var(--pw) * .944); aspect-ratio: 1 / 2;
+    border-radius: calc(var(--pw) * .105); background: linear-gradient(150deg, #2c3722, #0e1609 70%); display: grid; place-items: center; }
+  .back img { width: 34%; opacity: .9; border-radius: 24%; }
+  /* the fast-forward camera card */
+  #card { width: 372px; height: 661px; border-radius: 40px; overflow: hidden; box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 4px var(--sage); }
+  #card canvas { width: 100%; height: 100%; display: block; }
+  #ff { position: absolute; left: 24px; top: 24px; padding: 6px 22px; border-radius: 999px; background: rgba(14,22,9,.8);
+    color: var(--sage-light); font-size: 64px; font-weight: 800; line-height: 1; letter-spacing: -.12em; }
+</style>
+</head>
+<body>
+<div class="stage reel">
+  <div class="glow a" id="glow"></div>
+
+  <div class="a" id="card"><canvas id="cv" width="720" height="1280"></canvas><div id="ff">▶▶</div></div>
+
+  <div class="a phone" id="phone">
+    <img class="screen" src="../../../../store-screenshots/web/premium/03-focus-recording.png" alt="">
+    <img class="scr" id="scr4" src="../../../../store-screenshots/web/premium/04-work-timelapse.png" alt="">
+    <img class="scr" id="scr14" src="../../../../store-screenshots/web/premium/14-done.png" alt="">
+    <div class="px" id="px">
+      <div id="clock">
+        <div id="barBg"></div><div id="bar"></div>
+        <div class="tile" style="left:94px"></div><div class="tile" style="left:225px"></div>
+        <div class="tile" style="left:415px"></div><div class="tile" style="left:546px"></div>
+        <div class="tile" style="left:736px"></div><div class="tile" style="left:867px"></div>
+        <div id="check"></div>
+      </div>
+      <canvas id="vid" width="720" height="1280"></canvas>
+    </div>
+    <div class="back" id="back"><img src="../../../../docs/img/logo-1024.png" alt=""></div>
+  </div>
+
+  <div class="a reel-say" id="s0">POV: you finally <em>stopped scrolling</em></div>
+  <div class="a reel-say sm" id="s1">Deep work first.</div>
+  <div class="a reel-say sm" id="s2">Phone in the <span class="s">locker.</span></div>
+  <div class="a reel-say sm" id="s3">Worst task <span class="s">first.</span></div>
+  <div class="a note" id="n1"><div class="tag charlotte"><i>C</i>Charlotte's diary</div>“Recursion finally makes sense.”</div>
+  <div class="a reel-say sm" id="s4">45 min. <span class="s">Zero scrolling.</span></div>
+  <div class="a reel-say sm" id="s5">Proof I <em>actually</em> worked.</div>
+  <div class="a reel-say sm" id="s6">Hot chocolate: <em>earned.</em></div>
+</div>
+<script src="../../shared/motion.js"></script>
+<script>
+const { E, prog, kf, set, beat, turn, lerp, clamp } = M;
+const $ = (id) => document.getElementById(id);
+const LOGO = "../../../../docs/img/logo-1024.png";
+window.DURATION = 18;
+window.COVER_T = 6.0;
+const AT = (x, y) => ({ x: x - 510, y: y - 960 });
+
+const PW = 520, O = PW * 0.028, SW = PW * 0.944, K = SW / 1080, PH = SW * 2 + 2 * O;
+$("px").style.transform = `scale(${K})`;
+
+// work timelapse frames, decoded before the first frame is drawn
+const N = 120;
+const frames = [];
+const loadFrames = Promise.all(Array.from({ length: N }, (_, i) => {
+  const img = new Image();
+  img.src = `../../../../store-screenshots/demo-media/worklapse/frame_${String(i).padStart(5, "0")}.jpg`;
+  frames.push(img);
+  return img.decode();
+}));
+let lastCv = -1, lastVid = -1;
+function draw(id, i, memo) {
+  const c = $(id);
+  c.getContext("2d").drawImage(frames[clamp(i, 0, N - 1)], 0, 0, 720, 1280);
+}
+
+const T_FF0 = 3.6, T_FF1 = 10.0;     // fast-forward: 45:00 counts down to 00:00
+const tiles = [...document.querySelectorAll(".tile")];
+function clock(secLeft) {
+  const s = Math.max(0, Math.round(secLeft));
+  const txt = String(Math.floor(s / 3600)).padStart(2, "0") + String(Math.floor(s / 60) % 60).padStart(2, "0") + String(s % 60).padStart(2, "0");
+  tiles.forEach((el, i) => { if (el.textContent !== txt[i]) el.textContent = txt[i]; });
+  $("bar").style.width = 893 * (1 - s / 2700) + "px";
+}
+
+function setTime(t) {
+  // --- phone: flips face-up (0 - 1.4), steps aside for the camera (3.0), back to centre as the timelapse (10.4), done (13.2) ---
+  const flip = turn(1 - prog(t, 0.5, 1.4, E.inOut));       // starts showing its back
+  const t4 = turn(prog(t, 10.4, 11.0, E.inOut));
+  const t14 = turn(prog(t, 13.2, 13.8, E.inOut));
+  const ph = kf(t, [
+    { t: 0, ...AT(510, 2500), rx: 40, rz: -12, s: 0.9 },
+    { t: 0.8, e: "outQuint", ...AT(510, 1020), rx: 0, rz: 0, s: 1 },
+    { t: 3.0 },
+    { t: 3.6, e: "inOut", ...AT(300, 1040), s: 0.82 },
+    { t: 10.2 },
+    { t: 10.8, e: "inOut", ...AT(510, 1020), s: 1 },
+    { t: 15.8 },
+    { t: 16.3, e: "in", ...AT(510, 2900), rx: 40, s: 0.9 },
+  ]);
+  set($("phone"), { ...ph, ry: ph.ry + flip.ry + t4.ry + t14.ry });
+  $("back").style.visibility = flip.back ? "visible" : "hidden";
+  $("phone").style.filter = `brightness(${lerp(0.6, 1, prog(t, 1.2, 1.7))})`;
+  const on4 = t4.back && !t14.back, on14 = t14.back;
+  $("scr4").style.opacity = on4 ? 1 : 0;
+  $("scr14").style.opacity = on14 ? 1 : 0;
+  $("clock").style.visibility = t4.back ? "hidden" : "visible";
+
+  // --- the clock ---
+  const ff = prog(t, T_FF0, T_FF1, E.inOut);
+  clock(2700 * (1 - ff));
+  const done = prog(t, 10.0, 10.3, E.outBack) * (1 - prog(t, 10.35, 10.5));
+  $("check").style.opacity = done; $("check").style.transform = `scale(${lerp(1.5, 1, clamp(done))})`;
+
+  // --- the camera card plays the timelapse, then flies into the phone's player ---
+  const fi = Math.floor(prog(t, T_FF0, 11.0, E.linear) * (N - 1));
+  if (fi !== lastCv) { draw("cv", fi); lastCv = fi; }
+  // where the player sits when the phone rests at (510, 1020)
+  const vx = 510 - PW / 2 + O + (197 + 343) * K, vy = 1020 - PH / 2 + O + (462 + 609.5) * K, vs = (686 * K) / 372;
+  const ck = kf(t, [
+    { t: 3.0, ...AT(1450, 1040), ry: -60, rz: 8, s: 0.9 },
+    { t: 3.6, e: "outQuint", ...AT(745, 1040), ry: 0, rz: 0, s: 1 },
+    { t: 10.8 },
+    { t: 11.4, e: "inOut", ...AT(vx, vy), s: vs },
+  ]);
+  set($("card"), { ...ck, o: t < 3.0 || t >= 11.4 ? 0 : 1 });
+  $("ff").style.opacity = 1 - prog(t, 10.6, 10.9);
+  // in the phone, the player keeps playing from where the card left off, then holds
+  const vi = Math.floor(prog(t, 11.4, 13.0, E.linear) * 40) + fi;
+  $("vid").style.visibility = on4 && t >= 11.4 ? "visible" : "hidden";
+  if (on4 && t >= 11.4 && vi !== lastVid) { draw("vid", vi % N); lastVid = vi; }
+  set($("glow"), { ...AT(510, 1000), s: lerp(0.6, 1, prog(t, 1.0, 1.8, E.out)), o: prog(t, 1.0, 1.8) * (1 - prog(t, 3.0, 3.6)) + prog(t, 10.8, 11.4) * (1 - prog(t, 15.6, 16.0)) });
+
+  // --- words, all in the top band above the phone ---
+  for (const [id, a, b] of [["s0", -0.3, 2.2], ["s1", 2.2, 3.6], ["s2", 3.6, 5.2], ["s3", 5.2, 6.8], ["s4", 8.4, 10.4], ["s5", 11.0, 13.2], ["s6", 13.8, 15.8]]) {
+    $(id).style.top = id === "s0" ? "400px" : "390px"; beat($(id), t, a, b, { dy: id === "s0" ? 0 : 70, inDur: id === "s0" ? 0.3 : 0.4 });
+  }
+  $("n1").style.top = "420px"; beat($("n1"), t, 6.8, 8.4);
+
+  M.endCard(t, 16.0, LOGO);
+}
+loadFrames.then(() => M.ready(() => { window.setTime = setTime; setTime(0); }));
+</script>
+</body>
+</html>
