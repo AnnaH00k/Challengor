@@ -14,6 +14,10 @@ import tech.hookin.challengor.focus.FocusPreferences
 import tech.hookin.challengor.data.billing.BillingClient
 import tech.hookin.challengor.data.billing.NoBilling
 import tech.hookin.challengor.data.billing.provideBillingClient
+import tech.hookin.challengor.data.sync.SyncEngine
+import tech.hookin.challengor.data.sync.SyncExtension
+import tech.hookin.challengor.data.sync.SyncProvider
+import tech.hookin.challengor.data.sync.provideSyncProviders
 import tech.hookin.challengor.notifications.NoNotifications
 import tech.hookin.challengor.notifications.NotificationCenter
 import tech.hookin.challengor.notifications.NotificationScheduler
@@ -30,6 +34,7 @@ import kotlin.time.measureTime
 /**
  * Builds the app's long-lived objects once. Hand-written instead of a DI library.
  * [seedSamples] adds the built-in [SampleData] challenges on start; tests turn it off.
+ * [syncProviders] and [syncExtensions] plug storages and extras (e.g. media) into [sync]; tests pass fakes.
  */
 class AppContainer(
     private val settings: Settings = provideSettings(),
@@ -41,6 +46,8 @@ class AppContainer(
     videoEncoder: VideoEncoder = provideVideoEncoder(),
     billing: BillingClient = NoBilling(),
     workLapseStorage: WorkLapseStorage = provideWorkLapseStorage(),
+    syncProviders: List<SyncProvider> = provideSyncProviders(),
+    syncExtensions: List<SyncExtension> = emptyList(),
 ) {
     val store = LocalStore(settings, LegacyMigration(passwordHasher, clock, AuthRepository::roleFor), clock::nowMillis, clock::today)
     val auth = AuthRepository(store, passwordHasher, clock)
@@ -59,6 +66,9 @@ class AppContainer(
     val entitlements = EntitlementRepository(billing, preferences, clock)
     val workLapses = WorkLapseRepository(store, workLapseStorage, videoEncoder, clock)
     val workLapseCapture = WorkLapseCapture(workLapses, workLapseStorage, clock)
+
+    /** Syncs the data with the user's other devices through a folder or cloud storage they pick. */
+    val sync = SyncEngine(store, settings, preferences, clock, syncProviders, syncExtensions)
 
     /** Films work timelapses; created on first use, since it may touch the camera APIs. */
     val workLapseRecorder: WorkLapseRecorder by lazy { provideWorkLapseRecorder(workLapseCapture) }
@@ -108,6 +118,7 @@ class AppContainer(
         // Purchases: the ad-free subscription switches all ads off (AdsConfig.adFree).
         backgroundScope.syncAdFree(entitlements.entitlements)
         entitlements.start(backgroundScope)
+        sync.start(backgroundScope)
     }
 
     companion object {

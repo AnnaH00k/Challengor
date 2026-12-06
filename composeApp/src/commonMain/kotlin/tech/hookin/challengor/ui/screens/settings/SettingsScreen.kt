@@ -69,6 +69,7 @@ enum class SettingsSection(val title: String) {
     NOTIFICATIONS("Reminders & notifications"),
     BILLING("Billing"),
     ADS("Ads & support"),
+    SYNC("Sync"),
     BACKUP("Backup & import"),
     ABOUT("Kontakt & Rechtliches"),
     ADMIN("Admin"),
@@ -104,7 +105,7 @@ class SettingsActions(
 
 /**
  * The own account's settings, opened with the gear on the Profile tab: name and picture, theme,
- * reminders, ads, backup, contact and legal pages, the admin board (admins only) and deleting all data.
+ * reminders, ads, sync, backup, contact and legal pages, the admin board (admins only) and deleting all data.
  * [viewModel] is the own profile's, for the name and picture.
  */
 @Composable
@@ -201,6 +202,8 @@ fun SettingsScreen(
                         }
                     }
                 }
+
+                SettingsSection.SYNC -> item(key = "sync") { SyncSetting() }
 
                 SettingsSection.BACKUP -> {
                     item(key = "backup") { BackupSetting(actions.onExportBackup, actions.onImportBackup) }

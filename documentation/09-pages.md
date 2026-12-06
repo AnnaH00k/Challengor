@@ -255,11 +255,28 @@ emulator for the website, the iPad and iPhone shots in the simulators.
 ## SettingsRoute
 
 - **Composable**: `ui/screens/settings/SettingsScreen.kt` (+ `ThemeSetting.kt`, `CurrencySetting.kt`,
-  `ClockifyImportSetting.kt`, `support/AdFreeSetting.kt`). **ViewModel**: `ProfileViewModel` + `SettingsActions`.
+  `SyncSetting.kt`, `ClockifyImportSetting.kt`, `support/AdFreeSetting.kt`). **ViewModel**: `ProfileViewModel` +
+  `SettingsActions`; the Sync section has its own `SyncViewModel`.
 - **Shows**: name and picture, theme (incl. Individualised colours), currency of earnings, reminders, ads and
-  privacy options, backup export/import, Clockify import and merge, contact and legal pages, the admin board (admins),
+  privacy options, Sync (see below), backup export/import, Clockify import and merge, contact and legal pages, the admin board (admins),
   deleting all data, and "Main view" (Tabs / Dashboard) on desktop and web (`MainViewSetting.kt`, see below).
 - **Leads to**: `SupportRoute`, `ContactRoute`, `AdminRoute`, `IntroRoute(replay = true)` ("How Challengor works").
+
+### Sync section
+
+`SyncSetting.kt` + `SyncViewModel.kt` (state builder `syncUiState(...)`, unit-tested), backed by
+`container.sync` (`data/sync/SyncEngine.kt`). The data format and merge rules are in
+[3.6 Sync](03-data-model.md#36-sync-between-devices).
+
+- **Not connected**: one button per connector of the platform (`rememberSyncConnectors()`, unsupported ones hidden).
+  Desktop has "Choose folder" (a folder picker); Android, iOS and the web have none yet, so the section says so.
+- **First connect**: an empty folder connects at once. A folder with other devices' data asks first:
+  **Merge (recommended)** / **Use the folder's data** (replaces this device's data, sample challenges stay) / **Cancel**.
+- **Connected**: where it syncs to, the status line ("Synced 12:04", "Offline…", "Update the app to sync with …"),
+  **Sync now**, **Disconnect** (asks; optional "Also delete this device's file"; local data always stays),
+  the content choice **Text only** / **Text + photos & videos** (stored as `sync_media`; labelled "coming soon" until
+  a media `SyncExtension` exists) and the device list (name, platform, last written).
+- One info line: synced files contain all data, including password hashes, in the chosen folder or cloud.
 
 ## SupportRoute
 

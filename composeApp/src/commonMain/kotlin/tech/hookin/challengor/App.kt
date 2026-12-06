@@ -24,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -119,6 +121,8 @@ private fun AppContent(initialChallengeId: String?, container: AppContainer) {
         StartupTiming.firstFrame()
     }
     AdsStartup() // consent form where needed, then the ads SDK
+    // Back in the app: look for changes made on the user's other devices.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { container.sync.onAppResumed() }
 
     CompositionLocalProvider(LocalAppContainer provides container) {
         ChallengorTheme(theme, customTheme) {

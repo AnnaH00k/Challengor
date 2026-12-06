@@ -4,6 +4,7 @@ import com.russhwolf.settings.MapSettings
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
+import tech.hookin.challengor.data.sync.SyncProvider
 
 /** A clock that tests can move forward. */
 class FakeClock(var date: LocalDate = LocalDate(2026, 1, 1)) : AppClock {
@@ -21,7 +22,9 @@ class FakeClock(var date: LocalDate = LocalDate(2026, 1, 1)) : AppClock {
     }
 }
 
+/** [syncProviders] is empty unless a test passes a fake, so no test touches a real folder. */
 fun testContainer(
     settings: MapSettings = MapSettings(),
     clock: FakeClock = FakeClock(),
-) = AppContainer(settings, clock, seedSamples = false)
+    syncProviders: List<SyncProvider> = emptyList(),
+) = AppContainer(settings, clock, seedSamples = false, syncProviders = syncProviders)

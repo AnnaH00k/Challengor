@@ -446,3 +446,57 @@ That is why **a new field with a default value can be added without a migration*
 | `MAX_ENTRY_DESCRIPTION_LENGTH` | 80 | `model/TimeEntry.kt` |
 | `MAX_TIMED_TARGET_MINUTES` | 1440 | `domain/ChallengeDraft.kt` |
 | `MIN_PASSWORD_LENGTH` | 6 | `domain/Validation.kt` |
+
+## 3.6 Sync between devices
+
+Code: `composeApp/src/commonMain/.../data/sync/`. Each device writes **only its own** file to a sync root (a picked
+folder, later also a OneDrive or Google Drive app folder) and reads all the others, so no device ever overwrites
+another one's file.
+
+```
+<sync root>/
+  sync.json                 {"format":"challengor-sync","version":1}, written by the first device if missing
+  devices/<deviceId>.json   SyncSnapshot of one device
+  media/<name>              photo and video files (later, media sync)
+```
+
+`SyncSnapshot` (`SyncSnapshot.kt`): `format = "challengor-sync-device"`, `version = 1`, `deviceId`, `deviceName`,
+`platform`, `writtenAt`, `state` (a `LocalState`), `schemaVersion`, `theme`, `customTheme`. The theme is carried but not
+applied on other devices yet. A snapshot with a newer `version` or `schemaVersion` is skipped and the status says
+"Update the app to sync with <device>". Remote states go through `sanitizeBackupState` and `LocalStore.migrate`, like a
+backup import.
+
+Kept in `Settings`, never in `LocalState`: `sync_link` (a `SyncLink` as JSON), `sync_device_id` (`newId()`, made once),
+`sync_device_name`, `sync_media` (Boolean), `sync_last_hash` (SHA-256 of the last uploaded snapshot, without `writtenAt`).
+
+**Device-local fields** never leave the device (`withoutDeviceLocalFields`) and are never taken from a remote:
+`ProgressPhoto.localFile` / `thumbnailFile`, `Timelapse.videoFile` / `videoFormat`, `WorkTimelapse.videoFile` /
+`videoFormat` and `ProfileImage.localFile` of accounts (bundled sample pictures excepted).
+
+**Merge rules** (`mergeStates(local, remotes)` in `StateMerge.kt`, pure, deterministic, idempotent, order-independent;
+returns `local` itself when nothing changed):
+
+| What | Rule |
+|---|---|
+| Lists with `id` + `updatedAt` (accounts, challenges, tasks, participations, completions, time entries, notes, photos, timelapses, work timelapses, calendar events) | union by id; higher `updatedAt` wins; a tie keeps the local record (two remotes that tie: the smaller text form, so the order never matters); new records are added sorted by id |
+| Deletions | soft deletes (`deleted`, `left`, `done = false`) are ordinary newer edits |
+| Device-local fields | always from the local record; empty for a record that is new here |
+| `sample-*` challenges, their tasks, sample accounts | always local; every device seeds its own |
+| `streakFreezes` | union by id |
+| `runningTimers` | per user, the side with the newer `timerUpdatedAt[user]` wins (its timer, or none); the newest stamp is kept |
+| `adFreezesSince` / `clockifyMergeAsked` / `currentUserId` | earliest / set anywhere / local |
+| Timed and linked day results | worked out again (`withTimedAmounts`) for every task day whose time entries changed, stamped one after the newest change in the state, so all devices make the same records |
+
+"Use the folder's data" on first connect uses `stateFromRemotes`: the merge of the remote snapshots only, plus this
+device's sample records and the file names of records that are still there. Name duplicates (two "Work" projects
+made offline on two devices) are not merged.
+
+**Sync loop** (`SyncEngine`, one `Mutex`, in `AppContainer`'s background scope): push = `store.state` debounced
+(folder 3 s, cloud 15 s), uploaded only if the hash changed; pull = on start, on `ON_RESUME`, on "Sync now" and every
+30 s (folder) / 60 s (cloud), reading only files whose `RemoteEntry.version` changed; one `store.update` only if the
+merge changed something. Errors (`SyncException`: `Offline`, `NoPermission`, `AuthExpired`, `NotFound`, `Other`) only
+change the status; waits get longer after errors (up to 10 minutes).
+
+**Plug-in points**: `SyncProvider` + `SyncConnector` per platform (`provideSyncProviders()` /
+`rememberSyncConnectors()` in `SyncProviders.<platform>.kt`), and `SyncExtension`s in the `AppContainer` constructor
+(run after every sync with the open `SyncBackend`, e.g. media sync).

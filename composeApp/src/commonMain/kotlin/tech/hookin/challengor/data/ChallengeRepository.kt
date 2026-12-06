@@ -782,44 +782,6 @@ class ChallengeRepository(
     }
 
     /**
-     * Sets a timed task's logged amount of that day to the whole minutes of its time entries, so progress
-     * counts them. Other tasks keep their tick or amount: their time is only tracked. Unassigned time
-     * (both ids `null`) counts for no task.
-     */
-    private fun LocalState.withTimedAmount(participationId: String?, taskId: String?, date: LocalDate, now: Long): LocalState {
-        if (participationId == null || taskId == null) return this
-        val minutes = minutesOf(timedMillis(participationId, taskId, date))
-        val participation = index.participationsById[participationId]
-        val own = if (tasks.find { it.id == taskId }?.timed == true) {
-            // With the participant's own sources, their time counts too.
-            val counted = participation?.let { minutesOf(countedMillis(it, taskId, date)) } ?: minutes
-            listOf(timedCompletion(participationId, taskId, date, counted, now))
-        } else {
-            emptyList()
-        }
-        // Tasks of other challenges that count this task's time, on days inside their run.
-        if (participation == null) return withCompletions(onlyChanged(own))
-        val userId = participation.userId
-        val linked = linkedTasksOf(taskId, userId)
-            .filter { (p, _) -> date >= p.startDate && date <= p.endDate }
-            .map { (p, task) -> linkedCompletion(p.id, task, date, minutes, now) }
-        // Tasks whose participant chose this task or its challenge to count for them.
-        val receivers = receiversOf(taskId, participation.challengeId, userId)
-            .filter { (p, _) -> date >= p.startDate && date <= p.endDate }
-            .map { (p, task) -> timedCompletion(p.id, task.id, date, minutesOf(countedMillis(p, task.id, date)), now) }
-        return withCompletions(onlyChanged(own + linked + receivers))
-    }
-
-    /**
-     * [results] without the ones already stored with the same amount and tick, so an unchanged day keeps
-     * its `updatedAt` and isn't rewritten (like [withCountedTime]).
-     */
-    private fun LocalState.onlyChanged(results: List<TaskCompletion>): List<TaskCompletion> = results.filter { new ->
-        val old = index.completionsByParticipation[new.participationId]?.find { it.id == new.id }
-        old == null || old.amount != new.amount || old.done != new.done
-    }
-
-    /**
      * Sets the day results of [participation]'s timed [taskIds] to the time that counts for them
      * ([countedMillis]), on the days of its run up to today, e.g. after the participant changed what
      * counts. Days whose result doesn't change are left alone; a day that no longer has any time is
@@ -845,12 +807,6 @@ class ChallengeRepository(
         return withCompletions(changed)
     }
 
-    private fun minutesOf(millis: Long): Int = (millis / MILLIS_PER_MINUTE).toInt()
-
-    /** A timed task's result for a day with [minutes] of time: the minutes, ticked once there are any. */
-    private fun timedCompletion(participationId: String, taskId: String, date: LocalDate, minutes: Int, now: Long) =
-        TaskCompletion(participationId, taskId, date, done = minutes > 0, updatedAt = now, amount = minutes)
-
     /**
      * Fills in [participation]'s linked tasks ([TaskTemplate.linkedTaskId]) from the time already tracked
      * on their originals, on the days of its run up to today, e.g. for a challenge created after that time.
@@ -875,16 +831,6 @@ class ChallengeRepository(
         return withCompletions(completions)
     }
 
-    /** A linked task's result for a day with [minutes] tracked on its original: the minutes, or a tick. */
-    private fun linkedCompletion(participationId: String, task: TaskTemplate, date: LocalDate, minutes: Int, now: Long) =
-        TaskCompletion(participationId, task.id, date, done = minutes > 0, updatedAt = now, amount = if (task.timed) minutes else null)
-
-    private fun LocalState.withCompletions(new: List<TaskCompletion>): LocalState {
-        if (new.isEmpty()) return this
-        val ids = new.mapTo(HashSet()) { it.id }
-        return copy(completions = completions.filterNot { it.id in ids } + new)
-    }
-
     /** Only the creator can delete. Deletion is soft so it can sync later. */
     fun delete(challengeId: String, userId: String): Boolean {
         val challenge = store.current.challenge(challengeId)?.takeIf { it.creatorId == userId && !it.personal } ?: return false
@@ -894,6 +840,77 @@ class ChallengeRepository(
         }
         return true
     }
+}
+
+/**
+ * Sets a timed task's logged amount of that day to the whole minutes of its time entries, so progress
+ * counts them. Other tasks keep their tick or amount: their time is only tracked. Unassigned time
+ * (both ids `null`) counts for no task.
+ */
+internal fun LocalState.withTimedAmount(participationId: String?, taskId: String?, date: LocalDate, now: Long): LocalState =
+    withCompletions(onlyChanged(timedResults(participationId, taskId, date, now)))
+
+/**
+ * Like [withTimedAmount] for many days at once, e.g. after a sync brought in time entries. All results
+ * are worked out on this state and stored together, so it is as fast as one change.
+ */
+internal fun LocalState.withTimedAmounts(days: Collection<TimedDay>, now: Long): LocalState {
+    if (days.isEmpty()) return this
+    val results = days.flatMap { timedResults(it.participationId, it.taskId, it.date, now) }.distinctBy { it.id }
+    return withCompletions(onlyChanged(results))
+}
+
+/** A task's day whose amount follows its time entries; see [withTimedAmounts]. */
+internal data class TimedDay(val participationId: String, val taskId: String, val date: LocalDate)
+
+/** The day results [withTimedAmount] stores, before leaving out the unchanged ones. */
+private fun LocalState.timedResults(participationId: String?, taskId: String?, date: LocalDate, now: Long): List<TaskCompletion> {
+    if (participationId == null || taskId == null) return emptyList()
+    val minutes = minutesOf(timedMillis(participationId, taskId, date))
+    val participation = index.participationsById[participationId]
+    val own = if (tasks.find { it.id == taskId }?.timed == true) {
+        // With the participant's own sources, their time counts too.
+        val counted = participation?.let { minutesOf(countedMillis(it, taskId, date)) } ?: minutes
+        listOf(timedCompletion(participationId, taskId, date, counted, now))
+    } else {
+        emptyList()
+    }
+    // Tasks of other challenges that count this task's time, on days inside their run.
+    if (participation == null) return own
+    val userId = participation.userId
+    val linked = linkedTasksOf(taskId, userId)
+        .filter { (p, _) -> date >= p.startDate && date <= p.endDate }
+        .map { (p, task) -> linkedCompletion(p.id, task, date, minutes, now) }
+    // Tasks whose participant chose this task or its challenge to count for them.
+    val receivers = receiversOf(taskId, participation.challengeId, userId)
+        .filter { (p, _) -> date >= p.startDate && date <= p.endDate }
+        .map { (p, task) -> timedCompletion(p.id, task.id, date, minutesOf(countedMillis(p, task.id, date)), now) }
+    return own + linked + receivers
+}
+
+/**
+ * [results] without the ones already stored with the same amount and tick, so an unchanged day keeps
+ * its `updatedAt` and isn't rewritten (like [withCountedTime]).
+ */
+private fun LocalState.onlyChanged(results: List<TaskCompletion>): List<TaskCompletion> = results.filter { new ->
+    val old = index.completionsByParticipation[new.participationId]?.find { it.id == new.id }
+    old == null || old.amount != new.amount || old.done != new.done
+}
+
+private fun minutesOf(millis: Long): Int = (millis / MILLIS_PER_MINUTE).toInt()
+
+/** A timed task's result for a day with [minutes] of time: the minutes, ticked once there are any. */
+private fun timedCompletion(participationId: String, taskId: String, date: LocalDate, minutes: Int, now: Long) =
+    TaskCompletion(participationId, taskId, date, done = minutes > 0, updatedAt = now, amount = minutes)
+
+/** A linked task's result for a day with [minutes] tracked on its original: the minutes, or a tick. */
+private fun linkedCompletion(participationId: String, task: TaskTemplate, date: LocalDate, minutes: Int, now: Long) =
+    TaskCompletion(participationId, task.id, date, done = minutes > 0, updatedAt = now, amount = if (task.timed) minutes else null)
+
+private fun LocalState.withCompletions(new: List<TaskCompletion>): LocalState {
+    if (new.isEmpty()) return this
+    val ids = new.mapTo(HashSet()) { it.id }
+    return copy(completions = completions.filterNot { it.id in ids } + new)
 }
 
 /**
