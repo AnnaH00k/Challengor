@@ -1,5 +1,6 @@
 package tech.hookin.challengor.data
 
+import tech.hookin.challengor.model.RunningTimer
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DateTimeUnit
@@ -349,5 +350,27 @@ class TrackingOnlyTest {
         assertTrue(migrated.tasks.filter { it.challengeId in setOf(old.id, recent.id) }.all { it.activeFrom == null && it.activeUntil == null })
         // Ordinary challenges are left alone.
         assertEquals(state.challenges.single { it.id == habit.id }, byId.getValue(habit.id))
+    }
+
+    @Test
+    fun schema8GivesEveryDeviceTheSameNewTaskIds() {
+        val run = state.activeParticipation(project.id, anna.id)!!
+        val stored = state.copy(
+            timeEntries = listOf(
+                TimeEntry("a", run.id, task(project, "Meeting").id, today, 0, 60_000, updatedAt = 0, userId = anna.id, description = "Call with Ben"),
+            ),
+            runningTimers = listOf(
+                RunningTimer(run.id, task(project, "Meeting").id, today, 0, userId = anna.id, description = "Planning"),
+            ),
+            schemaVersion = 7,
+        )
+        val first = LocalStore.migrate(stored, today, now = 5)
+        val second = LocalStore.migrate(stored, today, now = 5)
+        fun newTasks(s: LocalState) = s.tasks.filter { it.challengeId == project.id && it.title in setOf("Call with Ben", "Planning") }
+        assertEquals(2, newTasks(first).size)
+        assertEquals(newTasks(first), newTasks(second))
+        assertEquals(schema8TaskId(project.id, "Call with Ben"), newTasks(first).single { it.title == "Call with Ben" }.id)
+        assertEquals(first, second)
+        assertEquals(5L, first.timerUpdatedAt[anna.id], "the moved timer is stamped")
     }
 }

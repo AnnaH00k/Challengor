@@ -187,6 +187,7 @@ classDiagram
         passwordHash, salt: String
         avatar: ProfileImage?
         imported: Boolean
+        updatedAt: Long
         +toProfile() UserProfile
     }
     class UserProfile {
@@ -351,6 +352,7 @@ classDiagram
         completions: List~TaskCompletion~
         timeEntries: List~TimeEntry~
         runningTimers: List~RunningTimer~
+        timerUpdatedAt: Map~String, Long~
         notes: List~DayNote~
         photos: List~ProgressPhoto~
         timelapses: List~Timelapse~
@@ -361,7 +363,7 @@ classDiagram
         currentUserId: String?
         clockifyMergeAsked: Boolean
         schemaVersion: Int
-        SCHEMA_VERSION = 9
+        SCHEMA_VERSION = 10
     }
 ```
 
@@ -416,6 +418,11 @@ stateDiagram-v2
 | < 7 | `withTrackingOnlyClockify` (`TrackingOnly.kt`): old Clockify imports become tracking-only challenges (open from their first day); projects without time in the last 60 days (`TRACKER_INACTIVE_DAYS`) start switched off in the tracker |
 | < 8 | `withDescriptionsAsTasks`: entries of a project have no description apart from their task any more |
 | 9 | nothing to do – billing fields (`Participation.billable`, `rates`, `TimeEntry.billable`) have defaults |
+| 10 | nothing to do – `LocalAccount.updatedAt` (0) and `LocalState.timerUpdatedAt` (empty) have defaults; they prepare a later sync |
+
+`timerUpdatedAt` maps a user id to the time of the last start, stop or change of that user's timer. Every change of
+`runningTimers` goes through `LocalState.withRunningTimers(timers, now)`, which sets it. `LocalAccount.updatedAt`
+follows renames and picture changes.
 
 JSON settings (`AppJson` in `JsonSettingsStore.kt`): `encodeDefaults = true`, `ignoreUnknownKeys = true`.
 That is why **a new field with a default value can be added without a migration**.

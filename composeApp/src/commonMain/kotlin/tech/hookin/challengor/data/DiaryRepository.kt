@@ -112,6 +112,7 @@ class DiaryRepository(
         store.update { state ->
             state.copy(
                 photos = state.photos.map {
+                    // Device-local, never synced, so no updatedAt bump.
                     if (it.id in missing) it.copy(localFile = null, thumbnailFile = null) else it
                 },
             )

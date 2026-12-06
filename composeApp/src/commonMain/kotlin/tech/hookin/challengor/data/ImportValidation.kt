@@ -76,6 +76,9 @@ object ImportLimits {
     const val MAX_FREEZE_ENTRIES = 10_000
     const val MAX_WORK_TIMELAPSES = 10_000
     const val MAX_CALENDAR_EVENTS = 100_000
+
+    /** Timer change times ([LocalState.timerUpdatedAt]): at most one per account. */
+    const val MAX_TIMER_STAMPS = MAX_ACCOUNTS
 }
 
 private val SAFE_ID = Regex("^[A-Za-z0-9_:.-]{1,${ImportLimits.MAX_ID_LENGTH}}$")
@@ -120,6 +123,7 @@ internal data class SanitizedState(val state: LocalState, val skipped: Int)
  * - roles are recomputed with [roleFor] instead of trusted from the file;
  * - entries with unsafe ids or photo file names, and entries pointing at missing parents, are dropped;
  * - texts are cleaned and capped, at most [MAX_PHOTOS_PER_DAY] photos per day and one timer per user stay;
+ * - change times can't be negative; timer change times are kept only for accounts from the file;
  * - [LocalState.currentUserId] must point at an account from the file.
  *
  * Returns `null` (with [reasons]) when the backup is too big to be a real one.
@@ -145,6 +149,7 @@ internal fun sanitizeBackupState(
         check(state.streakFreezes.size, MAX_FREEZE_ENTRIES, "streak freezes")
         check(state.workTimelapses.size, MAX_WORK_TIMELAPSES, "work timelapses")
         check(state.calendarEvents.size, MAX_CALENDAR_EVENTS, "calendar events")
+        check(state.timerUpdatedAt.size, MAX_TIMER_STAMPS, "timer change times")
     }
     if (reasons.isNotEmpty()) return null
 
@@ -160,6 +165,7 @@ internal fun sanitizeBackupState(
                 email = cleanText(account.email, 254).trim(),
                 role = roleFor(account.email),
                 avatar = account.avatar?.takeIf { it.isSafe() },
+                updatedAt = account.updatedAt.coerceAtLeast(0),
             )
         }
     val accountIds = accounts.mapTo(HashSet()) { it.id }
@@ -240,6 +246,8 @@ internal fun sanitizeBackupState(
             )
         }
         .distinctBy { it.userId }
+    // Only for known (so safe) ids; a negative time is no time. Not counted as skipped: no data is lost.
+    val timerUpdatedAt = state.timerUpdatedAt.filter { (userId, at) -> userId in accountIds && at >= 0 }
 
     // An event's task link may point at a participation that didn't survive; the event itself stays.
     val calendarEvents = state.calendarEvents
@@ -263,6 +271,7 @@ internal fun sanitizeBackupState(
             completions = completions,
             timeEntries = timeEntries,
             runningTimers = runningTimers,
+            timerUpdatedAt = timerUpdatedAt,
             notes = notes,
             photos = photos,
             timelapses = timelapses,

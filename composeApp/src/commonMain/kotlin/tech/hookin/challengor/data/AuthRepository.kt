@@ -33,14 +33,16 @@ class AuthRepository(
         if (trimmedName.isEmpty() || isNameTaken(trimmedName) || isEmailTaken(trimmedEmail)) return null
 
         val salt = passwordHasher.newSalt()
+        val now = clock.nowMillis()
         val account = LocalAccount(
             id = newId(),
             name = trimmedName,
             email = trimmedEmail,
-            createdAt = clock.nowMillis(),
+            createdAt = now,
             role = roleFor(trimmedEmail),
             passwordHash = passwordHasher.hash(password, salt),
             salt = salt,
+            updatedAt = now,
         )
         store.update { it.copy(accounts = it.accounts + account, currentUserId = account.id) }
         return account.toProfile(includeEmail = true)
@@ -53,14 +55,16 @@ class AuthRepository(
     fun createLocalProfile(name: String): UserProfile? {
         val trimmedName = name.trim()
         if (trimmedName.isEmpty() || isNameTaken(trimmedName)) return null
+        val now = clock.nowMillis()
         val account = LocalAccount(
             id = newId(),
             name = trimmedName,
             email = "",
-            createdAt = clock.nowMillis(),
+            createdAt = now,
             role = Role.USER,
             passwordHash = "",
             salt = "",
+            updatedAt = now,
         )
         store.update { it.copy(accounts = it.accounts + account, currentUserId = account.id) }
         return account.toProfile(includeEmail = true)
@@ -72,8 +76,9 @@ class AuthRepository(
         val me = store.current.currentUserId ?: return false
         val taken = store.current.accounts.any { it.id != me && it.name.equals(trimmedName, ignoreCase = true) }
         if (trimmedName.isEmpty() || taken) return false
+        val now = clock.nowMillis()
         store.update { state ->
-            state.copy(accounts = state.accounts.map { if (it.id == me) it.copy(name = trimmedName) else it })
+            state.copy(accounts = state.accounts.map { if (it.id == me) it.copy(name = trimmedName, updatedAt = now) else it })
         }
         return true
     }

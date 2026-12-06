@@ -71,6 +71,7 @@ class LegacyMigration(
             role = roleFor(email),
             passwordHash = hash,
             salt = salt,
+            updatedAt = clock.nowMillis(),
         )
     }
 

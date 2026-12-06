@@ -62,7 +62,8 @@ class WorkLapseRepository(
     /** Marks the recording [id] as stopped by the user, with its final progress. */
     fun finish(id: String, progress: WorkLapseProgress, recordedMs: Long) {
         saveProgress(id, progress, recordedMs)
-        workTimelapse(id)?.let { replace(it.copy(finished = true)) }
+        // Strictly newer than the progress just saved, so a later sync takes the finished one.
+        workTimelapse(id)?.let { replace(it.copy(finished = true, updatedAt = maxOf(clock.nowMillis(), it.updatedAt + 1))) }
     }
 
     /**
@@ -145,6 +146,7 @@ class WorkLapseRepository(
         if (missing.isNotEmpty()) {
             val ids = missing.mapTo(HashSet()) { it.id }
             store.update { s ->
+                // Device-local, never synced, so no updatedAt bump.
                 s.copy(workTimelapses = s.workTimelapses.map { if (it.id in ids) it.copy(videoFile = null, videoFormat = null) else it })
             }
         }
@@ -167,6 +169,7 @@ class WorkLapseRepository(
             storage.deleteVideo(id)
             return
         }
+        // Device-local, never synced, so no updatedAt bump.
         replace(current.copy(videoFile = videoFileName(id), videoFormat = format))
     }
 

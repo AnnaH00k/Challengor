@@ -32,6 +32,8 @@ data class LocalAccount(
     val avatar: ProfileImage? = null,
     /** Created for the creator of an imported challenge file; nobody uses it on this device. */
     val imported: Boolean = false,
+    /** Last change of the name or picture, so a later sync keeps the newer one. 0 = before schema 10. */
+    val updatedAt: Long = 0L,
 ) {
     fun toProfile(includeEmail: Boolean = false) = UserProfile(
         id = id,
@@ -53,8 +55,10 @@ data class LocalState(
     val participations: List<Participation> = emptyList(),
     val completions: List<TaskCompletion> = emptyList(),
     val timeEntries: List<TimeEntry> = emptyList(),
-    /** Running timers, at most one per user. */
+    /** Running timers, at most one per user. Change them only with [withRunningTimers]. */
     val runningTimers: List<RunningTimer> = emptyList(),
+    /** User id → time of the last start, stop or change of that user's timer, for a later sync. */
+    val timerUpdatedAt: Map<String, Long> = emptyMap(),
     /** Diary lines, at most one per participation and day. */
     val notes: List<DayNote> = emptyList(),
     /** Progress photo metadata; the image files live in `PhotoStorage`. */
@@ -93,7 +97,21 @@ data class LocalState(
          * 7: tracking-only challenges and the tracker switches of participations; old Clockify imports converted.
          * 8: an entry of a project has no description apart from its task.
          * 9: billing: participations have a billable switch and hourly rates, entries their own billable switch.
+         * 10: accounts have an `updatedAt`, timer changes are stamped in [timerUpdatedAt]; both default to 0/empty.
          */
-        const val SCHEMA_VERSION = 9
+        const val SCHEMA_VERSION = 10
     }
+}
+
+/**
+ * This state with [timers] as its running timers. Every user whose timer was started, stopped,
+ * discarded or changed gets [now] in [LocalState.timerUpdatedAt], so a later sync knows which side
+ * changed last. Use it for every change of the running timers.
+ */
+internal fun LocalState.withRunningTimers(timers: List<RunningTimer>, now: Long): LocalState {
+    if (timers == runningTimers) return this
+    val before = runningTimers.groupBy { it.userId }
+    val after = timers.groupBy { it.userId }
+    val changed = (before.keys + after.keys).filter { it.isNotEmpty() && before[it] != after[it] }
+    return copy(runningTimers = timers, timerUpdatedAt = timerUpdatedAt + changed.associateWith { now })
 }

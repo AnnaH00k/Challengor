@@ -345,4 +345,19 @@ class ClockifyImportTest {
         assertEquals(listOf(1700L, 1900L, 1700L), rates.map { it.centsPerHour })
         assertEquals(listOf(null, LocalDate(2026, 1, 5), LocalDate(2026, 1, 9)), rates.map { it.from })
     }
+
+    @Test
+    fun mergingKeepsTheOldEntryIdsAsDeletedCopies() {
+        import(october)
+        val oldIds = state.timeEntries.filter { !it.deleted }.map { it.id }.toSet()
+        val visibleBefore = state.timeEntriesOfUser(anna.id).map { it.date to it.durationMillis }.sortedBy { it.toString() }
+
+        importer.mergeSplitProjects(anna.id)
+
+        val moved = state.timeEntries.filter { it.id in oldIds && it.deleted }
+        assertEquals(1, moved.size, "the Uni - OOP2 entry got a new id")
+        assertTrue(state.timeEntries.none { it.id in oldIds && it.deleted && it.updatedAt == 0L })
+        assertEquals(visibleBefore, state.timeEntriesOfUser(anna.id).map { it.date to it.durationMillis }.sortedBy { it.toString() })
+        assertEquals(state.timeEntries.size, state.timeEntries.map { it.id }.toSet().size, "no id twice")
+    }
 }

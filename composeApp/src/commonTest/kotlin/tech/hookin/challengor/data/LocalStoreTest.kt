@@ -140,4 +140,26 @@ class LocalStoreTest {
         assertEquals("u1", state.currentUserId)
         assertTrue(state.calendarEvents.isEmpty())
     }
+
+    @Test
+    fun schemaNineGainsEmptyChangeTimes() {
+        val settings = MapSettings()
+        settings.putString(
+            "state_v2",
+            """{"schemaVersion":9,"currentUserId":"u1","adFreezesSince":"2026-10-01",""" +
+                """"accounts":[{"id":"u1","name":"Anna","email":"","createdAt":5,"role":"USER","passwordHash":"","salt":""}]}""",
+        )
+
+        val state = testContainer(settings).store.current
+
+        assertEquals(10, state.schemaVersion)
+        assertEquals(0L, state.accounts.single().updatedAt)
+        assertTrue(state.timerUpdatedAt.isEmpty())
+    }
+
+    @Test
+    fun migrationFromNineToTenChangesOnlyTheVersion() {
+        val old = LocalState(currentUserId = "u1", adFreezesSince = LocalDate(2026, 10, 1), schemaVersion = 9)
+        assertEquals(old.copy(schemaVersion = 10), LocalStore.migrate(old, LocalDate(2026, 12, 1), now = 7))
+    }
 }

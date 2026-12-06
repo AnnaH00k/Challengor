@@ -215,4 +215,28 @@ class ImportValidationTest {
         assertNull(events.getValue("dangling").link)
         assertEquals("Event", events.getValue("dangling").title)
     }
+
+    @Test
+    fun timerChangeTimesOnlyForKnownAccountsAndNeverNegative() {
+        val result = sanitize(
+            base.copy(
+                accounts = listOf(account("u1").copy(updatedAt = -5)),
+                timerUpdatedAt = mapOf("u1" to 10L, "ghost" to 20L, "../evil" to 30L),
+            ),
+        )
+        assertEquals(mapOf("u1" to 10L), result.state.timerUpdatedAt)
+        assertEquals(0L, result.state.accounts.single().updatedAt)
+        assertEquals(0, result.skipped)
+
+        val negative = sanitize(base.copy(timerUpdatedAt = mapOf("u1" to -1L)))
+        assertTrue(negative.state.timerUpdatedAt.isEmpty())
+    }
+
+    @Test
+    fun tooManyTimerChangeTimesRefuseTheBackup() {
+        val reasons = mutableListOf<String>()
+        val huge = base.copy(timerUpdatedAt = (0..ImportLimits.MAX_TIMER_STAMPS).associate { "u$it" to 1L })
+        assertNull(sanitizeBackupState(huge, noAdmins, reasons))
+        assertTrue(reasons.single().contains("timer change times"))
+    }
 }

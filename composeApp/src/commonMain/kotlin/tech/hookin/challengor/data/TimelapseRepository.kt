@@ -160,6 +160,7 @@ class TimelapseRepository(
         stale.forEach { deleteVideoOf(it) }
         val ids = stale.mapTo(HashSet()) { it.id }
         store.update { s ->
+            // Device-local, never synced, so no updatedAt bump.
             s.copy(timelapses = s.timelapses.map { if (it.id in ids) it.copy(videoFile = null, videoFormat = null) else it })
         }
     }
@@ -183,6 +184,7 @@ class TimelapseRepository(
             photoStorage.delete(file)
             return
         }
+        // Device-local, never synced, so no updatedAt bump.
         replace(current.copy(videoFile = file, videoFormat = format))
     }
 

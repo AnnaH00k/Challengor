@@ -496,7 +496,7 @@ class ChallengeRepository(
             }
             val stopped = if (running != null) state.stopped(running, now) else state
             val timer = RunningTimer(participationId, taskId, date, now, userId = participation.userId)
-            stopped.copy(runningTimers = stopped.runningTimers + timer)
+            stopped.withRunningTimers(stopped.runningTimers + timer, now)
         }
         return true
     }
@@ -518,7 +518,7 @@ class ChallengeRepository(
             }
             val stopped = if (running != null) state.stopped(running, now) else state
             val timer = RunningTimer(date = today, startedAt = now, userId = userId, description = clean)
-            stopped.copy(runningTimers = stopped.runningTimers + timer)
+            stopped.withRunningTimers(stopped.runningTimers + timer, now)
         }
         return true
     }
@@ -582,8 +582,9 @@ class ChallengeRepository(
             running.copy(participationId = null, taskTemplateId = null, description = clean)
         }
         if (updated == running) return true
+        val now = clock.nowMillis()
         store.update { current ->
-            current.copy(runningTimers = current.runningTimers.map { if (it.userId == userId) updated else it })
+            current.withRunningTimers(current.runningTimers.map { if (it.userId == userId) updated else it }, now)
         }
         return true
     }
@@ -775,7 +776,8 @@ class ChallengeRepository(
             userId = running.userId,
             description = if (running.isAssigned) "" else running.description,
         )
-        return copy(timeEntries = timeEntries + entry, runningTimers = runningTimers - running)
+        return copy(timeEntries = timeEntries + entry)
+            .withRunningTimers(runningTimers - running, now)
             .withTimedAmount(running.participationId, running.taskTemplateId, running.date, now)
     }
 
@@ -796,7 +798,7 @@ class ChallengeRepository(
             emptyList()
         }
         // Tasks of other challenges that count this task's time, on days inside their run.
-        if (participation == null) return withCompletions(own)
+        if (participation == null) return withCompletions(onlyChanged(own))
         val userId = participation.userId
         val linked = linkedTasksOf(taskId, userId)
             .filter { (p, _) -> date >= p.startDate && date <= p.endDate }
@@ -805,7 +807,16 @@ class ChallengeRepository(
         val receivers = receiversOf(taskId, participation.challengeId, userId)
             .filter { (p, _) -> date >= p.startDate && date <= p.endDate }
             .map { (p, task) -> timedCompletion(p.id, task.id, date, minutesOf(countedMillis(p, task.id, date)), now) }
-        return withCompletions(own + linked + receivers)
+        return withCompletions(onlyChanged(own + linked + receivers))
+    }
+
+    /**
+     * [results] without the ones already stored with the same amount and tick, so an unchanged day keeps
+     * its `updatedAt` and isn't rewritten (like [withCountedTime]).
+     */
+    private fun LocalState.onlyChanged(results: List<TaskCompletion>): List<TaskCompletion> = results.filter { new ->
+        val old = index.completionsByParticipation[new.participationId]?.find { it.id == new.id }
+        old == null || old.amount != new.amount || old.done != new.done
     }
 
     /**

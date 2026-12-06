@@ -131,7 +131,9 @@ class TransferRepository(
         } else {
             "imported-${file.challenge.id}".take(ImportLimits.MAX_ID_LENGTH)
         }
-        val challenge = file.challenge.cleaned().copy(creatorId = creatorId, deleted = false)
+        val now = clock.nowMillis()
+        // A new creator or a revived challenge is a change made here, so it gets a new time.
+        val challenge = file.challenge.cleaned().copy(creatorId = creatorId, deleted = false, updatedAt = now)
         val tasks = file.tasks
             .filter { it.challengeId == challenge.id && isSafeId(it.id) && it.dayIndex.let { day -> day == null || day >= 0 } }
             .distinctBy { it.id }
@@ -150,6 +152,7 @@ class TransferRepository(
                         passwordHash = "",
                         salt = "",
                         imported = true,
+                        updatedAt = now,
                     ),
                 )
             }

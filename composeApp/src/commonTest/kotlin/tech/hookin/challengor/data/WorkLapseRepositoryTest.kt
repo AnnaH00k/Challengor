@@ -247,4 +247,15 @@ class WorkLapseRepositoryTest {
         assertFalse(capture.state.value.active)
         assertTrue(app.store.current.workTimelapses.isEmpty())
     }
+
+    @Test
+    fun finishingIsANewerChangeThanTheLastProgress() {
+        val record = recording()
+        repo.saveProgress(record.id, WorkLapseProgress(frameCount = 3), recordedMs = 1_000)
+        val saved = assertNotNull(repo.workTimelapse(record.id)).updatedAt
+        repo.finish(record.id, WorkLapseProgress(frameCount = 3), recordedMs = 1_000)
+        val finished = assertNotNull(repo.workTimelapse(record.id))
+        assertTrue(finished.finished)
+        assertTrue(finished.updatedAt > saved)
+    }
 }

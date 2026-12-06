@@ -34,6 +34,14 @@ internal fun LocalState.withoutPersonalChallenges(now: Long): LocalState {
     val participationIds = participations.filter { it.challengeId in personalIds }.mapTo(HashSet()) { it.id }
     val titleOf = tasks.filter { it.challengeId in personalIds }.associate { it.id to it.title }
     fun describe(taskId: String?) = taskId?.let(titleOf::get).orEmpty().take(MAX_ENTRY_DESCRIPTION_LENGTH)
+    val timers = runningTimers.map { timer ->
+        if (timer.participationId !in participationIds) return@map timer
+        timer.copy(
+            participationId = null,
+            taskTemplateId = null,
+            description = timer.description.ifBlank { describe(timer.taskTemplateId) },
+        )
+    }
 
     return copy(
         timeEntries = timeEntries.map { entry ->
@@ -43,14 +51,6 @@ internal fun LocalState.withoutPersonalChallenges(now: Long): LocalState {
                 taskTemplateId = null,
                 description = entry.description.ifBlank { describe(entry.taskTemplateId) },
                 updatedAt = now,
-            )
-        },
-        runningTimers = runningTimers.map { timer ->
-            if (timer.participationId !in participationIds) return@map timer
-            timer.copy(
-                participationId = null,
-                taskTemplateId = null,
-                description = timer.description.ifBlank { describe(timer.taskTemplateId) },
             )
         },
         challenges = challenges.map { if (it.id in personalIds) it.copy(deleted = true, updatedAt = now) else it },
@@ -65,5 +65,5 @@ internal fun LocalState.withoutPersonalChallenges(now: Long): LocalState {
                 it
             }
         },
-    )
+    ).withRunningTimers(timers, now)
 }

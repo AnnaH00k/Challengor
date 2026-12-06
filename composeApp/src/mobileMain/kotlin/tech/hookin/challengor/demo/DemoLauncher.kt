@@ -66,7 +66,7 @@ object DemoLauncher {
         } else if (options.route != null) {
             // Left over from a focus screenshot before.
             if (container.workLapseCapture.state.value.id == WorkLapseCapture.DEMO_RECORDING_ID) container.workLapseRecorder.stop()
-            container.store.update { DemoData.withoutRunningTimer(it) }
+            container.store.update { DemoData.withoutRunningTimer(it, now) }
         }
         if (options.route != null && !options.seed) {
             // Today's ticks and time as seeded, also after the day-complete screenshot ticked off everything.

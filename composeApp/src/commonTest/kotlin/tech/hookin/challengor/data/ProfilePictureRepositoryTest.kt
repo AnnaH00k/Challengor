@@ -71,4 +71,23 @@ class ProfilePictureRepositoryTest {
         val old = """{"accounts":[{"id":"a","name":"A","email":"","createdAt":0,"role":"USER","passwordHash":"","salt":""}]}"""
         assertNull(AppJson.decodeFromString<LocalState>(old).accounts.single().avatar)
     }
+
+    @Test
+    fun everyPictureChangeStampsTheAccount() = runTest {
+        val created = assertNotNull(app.store.current.account(me.id)).updatedAt
+        app.profilePictures.setPicture(me.id, byteArrayOf(1))
+        val set = assertNotNull(app.store.current.account(me.id)).updatedAt
+        assertTrue(set > created)
+        app.profilePictures.removePicture(me.id)
+        assertTrue(assertNotNull(app.store.current.account(me.id)).updatedAt > set)
+    }
+
+    @Test
+    fun forgettingAMissingFileIsNoChangeOfTheAccount() = runTest {
+        app.profilePictures.setPicture(me.id, byteArrayOf(1))
+        val before = assertNotNull(app.store.current.account(me.id)).updatedAt
+        photos.files.clear()
+        app.profilePictures.forgetMissingFiles()
+        assertEquals(before, assertNotNull(app.store.current.account(me.id)).updatedAt)
+    }
 }

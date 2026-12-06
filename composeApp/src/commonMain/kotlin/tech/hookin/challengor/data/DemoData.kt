@@ -993,19 +993,19 @@ object DemoData {
      * The recording bubble beside it is faked by the platform (no camera in a demo).
      */
     fun withRunningPortfolioTimer(state: LocalState, today: LocalDate, now: Long, minutes: Int): LocalState =
-        withRunningTimer(state, RunningTimer(PORTFOLIO_RUN_ID, PORTFOLIO_TASK_ID, today, now - minutes * MILLIS_PER_MINUTE, userId = USER_ID))
+        withRunningTimer(state, RunningTimer(PORTFOLIO_RUN_ID, PORTFOLIO_TASK_ID, today, now - minutes * MILLIS_PER_MINUTE, userId = USER_ID), now)
 
     /** For the tracker screenshot: billable startup work (frontend) running for [minutes] already. */
     fun withRunningWorkTimer(state: LocalState, today: LocalDate, now: Long, minutes: Int): LocalState =
-        withRunningTimer(state, RunningTimer(WORK_RUN_ID, WORK_TASK_ID, today, now - minutes * MILLIS_PER_MINUTE, userId = USER_ID))
+        withRunningTimer(state, RunningTimer(WORK_RUN_ID, WORK_TASK_ID, today, now - minutes * MILLIS_PER_MINUTE, userId = USER_ID), now)
 
     /** One timer at a time, like starting it in the app. */
-    private fun withRunningTimer(state: LocalState, timer: RunningTimer): LocalState =
-        state.copy(runningTimers = state.runningTimers.filter { it.userId != USER_ID } + timer)
+    private fun withRunningTimer(state: LocalState, timer: RunningTimer, now: Long): LocalState =
+        state.withRunningTimers(state.runningTimers.filter { it.userId != USER_ID } + timer, now)
 
     /** The demo user's running timer stopped without saving, e.g. left over from a screenshot before. */
-    fun withoutRunningTimer(state: LocalState): LocalState =
-        state.copy(runningTimers = state.runningTimers.filter { it.userId != USER_ID })
+    fun withoutRunningTimer(state: LocalState, now: Long): LocalState =
+        state.withRunningTimers(state.runningTimers.filter { it.userId != USER_ID }, now)
 
     /**
      * For the day-complete screenshot: every task Charlotte has today ticked off, timed ones with an entry

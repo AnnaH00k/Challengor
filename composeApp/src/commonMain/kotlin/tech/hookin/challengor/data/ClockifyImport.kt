@@ -6,7 +6,6 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
-import org.kotlincrypto.hash.sha2.SHA256
 import tech.hookin.challengor.domain.ONGOING_END
 import tech.hookin.challengor.model.Challenge
 import tech.hookin.challengor.model.HourlyRate
@@ -399,28 +398,32 @@ internal fun LocalState.withClockifySplitProjectsMerged(userId: String, now: Lon
             val linked = t.linkedTaskId?.let(taskMoves::get)
             if (linked != null) t.copy(linkedTaskId = linked, updatedAt = now) else t
         },
-        timeEntries = timeEntries.map { entry ->
-            val participationId = entry.participationId?.let(participationMoves::get) ?: return@map entry
-            if (entry.deleted) return@map entry
+        timeEntries = timeEntries.flatMap { entry ->
+            val participationId = entry.participationId?.let(participationMoves::get) ?: return@flatMap listOf(entry)
+            if (entry.deleted) return@flatMap listOf(entry)
             val newId = entryMoves[entry.id]
             // Already imported again with the fixed import: this copy would count the time twice.
-            if (newId != null && newId != entry.id && newId in entryIds) return@map entry.copy(deleted = true, updatedAt = now)
-            entry.copy(
-                id = newId ?: entry.id,
+            if (newId != null && newId != entry.id && newId in entryIds) return@flatMap listOf(entry.copy(deleted = true, updatedAt = now))
+            val moved = entry.copy(
                 participationId = participationId,
                 taskTemplateId = entry.taskTemplateId?.let(taskMoves::get) ?: entry.taskTemplateId,
                 updatedAt = now,
             )
-        },
-        runningTimers = runningTimers.map { timer ->
-            val participationId = timer.participationId?.let(participationMoves::get) ?: return@map timer
-            timer.copy(participationId = participationId, taskTemplateId = timer.taskTemplateId?.let(taskMoves::get) ?: timer.taskTemplateId)
+            if (newId == null || newId == entry.id) return@flatMap listOf(moved)
+            // A new id: the old entry stays soft-deleted, so a later sync can't bring it back as a second copy.
+            listOf(entry.copy(deleted = true, updatedAt = now), moved.copy(id = newId))
         },
         calendarEvents = calendarEvents.map { event ->
             val link = event.link ?: return@map event
             val participationId = participationMoves[link.participationId] ?: return@map event
             event.copy(link = TaskLink(participationId, taskMoves[link.taskTemplateId] ?: link.taskTemplateId), updatedAt = now)
         },
+    ).withRunningTimers(
+        runningTimers.map { timer ->
+            val participationId = timer.participationId?.let(participationMoves::get) ?: return@map timer
+            timer.copy(participationId = participationId, taskTemplateId = timer.taskTemplateId?.let(taskMoves::get) ?: timer.taskTemplateId)
+        },
+        now,
     )
 }
 
@@ -429,7 +432,4 @@ private fun <T> mostCommon(items: List<T>): T =
     items.groupingBy { it }.eachCount().maxBy { it.value }.key
 
 /** A short id that is the same for the same parts, made only of characters [isSafeId] accepts. */
-private fun stableId(kind: String, vararg parts: String): String {
-    val digest = SHA256().digest(parts.joinToString("\u0000").encodeToByteArray())
-    return "clockify-$kind-" + digest.take(16).joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
-}
+private fun stableId(kind: String, vararg parts: String): String = hashedId("clockify-$kind", *parts)

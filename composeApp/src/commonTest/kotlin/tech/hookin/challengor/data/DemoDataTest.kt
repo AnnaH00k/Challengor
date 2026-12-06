@@ -89,6 +89,6 @@ class DemoDataTest {
         assertEquals(1, state.workTimelapses.size)
         val running = DemoData.withRunningWorkTimer(state, today, now, 26).runningTimers.single()
         assertEquals(DemoData.WORK_RUN_ID, running.participationId)
-        assertTrue(DemoData.withoutRunningTimer(DemoData.withRunningPortfolioTimer(state, today, now, 14)).runningTimers.none { it.userId == DemoData.USER_ID })
+        assertTrue(DemoData.withoutRunningTimer(DemoData.withRunningPortfolioTimer(state, today, now, 14), now).runningTimers.none { it.userId == DemoData.USER_ID })
     }
 }

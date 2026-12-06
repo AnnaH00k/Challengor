@@ -72,14 +72,14 @@ internal fun LocalState.withProjectTask(
     userId: String,
     title: String,
     now: Long,
-    newTaskId: () -> String = ::newId,
+    newTaskId: (name: String) -> String = { newId() },
 ): Pair<LocalState, String>? {
     val name = projectTaskName(title)
     if (name.isEmpty() || challenge(challengeId)?.trackingOnly != true) return null
     val tasks = tasksOf(challengeId)
     val existing = tasks.find { projectTaskName(it.title).equals(name, ignoreCase = true) }
     val task = existing ?: TaskTemplate(
-        id = newTaskId(),
+        id = newTaskId(name),
         challengeId = challengeId,
         dayIndex = null,
         title = name,
@@ -103,6 +103,7 @@ internal fun LocalState.withProjectTask(
  * Schema 8: in a project an entry's description *is* its task. Entries and running timers of
  * tracking-only projects that still carry a description of their own move to the project's task of
  * that name (made if needed) and keep no separate description. Checklist challenges are left alone.
+ * New tasks get ids from the project and the name ([schema8TaskId]), so every device makes the same ones.
  */
 internal fun LocalState.withDescriptionsAsTasks(now: Long): LocalState {
     var state = this
@@ -118,7 +119,7 @@ internal fun LocalState.withDescriptionsAsTasks(now: Long): LocalState {
         val (moved, taskId) = if (sameName) {
             state to (entry.taskTemplateId ?: continue)
         } else {
-            state.withProjectTask(participation.challengeId, participation.userId, entry.description, now) ?: continue
+            state.withProjectTask(participation.challengeId, participation.userId, entry.description, now) { schema8TaskId(participation.challengeId, it) } ?: continue
         }
         state = moved.copy(timeEntries = moved.timeEntries.map { if (it.id == id) it.copy(taskTemplateId = taskId, description = "", updatedAt = now) else it })
     }
@@ -128,9 +129,12 @@ internal fun LocalState.withDescriptionsAsTasks(now: Long): LocalState {
         val (moved, taskId) = if (sameName) {
             state to (timer.taskTemplateId ?: continue)
         } else {
-            state.withProjectTask(participation.challengeId, participation.userId, timer.description, now) ?: continue
+            state.withProjectTask(participation.challengeId, participation.userId, timer.description, now) { schema8TaskId(participation.challengeId, it) } ?: continue
         }
-        state = moved.copy(runningTimers = moved.runningTimers.map { if (it == timer) it.copy(taskTemplateId = taskId, description = "") else it })
+        state = moved.withRunningTimers(moved.runningTimers.map { if (it == timer) it.copy(taskTemplateId = taskId, description = "") else it }, now)
     }
     return state
 }
+
+/** The id of the task named [name] that the schema 8 step adds to project [challengeId]; the same on every device. */
+internal fun schema8TaskId(challengeId: String, name: String): String = hashedId("t8", challengeId, name.lowercase())

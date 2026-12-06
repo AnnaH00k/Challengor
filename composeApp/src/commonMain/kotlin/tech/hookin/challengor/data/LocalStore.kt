@@ -112,6 +112,8 @@ class LocalStore(
          *   its time kept as entries without a challenge (see [withoutPersonalChallenges]), at [now].
          * - 7: challenges imported from Clockify become tracking-only (see [withTrackingOnlyClockify]).
          * - 8: in projects an entry's description is its task (see [withDescriptionsAsTasks]), at [now].
+         * - 9: no-op; billing only adds fields with defaults.
+         * - 10: no-op; account `updatedAt` and `timerUpdatedAt` are new fields with defaults (0 / empty).
          */
         fun migrate(state: LocalState, today: LocalDate, now: Long = 0L): LocalState {
             if (state.schemaVersion >= LocalState.SCHEMA_VERSION) return state
@@ -122,6 +124,7 @@ class LocalStore(
             if (upgraded.schemaVersion < 7) upgraded = upgraded.withTrackingOnlyClockify(today)
             if (upgraded.schemaVersion < 8) upgraded = upgraded.withDescriptionsAsTasks(now)
             // 9: billing only adds fields with defaults.
+            // 10: account updatedAt and timerUpdatedAt start at 0 / empty; nothing to convert.
             return upgraded.copy(schemaVersion = LocalState.SCHEMA_VERSION)
         }
 

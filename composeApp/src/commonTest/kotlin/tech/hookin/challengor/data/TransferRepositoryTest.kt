@@ -297,4 +297,27 @@ class TransferRepositoryTest {
         assertFalse(PhotoFileNames.isSafe("a.png"))
         assertFalse(PhotoFileNames.isSafe(""))
     }
+
+    @Test
+    fun aChallengeImportedAgainAfterDeletingGetsANewChangeTime() {
+        val (sender, challengeId) = containerWithChallenge()
+        val file = assertNotNull(sender.transfer.exportChallenge(challengeId))
+        val sent = assertNotNull(sender.store.current.challenge(challengeId)).updatedAt
+
+        val clock = FakeClock()
+        clock.advanceDays(1)
+        val receiver = testContainer(clock = clock)
+        receiver.auth.createLocalProfile("Ben")
+        receiver.transfer.importChallenge(file)
+        val first = assertNotNull(receiver.store.current.challenge(challengeId)).updatedAt
+        assertTrue(first > sent)
+
+        // Deleted here, then imported again: the revived copy is newer than the deletion.
+        receiver.store.update { s ->
+            s.copy(challenges = s.challenges.map { if (it.id == challengeId) it.copy(deleted = true, updatedAt = clock.nowMillis()) else it })
+        }
+        val deletedAt = receiver.store.current.challenges.single { it.id == challengeId }.updatedAt
+        assertEquals(ChallengeImport.Imported(challengeId), receiver.transfer.importChallenge(file))
+        assertTrue(assertNotNull(receiver.store.current.challenge(challengeId)).updatedAt > deletedAt)
+    }
 }

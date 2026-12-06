@@ -60,6 +60,7 @@ class ProfilePictureRepository(
         store.update { state ->
             state.copy(
                 accounts = state.accounts.map {
+                    // The file name is device-local, never synced, so no updatedAt bump.
                     if (it.id in missing) it.copy(avatar = it.avatar?.copy(localFile = null)) else it
                 },
             )
@@ -70,6 +71,7 @@ class ProfilePictureRepository(
     suspend fun deleteFiles(accounts: List<LocalAccount>) =
         accounts.mapNotNull { it.avatar?.localFile }.forEach { photoStorage.delete(it) }
 
+    /** Sets [userId]'s picture; the account's `updatedAt` follows the picture's time. */
     private fun LocalState.withAvatar(userId: String, picture: ProfileImage) =
-        copy(accounts = accounts.map { if (it.id == userId) it.copy(avatar = picture) else it })
+        copy(accounts = accounts.map { if (it.id == userId) it.copy(avatar = picture, updatedAt = picture.updatedAt) else it })
 }
