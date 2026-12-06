@@ -38,6 +38,15 @@ interface SyncProvider {
 }
 
 /**
+ * Optional, for a [SyncProvider] whose access can only be given again from a user tap, e.g. the
+ * browser's folder permission after a reload. The Sync setting calls it from the "Sync now" click.
+ */
+interface NeedsUserGesture {
+    /** Asks for access to [link] again (may show a prompt). Returns whether access is granted now. */
+    suspend fun requestAccess(link: SyncLink): Boolean
+}
+
+/**
  * The UI side of connecting a [SyncProvider]: a folder picker, an OAuth login. Platforms list theirs
  * in [rememberSyncConnectors]; the Sync setting shows one button per supported connector.
  */

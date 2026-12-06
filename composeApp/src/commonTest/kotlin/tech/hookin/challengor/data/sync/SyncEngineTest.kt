@@ -234,4 +234,25 @@ class SyncEngineTest {
         assertEquals(writes + 1, backend.writes)
         assertTrue("Pushed" in assertNotNull(backend.text(SyncPaths.device(a.sync.deviceId))))
     }
+
+    @Test
+    fun aTapAsksForAccessAgainBeforeSyncing() = runTest {
+        // Like the browser folder: access is lost after a reload until the user taps.
+        val provider = object : SyncProvider by FakeSyncProvider(backend), NeedsUserGesture {
+            var asked = 0
+            override suspend fun requestAccess(link: SyncLink): Boolean {
+                asked++
+                backend.failWith = null
+                return true
+            }
+        }
+        val a = testContainer(MapSettings(), clock, listOf(provider))
+        a.sync.connect(fakeLink, ConnectChoice.MERGE)
+        backend.failWith = SyncException.NoPermission()
+        assertIs<SyncStatus.NeedsPermission>(a.sync.syncNow())
+
+        a.sync.requestAccess()
+        assertEquals(1, provider.asked)
+        assertIs<SyncStatus.Idle>(a.sync.syncNow())
+    }
 }

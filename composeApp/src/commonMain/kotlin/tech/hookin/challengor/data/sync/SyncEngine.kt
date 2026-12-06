@@ -195,6 +195,22 @@ class SyncEngine(
         if (_link.value != null) wake.trySend(Unit)
     }
 
+    /**
+     * Call from a user tap, before [syncNow]: providers that need one ([NeedsUserGesture]) ask for
+     * access again here. Does nothing for the others.
+     */
+    suspend fun requestAccess() {
+        val link = _link.value ?: return
+        val provider = providerFor(link) as? NeedsUserGesture ?: return
+        try {
+            provider.requestAccess(link)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The sync that follows reports what is still wrong.
+        }
+    }
+
     /** Runs one sync (pull, merge, push, extensions) now and returns the resulting status. */
     suspend fun syncNow(): SyncStatus = mutex.withLock { syncLocked() }
 

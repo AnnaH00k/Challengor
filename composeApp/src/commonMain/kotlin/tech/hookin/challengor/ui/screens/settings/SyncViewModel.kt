@@ -139,7 +139,11 @@ class SyncViewModel(private val container: AppContainer) : ViewModel() {
         if (engine.link.value == null) input.update { it.copy(message = result.describe(container.clock.nowMillis())) }
     }
 
-    fun syncNow() = launchAction { engine.syncNow() }
+    /** Called from the button tap, so a provider can ask for access again first (e.g. the browser folder). */
+    fun syncNow() = launchAction {
+        engine.requestAccess()
+        engine.syncNow()
+    }
 
     fun setMediaEnabled(enabled: Boolean) = engine.setMediaEnabled(enabled)
 

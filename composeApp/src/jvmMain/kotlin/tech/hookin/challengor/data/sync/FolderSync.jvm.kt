@@ -53,7 +53,7 @@ class FolderSyncBackend(private val root: File) : SyncBackend {
         val dir = resolve(folder)
         if (!dir.isDirectory) return@io emptyList()
         dir.listFiles().orEmpty()
-            .filter { it.isFile && !it.name.endsWith(TMP) }
+            .filter { it.isFile && !SyncPaths.isTemporary(it.name) }
             .sortedBy { it.name }
             .map { it.entry() }
     }
@@ -67,7 +67,7 @@ class FolderSyncBackend(private val root: File) : SyncBackend {
         val target = resolve(path)
         target.parentFile?.mkdirs()
         val before = if (target.exists()) target.lastModified() else null
-        val tmp = File(target.parentFile, target.name + TMP)
+        val tmp = File(target.parentFile, target.name + SyncPaths.TMP_SUFFIX)
         tmp.writeBytes(bytes)
         try {
             Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
@@ -84,11 +84,7 @@ class FolderSyncBackend(private val root: File) : SyncBackend {
     }
 
     /** [path] inside [root]; anything that would leave it is refused. */
-    private fun resolve(path: String): File {
-        val parts = path.split('/').filter { it.isNotEmpty() }
-        if (parts.any { it == "." || it == ".." || '\\' in it || ':' in it }) throw SyncException.Other("Bad path: $path")
-        return parts.fold(root) { dir, part -> File(dir, part) }
-    }
+    private fun resolve(path: String): File = SyncPaths.segments(path).fold(root) { dir, part -> File(dir, part) }
 
     private fun File.entry() = RemoteEntry(name, length(), "${lastModified()}-${length()}")
 
@@ -103,9 +99,5 @@ class FolderSyncBackend(private val root: File) : SyncBackend {
         } catch (e: SecurityException) {
             throw SyncException.NoPermission(cause = e)
         }
-    }
-
-    private companion object {
-        const val TMP = ".tmp"
     }
 }

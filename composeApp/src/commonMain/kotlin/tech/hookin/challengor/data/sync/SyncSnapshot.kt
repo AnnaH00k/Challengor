@@ -61,6 +61,27 @@ object SyncPaths {
     const val SNAPSHOT_SUFFIX = ".json"
 
     fun device(deviceId: String) = "$DEVICES/$deviceId$SNAPSHOT_SUFFIX"
+
+    /**
+     * The parts of a [SyncBackend] path, e.g. "devices/a.json" → ["devices", "a.json"]; "" is the root.
+     * Every backend uses this, so all refuse the same paths: absolute ones, "." and "..", empty parts,
+     * backslashes, colons and control characters. Throws [SyncException.Other] for a bad path.
+     */
+    fun segments(path: String): List<String> {
+        if (path.isEmpty()) return emptyList()
+        val parts = path.split('/')
+        val bad = parts.any { part ->
+            part.isEmpty() || part == "." || part == ".." || part.any { it == '\\' || it == ':' || it < ' ' }
+        }
+        if (bad) throw SyncException.Other("Bad path: $path")
+        return parts
+    }
+
+    /** Files that are only half written and never listed: our own ".tmp" files and Chrome's ".crswap" files. */
+    fun isTemporary(name: String): Boolean = name.endsWith(TMP_SUFFIX) || name.endsWith(".crswap")
+
+    /** Added to a file's name while it is written, before it is moved over the real one. */
+    const val TMP_SUFFIX = ".tmp"
 }
 
 /**

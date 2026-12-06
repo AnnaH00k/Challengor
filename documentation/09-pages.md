@@ -269,11 +269,12 @@ emulator for the website, the iPad and iPhone shots in the simulators.
 [3.6 Sync](03-data-model.md#36-sync-between-devices).
 
 - **Not connected**: one button per connector of the platform (`rememberSyncConnectors()`, unsupported ones hidden).
-  Desktop has "Choose folder" (a folder picker); Android, iOS and the web have none yet, so the section says so.
+  "Choose folder" on desktop, Android, iOS and in Chrome or Edge (the system or browser folder picker). Other browsers
+  have no folder access, so the section says sync isn't available there yet.
 - **First connect**: an empty folder connects at once. A folder with other devices' data asks first:
   **Merge (recommended)** / **Use the folder's data** (replaces this device's data, sample challenges stay) / **Cancel**.
 - **Connected**: where it syncs to, the status line ("Synced 12:04", "Offline…", "Update the app to sync with …"),
-  **Sync now**, **Disconnect** (asks; optional "Also delete this device's file"; local data always stays),
+  **Sync now** (on the web it first asks the browser for folder access again if it was lost after a reload), **Disconnect** (asks; optional "Also delete this device's file"; local data always stays),
   the content choice **Text only** / **Text + photos & videos** (stored as `sync_media`; labelled "coming soon" until
   a media `SyncExtension` exists) and the device list (name, platform, last written).
 - One info line: synced files contain all data, including password hashes, in the chosen folder or cloud.

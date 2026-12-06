@@ -500,3 +500,20 @@ change the status; waits get longer after errors (up to 10 minutes).
 **Plug-in points**: `SyncProvider` + `SyncConnector` per platform (`provideSyncProviders()` /
 `rememberSyncConnectors()` in `SyncProviders.<platform>.kt`), and `SyncExtension`s in the `AppContainer` constructor
 (run after every sync with the open `SyncBackend`, e.g. media sync).
+A provider whose access can only come back from a user tap implements `NeedsUserGesture`; "Sync now" calls
+`SyncEngine.requestAccess()` before it syncs.
+
+**Paths**: every backend checks paths with `SyncPaths.segments` (relative, "/"-separated; no "..", ".", empty parts,
+absolute paths, `\`, `:` or control characters). Half-written files (`*.tmp`, Chrome's `*.crswap`) are never listed.
+
+**Folder backends** (`SyncProviderKind.FOLDER`, `FolderSync.<platform>.kt`):
+
+| Platform | Picker and `SyncLink.token` | Writes | Version |
+|---|---|---|---|
+| Desktop | folder picker; absolute path | `<name>.tmp`, then an atomic move | change time + size |
+| Android | SAF `OpenDocumentTree` with a lasting permission (works with the OneDrive and Google Drive apps); tree URI | `<name>.tmp`, delete the old file, rename; providers that can't rename get the file written in place (`"wt"`) | change time + size + document id; without a change time a SHA-256 of files up to 4 MB |
+| iOS | Files folder picker; a bookmark in base64 (a stale one is refreshed in the user defaults) | `NSFileCoordinator` + atomic `NSData` write; reads are coordinated too, which downloads cloud files (fails → `Offline`) | change time + size |
+| Web (Chrome, Edge) | `showDirectoryPicker`; the handle is kept in IndexedDB (`challengor-sync` / `handles`), the token is its key | `createWritable()` (atomic by spec) | `lastModified` + size |
+
+Other browsers (Safari, Firefox) have no folder access, so the folder button is hidden there. After a reload the
+browser may forget the permission: the status asks to tap **Sync now**, which shows the browser's prompt.
