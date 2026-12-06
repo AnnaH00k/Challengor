@@ -181,18 +181,10 @@ class TransferRepository(
      * and every entry (see [sanitizeBackupState]). Changes nothing unless it returns [BackupImport.Restored].
      */
     fun importBackup(text: String): BackupImport {
-        if (text.length > ImportLimits.MAX_BACKUP_FILE_CHARS) {
-            return BackupImport.Invalid(listOf("The file is too large for a backup."))
+        val (backup, sanitized) = when (val checked = checkBackup(text)) {
+            is CheckedBackup.Usable -> checked.backup to checked.sanitized
+            is CheckedBackup.Unusable -> return checked.result
         }
-        val header = readHeader(text)
-        when {
-            header.kind == FileKind.CHALLENGE -> return BackupImport.WrongKind(FileKind.CHALLENGE)
-            header.kind != FileKind.BACKUP -> return BackupImport.Invalid()
-            (header.version ?: 1) > BackupFile.VERSION -> return BackupImport.TooNew(header.version ?: 1)
-        }
-        val backup = decode<BackupFile>(text) ?: return BackupImport.Invalid(listOf("The file is damaged."))
-        val reasons = mutableListOf<String>()
-        val sanitized = sanitizeBackupState(backup.state, roleFor, reasons) ?: return BackupImport.Invalid(reasons)
         // An older backup is upgraded like stored data; the weekly-freeze cutover can't lie in the future.
         val today = clock.today()
         // Everyday tasks are gone: whatever schema the backup has, their time becomes unassigned.
@@ -202,6 +194,31 @@ class TransferRepository(
         backup.customTheme?.let(preferences::setCustomTheme)
         preferences.setTheme(AppTheme.entries.find { it.name == backup.theme } ?: AppTheme.DARK)
         return BackupImport.Restored(sanitized.skipped)
+    }
+
+    /** Checks [text] like [importBackup] does, without changing anything; `null` = it can be restored. */
+    fun backupProblem(text: String): BackupImport? = (checkBackup(text) as? CheckedBackup.Unusable)?.result
+
+    private sealed interface CheckedBackup {
+        class Usable(val backup: BackupFile, val sanitized: SanitizedState) : CheckedBackup
+        class Unusable(val result: BackupImport) : CheckedBackup
+    }
+
+    private fun checkBackup(text: String): CheckedBackup {
+        fun unusable(result: BackupImport) = CheckedBackup.Unusable(result)
+        if (text.length > ImportLimits.MAX_BACKUP_FILE_CHARS) {
+            return unusable(BackupImport.Invalid(listOf("The file is too large for a backup.")))
+        }
+        val header = readHeader(text)
+        when {
+            header.kind == FileKind.CHALLENGE -> return unusable(BackupImport.WrongKind(FileKind.CHALLENGE))
+            header.kind != FileKind.BACKUP -> return unusable(BackupImport.Invalid())
+            (header.version ?: 1) > BackupFile.VERSION -> return unusable(BackupImport.TooNew(header.version ?: 1))
+        }
+        val backup = decode<BackupFile>(text) ?: return unusable(BackupImport.Invalid(listOf("The file is damaged.")))
+        val reasons = mutableListOf<String>()
+        val sanitized = sanitizeBackupState(backup.state, roleFor, reasons) ?: return unusable(BackupImport.Invalid(reasons))
+        return CheckedBackup.Usable(backup, sanitized)
     }
 
     private inline fun <reified T> decode(text: String): T? =

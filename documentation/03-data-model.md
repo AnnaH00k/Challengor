@@ -419,6 +419,7 @@ stateDiagram-v2
 | < 8 | `withDescriptionsAsTasks`: entries of a project have no description apart from their task any more |
 | 9 | nothing to do – billing fields (`Participation.billable`, `rates`, `TimeEntry.billable`) have defaults |
 | 10 | nothing to do – `LocalAccount.updatedAt` (0) and `LocalState.timerUpdatedAt` (empty) have defaults; they prepare a later sync |
+| 11 | nothing to do – `LocalAccount.mergedInto` (`null`) has a default; set when the user merges two profiles (see 3.6) |
 
 `timerUpdatedAt` maps a user id to the time of the last start, stop or change of that user's timer. Every change of
 `runningTimers` goes through `LocalState.withRunningTimers(timers, now)`, which sets it. `LocalAccount.updatedAt`
@@ -461,13 +462,16 @@ another one's file.
 ```
 
 `SyncSnapshot` (`SyncSnapshot.kt`): `format = "challengor-sync-device"`, `version = 1`, `deviceId`, `deviceName`,
-`platform`, `writtenAt`, `state` (a `LocalState`), `schemaVersion`, `theme`, `customTheme`. The theme is carried but not
-applied on other devices yet. A snapshot with a newer `version` or `schemaVersion` is skipped and the status says
+`platform`, `writtenAt`, `state` (a `LocalState`), `schemaVersion`, `theme`, `customTheme`. The theme is carried but
+**never applied** on other devices: `SyncEngine` only takes `state` from other devices' files, so each device keeps its
+own look. A snapshot with a newer `version` or `schemaVersion` is skipped and the status says
 "Update the app to sync with <device>". Remote states go through `sanitizeBackupState` and `LocalStore.migrate`, like a
 backup import.
 
 Kept in `Settings`, never in `LocalState`: `sync_link` (a `SyncLink` as JSON), `sync_device_id` (`newId()`, made once),
-`sync_device_name`, `sync_media` (Boolean), `sync_last_hash` (SHA-256 of the last uploaded snapshot, without `writtenAt`).
+`sync_device_name` (trimmed, at most 40 characters, `SyncEngine.MAX_DEVICE_NAME_LENGTH`), `sync_media` (Boolean),
+`sync_last_hash` (SHA-256 of the last uploaded snapshot, without `writtenAt`), `sync_keep_separate` (comma-separated
+profile ids the user answered "Keep separate" for).
 
 **Device-local fields** never leave the device (`withoutDeviceLocalFields`) and are never taken from a remote:
 `ProgressPhoto.localFile` / `thumbnailFile`, `Timelapse.videoFile` / `videoFormat`, `WorkTimelapse.videoFile` /
@@ -484,12 +488,43 @@ returns `local` itself when nothing changed):
 | `sample-*` challenges, their tasks, sample accounts | always local; every device seeds its own |
 | `streakFreezes` | union by id |
 | `runningTimers` | per user, the side with the newer `timerUpdatedAt[user]` wins (its timer, or none); the newest stamp is kept |
-| `adFreezesSince` / `clockifyMergeAsked` / `currentUserId` | earliest / set anywhere / local |
+| `adFreezesSince` / `clockifyMergeAsked` / `currentUserId` | earliest / set anywhere / local (moved along if that profile was merged) |
+| Merged profiles (`LocalAccount.mergedInto`) | resolved after the merge (`withMergedAccountsResolved`): chains point at the final profile, links to unknown accounts are dropped, a cycle keeps the newest merge; records still under a merged profile (written by a device that was offline during the merge) move to the target **with their change times kept**, so every device makes the same records and a later edit still wins |
 | Timed and linked day results | worked out again (`withTimedAmounts`) for every task day whose time entries changed, stamped one after the newest change in the state, so all devices make the same records |
 
 "Use the folder's data" on first connect uses `stateFromRemotes`: the merge of the remote snapshots only, plus this
 device's sample records and the file names of records that are still there. Name duplicates (two "Work" projects
 made offline on two devices) are not merged.
+
+**Same person on two devices** (`data/AccountMerge.kt`, `data/sync/ProfileMerge.kt`). Each device makes its own
+profile on first start, so after "Merge" a device can hold two profiles of one person. Each snapshot's
+`currentUserId` tells which profile a device uses (`SyncDeviceInfo.userId`). When another device uses a real profile
+(not a sample, not an imported creator, not merged) that differs from this device's, `ProfileMergeRepository.offer`
+asks "Is <name> you?" over the whole app (`ProfileMergePrompt`):
+
+- **Merge into one profile**: the profile that stays is the one with data; if both have data the user picks
+  (suggested: the one with more data, else the older one). `LocalState.withAccountMerged(fromId, intoId, now)` moves
+  participations, time entries, the running timer, streak freezes, own challenges and calendar events to the target
+  (completions, notes, photos and timelapses follow their participation), gives the target the old picture if it has
+  none, stamps every moved record with `now`, sets `mergedInto` + `updatedAt = now` on the old account (it stays, so
+  the merge syncs) and moves the current user along. Pure and idempotent. Merged accounts are hidden by
+  `activeAccounts()` (`Queries.kt`) and can't be logged into; their names and emails are free again.
+- **Keep separate**: never asked again for that profile (`sync_keep_separate`). **Not now**: asked again after the next
+  app start.
+- Two devices answering the other way round at the same time form a cycle; `mergeTargets` keeps the newer choice.
+  Imports and snapshots go through the same resolution in `sanitizeBackupState`.
+
+**Delete and restore while synced** (Settings asks when sync is on):
+
+- *Disconnect and delete on this device* (`AppContainer.disconnectSyncAndDeleteAllData`): `disconnect(deleteOwnFile =
+  true)`, then the usual `deleteAllData()`. The other devices keep their data.
+- *Delete everywhere* (`AppContainer.deleteAllDataEverywhere`, `withAllDataDeletedEverywhere(now)`): every synced
+  record is soft-deleted with `updatedAt = now` (participations `left`, completions `done = false`, every user's timer
+  stopped and stamped), so it wins on the other devices. Samples, profiles (no soft delete for accounts) and streak
+  freezes (append-only) stay.
+- *Disconnect and restore* (`disconnectSyncAndImportBackup`): checks the backup first (`TransferRepository.backupProblem`),
+  then disconnects and restores. *Restore and sync* (`importBackup`): restores, then `SyncEngine.mergeAgain()` merges
+  the other devices' data in again at the next sync; the newer change of each record wins.
 
 **Sync loop** (`SyncEngine`, one `Mutex`, in `AppContainer`'s background scope): push = `store.state` debounced
 (folder 3 s, cloud 15 s), uploaded only if the hash changed; pull = on start, on `ON_RESUME`, on "Sync now" and every

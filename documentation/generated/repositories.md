@@ -39,6 +39,7 @@ flowchart LR
     n_workLapses["workLapses<br/>WorkLapseRepository"]
     n_workLapseCapture(["workLapseCapture<br/>WorkLapseCapture"])
     n_sync(["sync<br/>SyncEngine"])
+    n_profileMerge["profileMerge<br/>ProfileMergeRepository"]
     n_workLapseRecorder(["workLapseRecorder<br/>WorkLapseRecorder"])
     n_p_settings --> n_store
     n_p_passwordHasher --> n_store
@@ -92,6 +93,10 @@ flowchart LR
     n_p_clock --> n_sync
     n_p_syncProviders --> n_sync
     n_p_syncExtensions --> n_sync
+    n_store --> n_profileMerge
+    n_p_settings --> n_profileMerge
+    n_sync --> n_profileMerge
+    n_p_clock --> n_profileMerge
     n_workLapseCapture --> n_workLapseRecorder
 ```
 
@@ -113,6 +118,7 @@ flowchart LR
     n_WorkLapseRepository["WorkLapseRepository"]
     n_WorkLapseCapture["WorkLapseCapture"]
     n_SyncEngine["SyncEngine"]
+    n_ProfileMergeRepository["ProfileMergeRepository"]
     n_WorkLapseRecorder["WorkLapseRecorder"]
     n_m_CalendarEvent(["CalendarEvent"])
     n_m_CameraFacing(["CameraFacing"])
@@ -215,6 +221,8 @@ flowchart LR
     n_WorkLapseCapture --> n_m_CameraFacing
     n_SyncEngine --> n_m_LocalState
     n_SyncEngine --> n_m_Role
+    n_ProfileMergeRepository --> n_m_LocalAccount
+    n_ProfileMergeRepository --> n_m_LocalState
     n_WorkLapseRecorder --> n_m_CameraFacing
 ```
 
@@ -256,5 +264,6 @@ flowchart LR
 | <a id="worklapserepository"></a>`workLapses` | `WorkLapseRepository` | `store`, `workLapseStorage`, `videoEncoder`, `clock` | `CameraFacing`, `LocalState`, `WorkTimelapse` | `composeApp/src/commonMain/…/data/WorkLapseRepository.kt` |
 | <a id="worklapsecapture"></a>`workLapseCapture` | `WorkLapseCapture` | `workLapses`, `workLapseStorage`, `clock` | `CameraFacing` | `composeApp/src/commonMain/…/worklapse/WorkLapseCapture.kt` |
 | <a id="syncengine"></a>`sync` | `SyncEngine` | `store`, `settings`, `preferences`, `clock`, `syncProviders`, `syncExtensions` | `LocalState`, `Role` | `composeApp/src/commonMain/…/data/sync/SyncEngine.kt` |
+| <a id="profilemergerepository"></a>`profileMerge` | `ProfileMergeRepository` | `store`, `settings`, `sync`, `clock` | `LocalAccount`, `LocalState` | `composeApp/src/commonMain/…/data/sync/ProfileMerge.kt` |
 | <a id="worklapserecorder"></a>`workLapseRecorder` | `WorkLapseRecorder` (lazy) | `workLapseCapture` | `CameraFacing` | `composeApp/src/commonMain/…/worklapse/WorkLapseRecorder.kt` |
 

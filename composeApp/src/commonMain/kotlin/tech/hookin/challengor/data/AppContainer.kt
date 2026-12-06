@@ -14,6 +14,7 @@ import tech.hookin.challengor.focus.FocusPreferences
 import tech.hookin.challengor.data.billing.BillingClient
 import tech.hookin.challengor.data.billing.NoBilling
 import tech.hookin.challengor.data.billing.provideBillingClient
+import tech.hookin.challengor.data.sync.ProfileMergeRepository
 import tech.hookin.challengor.data.sync.SyncEngine
 import tech.hookin.challengor.data.sync.SyncExtension
 import tech.hookin.challengor.data.sync.SyncProvider
@@ -70,6 +71,9 @@ class AppContainer(
     /** Syncs the data with the user's other devices through a folder or cloud storage they pick. */
     val sync = SyncEngine(store, settings, preferences, clock, syncProviders, syncExtensions)
 
+    /** "Is <name> you?": offers to merge this device's profile with another device's one. */
+    val profileMerge = ProfileMergeRepository(store, settings, sync, clock)
+
     /** Films work timelapses; created on first use, since it may touch the camera APIs. */
     val workLapseRecorder: WorkLapseRecorder by lazy { provideWorkLapseRecorder(workLapseCapture) }
 
@@ -102,14 +106,30 @@ class AppContainer(
         }
     }
 
-    /** Restores a backup file; see [TransferRepository.importBackup]. Photo files aren't part of backups yet. */
+    /**
+     * Restores a backup file; see [TransferRepository.importBackup]. Photo files aren't part of backups yet.
+     * With sync on, this is "Restore and sync": the next sync merges the other devices' data in again,
+     * and the newer change of each record wins.
+     */
     fun importBackup(text: String): BackupImport =
         transfer.importBackup(text).also { result ->
             if (result !is BackupImport.Restored) return@also
             // A recording going on belonged to the data the backup replaced.
             if (workLapseCapture.state.value.active) workLapseRecorder.stop()
             backgroundScope.launch { forgetMissingFiles() }
+            if (sync.link.value != null) sync.mergeAgain()
         }
+
+    /**
+     * "Disconnect and restore": stops syncing (and removes this device's file from the sync folder), then
+     * restores the backup, so the other devices' data doesn't come back. Changes nothing if the backup
+     * can't be used.
+     */
+    suspend fun disconnectSyncAndImportBackup(text: String): BackupImport {
+        transfer.backupProblem(text)?.let { return it }
+        sync.disconnect(deleteOwnFile = true)
+        return importBackup(text)
+    }
 
     /** Starts work that follows the data for the app's lifetime, like keeping notifications up to date. */
     private fun startBackgroundWork() {
@@ -175,6 +195,36 @@ class AppContainer(
     private fun seedSamples() {
         val seeded = SampleData.seed(store.current, clock.today(), clock.nowMillis())
         if (seeded !== store.current) store.update { seeded }
+    }
+
+    /**
+     * "Disconnect and delete on this device": stops syncing (and removes this device's file from the sync
+     * folder), then [deleteAllData]. The other devices keep their data.
+     */
+    suspend fun disconnectSyncAndDeleteAllData() {
+        sync.disconnect(deleteOwnFile = true)
+        deleteAllData()
+    }
+
+    /**
+     * "Delete everywhere" while sync is on: soft-deletes every synced record with the current time, so the
+     * next sync deletes it on the other devices too (see [withAllDataDeletedEverywhere]). Samples and
+     * profiles stay. A mass change only ever made because the user chose it.
+     */
+    fun deleteAllDataEverywhere() {
+        val before = store.current
+        if (workLapseCapture.state.value.active) workLapseRecorder.stop()
+        store.update { it.withAllDataDeletedEverywhere(clock.nowMillis()) }
+        val after = store.current
+        val ids = (after.photos.filter { it.deleted }.map { it.id } + after.timelapses.filter { it.deleted }.map { it.id } +
+            after.workTimelapses.filter { it.deleted }.map { it.id }).toHashSet()
+        backgroundScope.launch {
+            // Files of deleted records only; a kept sample record keeps its files.
+            diary.deleteFiles(before.photos.filter { it.id in ids })
+            timelapses.deleteFiles(before.timelapses.filter { it.id in ids })
+            workLapses.deleteFiles(before.workTimelapses.filter { it.id in ids })
+        }
+        sync.onAppResumed()
     }
 
     /** Wipes everything stored on this device (photo files included) and starts fresh, with the sample challenges again. */

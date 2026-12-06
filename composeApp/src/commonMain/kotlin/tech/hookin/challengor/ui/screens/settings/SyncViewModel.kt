@@ -11,6 +11,7 @@ import tech.hookin.challengor.data.AppContainer
 import tech.hookin.challengor.data.sync.ConnectChoice
 import tech.hookin.challengor.data.sync.FirstConnect
 import tech.hookin.challengor.data.sync.SyncDeviceInfo
+import tech.hookin.challengor.data.sync.SyncEngine
 import tech.hookin.challengor.data.sync.SyncLink
 import tech.hookin.challengor.data.sync.SyncStatus
 import tech.hookin.challengor.data.sync.label
@@ -146,6 +147,12 @@ class SyncViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun setMediaEnabled(enabled: Boolean) = engine.setMediaEnabled(enabled)
+
+    /** How this device is shown to the others. */
+    val deviceName = engine.deviceName
+
+    /** Renames this device: trimmed, at most [SyncEngine.MAX_DEVICE_NAME_LENGTH] characters. */
+    fun setDeviceName(name: String) = engine.setDeviceName(name)
 
     fun disconnect(deleteOwnFile: Boolean) = launchAction { engine.disconnect(deleteOwnFile) }
 

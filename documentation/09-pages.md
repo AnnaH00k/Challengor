@@ -276,7 +276,15 @@ emulator for the website, the iPad and iPhone shots in the simulators.
 - **Connected**: where it syncs to, the status line ("Synced 12:04", "Offline…", "Update the app to sync with …"),
   **Sync now** (on the web it first asks the browser for folder access again if it was lost after a reload), **Disconnect** (asks; optional "Also delete this device's file"; local data always stays),
   the content choice **Text only** / **Text + photos & videos** (stored as `sync_media`; labelled "coming soon" until
-  a media `SyncExtension` exists) and the device list (name, platform, last written).
+  a media `SyncExtension` exists), **This device's name** (text field + Save; trimmed, at most 40 characters, blank =
+  the platform default) and the device list (name, platform, last written).
+- **"Is <name> you?"** (`ProfileMergePrompt.kt`, shown over the whole app while logged in and synced): another device
+  uses a different profile. **Merge into one profile** (if both profiles hold data, the user picks which one stays,
+  with names and item counts) / **Keep separate** (remembered) / **Not now** (asks again after the next start).
+  See [3.6 Sync](03-data-model.md#36-sync-between-devices).
+- **Delete all my data** and **Import backup** ask one more thing while sync is on, because other devices would send
+  their data back: **Disconnect and delete on this device** / **Delete everywhere** (profiles stay), and
+  **Disconnect and restore** / **Restore and sync** (the backup is merged with the other devices' data; newer wins).
 - One info line: synced files contain all data, including password hashes, in the chosen folder or cloud.
 
 ## SupportRoute

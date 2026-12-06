@@ -21,10 +21,10 @@ class AuthRepository(
     fun currentUser(): UserProfile? = store.current.currentProfile()
 
     fun isNameTaken(name: String): Boolean =
-        store.current.accounts.any { it.name.equals(name.trim(), ignoreCase = true) }
+        store.current.activeAccounts().any { it.name.equals(name.trim(), ignoreCase = true) }
 
     fun isEmailTaken(email: String): Boolean =
-        store.current.accounts.any { it.email.equals(email.trim(), ignoreCase = true) }
+        store.current.activeAccounts().any { it.email.equals(email.trim(), ignoreCase = true) }
 
     /** Creates an account and logs it in. Returns `null` if the name or email is already taken. */
     fun register(name: String, email: String, password: String): UserProfile? {
@@ -74,7 +74,7 @@ class AuthRepository(
     fun rename(name: String): Boolean {
         val trimmedName = name.trim()
         val me = store.current.currentUserId ?: return false
-        val taken = store.current.accounts.any { it.id != me && it.name.equals(trimmedName, ignoreCase = true) }
+        val taken = store.current.activeAccounts().any { it.id != me && it.name.equals(trimmedName, ignoreCase = true) }
         if (trimmedName.isEmpty() || taken) return false
         val now = clock.nowMillis()
         store.update { state ->
@@ -85,7 +85,8 @@ class AuthRepository(
 
     /** Returns `null` if the email is unknown or the password is wrong. */
     fun login(email: String, password: String): UserProfile? {
-        val account = store.current.accounts
+        // A profile merged into another one can't be logged into; its data lives in the other one now.
+        val account = store.current.activeAccounts()
             // Local profiles and sample creators have no password and can't be logged into.
             .filter { it.passwordHash.isNotEmpty() }
             .find { it.email.equals(email.trim(), ignoreCase = true) }

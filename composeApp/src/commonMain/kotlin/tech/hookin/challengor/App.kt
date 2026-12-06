@@ -52,6 +52,7 @@ import tech.hookin.challengor.ui.navigation.SupportRoute
 import tech.hookin.challengor.ui.navigation.ContactRoute
 import tech.hookin.challengor.ui.navigation.SettingsRoute
 import tech.hookin.challengor.ui.screens.settings.ClockifyMergeOffer
+import tech.hookin.challengor.ui.screens.settings.ProfileMergePrompt
 import tech.hookin.challengor.ui.screens.settings.SettingsActions
 import tech.hookin.challengor.ui.screens.settings.SettingsScreen
 import tech.hookin.challengor.ui.screens.contact.ContactScreen
@@ -330,6 +331,9 @@ private fun AppContent(initialChallengeId: String?, container: AppContainer) {
                                     onOpenAdmin = { navController.navigate(AdminRoute) },
                                     onDeleteAllData = container::deleteAllData,
                                     onOpenIntro = { navController.navigate(IntroRoute(replay = true)) },
+                                    onDisconnectSyncAndDeleteAllData = container::disconnectSyncAndDeleteAllData,
+                                    onDeleteAllDataEverywhere = container::deleteAllDataEverywhere,
+                                    onDisconnectSyncAndImportBackup = container::disconnectSyncAndImportBackup,
                                 ),
                             )
                         }
@@ -368,6 +372,7 @@ private fun AppContent(initialChallengeId: String?, container: AppContainer) {
                     RecordingBubble(onStopped = { navController.navigate(WorkLapseRoute(it)) })
                     WorkLapseLeftovers(onFinished = { navController.navigate(WorkLapseRoute(it)) })
                     user?.let { ClockifyMergeOffer(it.id) }
+                    ProfileMergePrompt()
                 }
                 CorruptDataNotice(container.store)
             }

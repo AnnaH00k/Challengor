@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -15,6 +17,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -26,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -35,6 +39,7 @@ import com.adamglin.phosphoricons.regular.ArrowsClockwise
 import com.adamglin.phosphoricons.regular.FolderOpen
 import com.adamglin.phosphoricons.regular.LinkBreak
 import tech.hookin.challengor.data.sync.ConnectChoice
+import tech.hookin.challengor.data.sync.SyncEngine
 import tech.hookin.challengor.data.sync.rememberSyncConnectors
 import tech.hookin.challengor.ui.LocalAppContainer
 
@@ -48,6 +53,7 @@ internal fun SyncSetting() {
     val container = LocalAppContainer.current
     val viewModel = viewModel { SyncViewModel(container) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val deviceName by viewModel.deviceName.collectAsStateWithLifecycle()
     val connectors = rememberSyncConnectors().filter { it.isSupported && it.kind in container.sync.supportedKinds }
     // Each connector remembers its picker or login once, in a fixed order.
     val connects = connectors.map { it to it.rememberConnect(viewModel::onLinked) }
@@ -105,6 +111,7 @@ internal fun SyncSetting() {
                 }
             }
             ContentChoice(state.mediaEnabled, state.mediaComingSoon, viewModel::setMediaEnabled)
+            DeviceNameField(deviceName, viewModel::setDeviceName)
             if (state.devices.isNotEmpty()) {
                 Text("Devices", style = MaterialTheme.typography.labelLarge)
                 state.devices.forEach { device ->
@@ -127,6 +134,25 @@ internal fun SyncSetting() {
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** Renames this device for the other devices' lists; at most [SyncEngine.MAX_DEVICE_NAME_LENGTH] characters. */
+@Composable
+private fun DeviceNameField(current: String, onSave: (String) -> Unit) {
+    var name by remember(current) { mutableStateOf(current) }
+    val save = { onSave(name) }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it.take(SyncEngine.MAX_DEVICE_NAME_LENGTH) },
+            label = { Text("This device's name") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { save() }),
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = save, enabled = name.trim() != current) { Text("Save") }
     }
 }
 

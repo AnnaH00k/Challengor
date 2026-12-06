@@ -27,7 +27,7 @@ One entry per route of the NavHost, then the dashboard tabs and the screens show
 
 The welcome animation and the short tutorial. Shown before [WelcomeRoute] on first start; [replay] when opened from Settings.
 
-- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 14), shown in `composeApp/src/commonMain/…/App.kt` (line 178)
+- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 14), shown in `composeApp/src/commonMain/…/App.kt` (line 179)
 - Composable: `IntroScreen` in `composeApp/src/commonMain/…/ui/screens/intro/IntroScreen.kt`
 - Reached from: `SettingsRoute`
 
@@ -35,14 +35,14 @@ The welcome animation and the short tutorial. Shown before [WelcomeRoute] on fir
 
 First start: asks for a name and creates a profile on this device.
 
-- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 10), shown in `composeApp/src/commonMain/…/App.kt` (line 191)
+- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 10), shown in `composeApp/src/commonMain/…/App.kt` (line 192)
 - Composable: `WelcomeScreen` in `composeApp/src/commonMain/…/ui/screens/WelcomeScreen.kt`
 
 ### DashboardRoute
 
 The dashboard with its sections (Today, Explore, …).
 
-- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 27), shown in `composeApp/src/commonMain/…/App.kt` (line 199)
+- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 27), shown in `composeApp/src/commonMain/…/App.kt` (line 200)
 - Composable: `DashboardScreen` in `composeApp/src/commonMain/…/ui/screens/dashboard/DashboardScreen.kt`
 - ViewModel: [`ProfileViewModel`](#profileviewmodel), [`TodayViewModel`](#todayviewmodel)
 - Navigates to: `AdminRoute` (onOpenAdmin), `ChallengeRoute` (onOpenChallenge), `CreateChallengeRoute` (onCreate), `SettingsRoute` (onOpenSettings), `ShareRoute` (onShareDay), `SupportRoute` (onOpenSupport), `TimeStatsRoute` (onOpenChallengeStats), `TimeStatsRoute` (onOpenTimeStats), `UserRoute` (onOpenUser)
@@ -51,7 +51,7 @@ The dashboard with its sections (Today, Explore, …).
 
 [chooseCounted]: just created, so ask right away what counts for its tasks if nothing is chosen yet.
 
-- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 49), shown in `composeApp/src/commonMain/…/App.kt` (line 214)
+- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 49), shown in `composeApp/src/commonMain/…/App.kt` (line 215)
 - Composable: `ChallengeDetailScreen` in `composeApp/src/commonMain/…/ui/screens/challenge/ChallengeDetailScreen.kt`
 - ViewModel: [`ChallengeDetailViewModel`](#challengedetailviewmodel)
 - Navigates to: `EditChallengeRoute` (onEdit), `ShareRoute` (onShareDay), `ShareRoute` (onShareJourney), `TimeStatsRoute` (onOpenTimeStats), `TimelapseRoute` (onOpenTimelapse), `UserRoute` (onOpenUser), `WorkLapseRoute` (onOpenWorkLapse)
@@ -61,7 +61,7 @@ The dashboard with its sections (Today, Explore, …).
 
 Creates a timelapse from a participation's photos, or edits the timelapse [timelapseId].
 
-- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 77), shown in `composeApp/src/commonMain/…/App.kt` (line 230)
+- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 77), shown in `composeApp/src/commonMain/…/App.kt` (line 231)
 - Composable: `TimelapseEditorScreen` in `composeApp/src/commonMain/…/ui/screens/timelapse/TimelapseEditorScreen.kt`
 - ViewModel: [`TimelapseEditorViewModel`](#timelapseeditorviewmodel)
 - Reached from: `ChallengeRoute`
@@ -70,7 +70,7 @@ Creates a timelapse from a participation's photos, or edits the timelapse [timel
 
 A work timelapse: its video, saving, sharing and deleting it.
 
-- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 81), shown in `composeApp/src/commonMain/…/App.kt` (line 238)
+- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 81), shown in `composeApp/src/commonMain/…/App.kt` (line 239)
 - Composable: `WorkLapseScreen` in `composeApp/src/commonMain/…/ui/screens/worklapse/WorkLapseScreen.kt`
 - ViewModel: [`WorkLapseViewModel`](#worklapseviewmodel)
 - Reached from: `ChallengeRoute`, `RecordingBubble`, `WorkLapseLeftovers`
@@ -79,7 +79,7 @@ A work timelapse: its video, saving, sharing and deleting it.
 
 Tracked time of one challenge, or of all challenges together when [challengeId] is `null`.
 
-- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 59), shown in `composeApp/src/commonMain/…/App.kt` (line 246)
+- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 59), shown in `composeApp/src/commonMain/…/App.kt` (line 247)
 - Composable: `TimeStatsScreen` in `composeApp/src/commonMain/…/ui/screens/stats/TimeStatsScreen.kt`
 - ViewModel: [`TimeStatsViewModel`](#timestatsviewmodel)
 - Navigates to: `TimeStatsRoute` (onOpenChallengeStats)
@@ -89,21 +89,21 @@ Tracked time of one challenge, or of all challenges together when [challengeId] 
 
 The share image of one day of a participation, or of the whole journey so far if [journey] (the user can switch on the screen). [date] is ISO (`2026-11-28`); use [shareRoute] to build it from a `LocalDate`.
 
-- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 67), shown in `composeApp/src/commonMain/…/App.kt` (line 255)
+- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 67), shown in `composeApp/src/commonMain/…/App.kt` (line 256)
 - Composable: `ShareScreen` in `composeApp/src/commonMain/…/ui/share/ShareScreen.kt`
 - ViewModel: [`ShareViewModel`](#shareviewmodel)
 - Reached from: `ChallengeRoute`, `DashboardRoute`
 
 ### EditChallengeRoute
 
-- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 55), shown in `composeApp/src/commonMain/…/App.kt` (line 267)
+- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 55), shown in `composeApp/src/commonMain/…/App.kt` (line 268)
 - Composable: `CreateChallengeScreen` in `composeApp/src/commonMain/…/ui/screens/create/CreateChallengeScreen.kt`
 - ViewModel: [`CreateChallengeViewModel`](#createchallengeviewmodel)
 - Reached from: `ChallengeRoute`
 
 ### UserRoute
 
-- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 52), shown in `composeApp/src/commonMain/…/App.kt` (line 276)
+- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 52), shown in `composeApp/src/commonMain/…/App.kt` (line 277)
 - Composable: `ProfileScreen` in `composeApp/src/commonMain/…/ui/screens/profile/ProfileScreen.kt`
 - ViewModel: [`ProfileViewModel`](#profileviewmodel)
 - Navigates to: `ChallengeRoute` (onOpenChallenge)
@@ -113,7 +113,7 @@ The share image of one day of a participation, or of the whole journey so far if
 
 Why connecting with others isn't there yet, and how users can help pay for it.
 
-- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 37), shown in `composeApp/src/commonMain/…/App.kt` (line 291)
+- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 37), shown in `composeApp/src/commonMain/…/App.kt` (line 292)
 - Composable: `SupportScreen` in `composeApp/src/commonMain/…/ui/screens/support/SupportScreen.kt`
 - ViewModel: [`SupportViewModel`](#supportviewmodel)
 - Reached from: `DashboardRoute`, `SettingsRoute`
@@ -122,7 +122,7 @@ Why connecting with others isn't there yet, and how users can help pay for it.
 
 Contact details, Impressum and Datenschutzerklärung.
 
-- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 41), shown in `composeApp/src/commonMain/…/App.kt` (line 301)
+- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 41), shown in `composeApp/src/commonMain/…/App.kt` (line 302)
 - Composable: `ContactScreen` in `composeApp/src/commonMain/…/ui/screens/contact/ContactScreen.kt`
 - Reached from: `SettingsRoute`
 
@@ -130,7 +130,7 @@ Contact details, Impressum and Datenschutzerklärung.
 
 The own account's settings, opened with the gear on the Profile tab.
 
-- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 45), shown in `composeApp/src/commonMain/…/App.kt` (line 311)
+- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 45), shown in `composeApp/src/commonMain/…/App.kt` (line 312)
 - Composable: `SettingsScreen` in `composeApp/src/commonMain/…/ui/screens/settings/SettingsScreen.kt`
 - ViewModel: [`ProfileViewModel`](#profileviewmodel)
 - Navigates to: `AdminRoute` (onOpenAdmin), `ContactRoute` (onOpenContact), `IntroRoute` (onOpenIntro), `SupportRoute` (onOpenSupport)
@@ -138,7 +138,7 @@ The own account's settings, opened with the gear on the Profile tab.
 
 ### CreateChallengeRoute
 
-- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 30), shown in `composeApp/src/commonMain/…/App.kt` (line 338)
+- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 30), shown in `composeApp/src/commonMain/…/App.kt` (line 342)
 - Composable: `CreateChallengeScreen` in `composeApp/src/commonMain/…/ui/screens/create/CreateChallengeScreen.kt`
 - ViewModel: [`CreateChallengeViewModel`](#createchallengeviewmodel)
 - Navigates to: `ChallengeRoute` (onCreated)
@@ -146,7 +146,7 @@ The own account's settings, opened with the gear on the Profile tab.
 
 ### AdminRoute
 
-- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 33), shown in `composeApp/src/commonMain/…/App.kt` (line 348)
+- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 33), shown in `composeApp/src/commonMain/…/App.kt` (line 352)
 - Composable: `AdminBoardScreen` in `composeApp/src/commonMain/…/ui/screens/admin/AdminBoardScreen.kt`
 - ViewModel: [`AdminViewModel`](#adminviewmodel)
 - Reached from: `DashboardRoute`, `SettingsRoute`
@@ -155,7 +155,7 @@ The own account's settings, opened with the gear on the Profile tab.
 
 Focus mode for one timed task of a participation's day. [date] is ISO, see [focusRoute].
 
-- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 71), shown in `composeApp/src/commonMain/…/App.kt` (line 356)
+- Declared in `composeApp/src/commonMain/…/ui/navigation/Routes.kt` (line 71), shown in `composeApp/src/commonMain/…/App.kt` (line 360)
 - Composable: `FocusScreen` in `composeApp/src/commonMain/…/ui/screens/focus/FocusScreen.kt`
 - ViewModel: [`FocusViewModel`](#focusviewmodel)
 - Reached from: `App`

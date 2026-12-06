@@ -152,7 +152,7 @@ class LocalStoreTest {
 
         val state = testContainer(settings).store.current
 
-        assertEquals(10, state.schemaVersion)
+        assertEquals(LocalState.SCHEMA_VERSION, state.schemaVersion)
         assertEquals(0L, state.accounts.single().updatedAt)
         assertTrue(state.timerUpdatedAt.isEmpty())
     }
@@ -160,6 +160,6 @@ class LocalStoreTest {
     @Test
     fun migrationFromNineToTenChangesOnlyTheVersion() {
         val old = LocalState(currentUserId = "u1", adFreezesSince = LocalDate(2026, 10, 1), schemaVersion = 9)
-        assertEquals(old.copy(schemaVersion = 10), LocalStore.migrate(old, LocalDate(2026, 12, 1), now = 7))
+        assertEquals(old.copy(schemaVersion = LocalState.SCHEMA_VERSION), LocalStore.migrate(old, LocalDate(2026, 12, 1), now = 7))
     }
 }

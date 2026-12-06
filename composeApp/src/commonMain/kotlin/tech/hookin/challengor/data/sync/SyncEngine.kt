@@ -61,6 +61,8 @@ data class SyncDeviceInfo(
     val isThisDevice: Boolean = false,
     /** Runs a newer app version, so its data is skipped. */
     val tooNew: Boolean = false,
+    /** The profile in use on that device ([LocalState.currentUserId] of its file); `null` = unknown or none. */
+    val userId: String? = null,
 )
 
 /** The answer to "this folder already has data" on first connect. */
@@ -183,6 +185,8 @@ class SyncEngine(
     private var ownWrittenAt = 0L
     private var lastSyncedAt: Long? = null
     private var failures = 0
+    @Volatile
+    private var mergeAll = false
 
     /** Starts syncing in [scope] for the app's lifetime, if a folder is connected. Call once. */
     fun start(scope: CoroutineScope) {
@@ -220,11 +224,23 @@ class SyncEngine(
         onAppResumed()
     }
 
-    /** Renames this device for the others; blank names fall back to the platform default. */
+    /**
+     * Renames this device for the others: trimmed, at most [MAX_DEVICE_NAME_LENGTH] characters; blank
+     * names fall back to the platform default.
+     */
     fun setDeviceName(name: String) {
-        val cleaned = cleanText(name, ImportLimits.MAX_NAME_LENGTH).trim()
+        val cleaned = cleanText(name.trim(), MAX_DEVICE_NAME_LENGTH).trim()
         if (cleaned.isEmpty()) settings.remove(KEY_DEVICE_NAME) else settings.putString(KEY_DEVICE_NAME, cleaned)
         _deviceName.value = cleaned.ifEmpty { deviceDefaults.name }
+        onAppResumed()
+    }
+
+    /**
+     * Merges all other devices' data in again at the next sync, even if their files didn't change; e.g.
+     * after a restored backup replaced this device's data ("Restore and sync").
+     */
+    fun mergeAgain() {
+        mergeAll = true
         onAppResumed()
     }
 
@@ -437,6 +453,10 @@ class SyncEngine(
                 SnapshotRead.Broken -> Unit
             }
         }
+        if (merge && mergeAll) {
+            mergeAll = false
+            changed = true
+        }
         if (merge && changed) {
             val states = remotes.values.sortedBy { it.info.deviceId }.map { it.state }
             val base = store.current
@@ -490,7 +510,9 @@ class SyncEngine(
         // Checked and upgraded like a backup import, so a bad file can't break this device's data.
         val sanitized = sanitizeBackupState(snapshot.state, roleFor, mutableListOf()) ?: return SnapshotRead.Broken
         val state = LocalStore.migrate(sanitized.state, clock.today(), clock.nowMillis())
-        return SnapshotRead.Usable(RemoteDevice(info, state))
+        // snapshot.theme and snapshot.customTheme are deliberately not used: each device keeps its own look,
+        // and only the state is merged. Applying them needs an explicit user choice (not built yet).
+        return SnapshotRead.Usable(RemoteDevice(info.copy(userId = state.currentUserId), state))
     }
 
     private fun readHeader(bytes: ByteArray): SyncSnapshotHeader? =
@@ -510,6 +532,7 @@ class SyncEngine(
         ownWrittenAt = 0L
         lastSyncedAt = null
         failures = 0
+        mergeAll = false
     }
 
     private fun readLink(): SyncLink? =
@@ -529,6 +552,9 @@ class SyncEngine(
         const val KEY_DEVICE_NAME = "sync_device_name"
         const val KEY_MEDIA = "sync_media"
         const val KEY_LAST_HASH = "sync_last_hash"
+
+        /** Longest device name, see [setDeviceName]. */
+        const val MAX_DEVICE_NAME_LENGTH = 40
         private const val MAX_WAIT_MILLIS = 10 * 60_000L
     }
 }

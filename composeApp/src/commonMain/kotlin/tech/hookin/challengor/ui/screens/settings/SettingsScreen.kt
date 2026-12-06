@@ -16,12 +16,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.adamglin.PhosphorIcons
 import com.adamglin.phosphoricons.Regular
 import com.adamglin.phosphoricons.regular.DownloadSimple
@@ -101,6 +103,12 @@ class SettingsActions(
     val onDeleteAllData: () -> Unit,
     /** Replays the first-run intro. */
     val onOpenIntro: () -> Unit = {},
+    /** With sync on: stops syncing, then deletes all data on this device only. */
+    val onDisconnectSyncAndDeleteAllData: suspend () -> Unit = {},
+    /** With sync on: deletes the data on every synced device (profiles and samples stay). */
+    val onDeleteAllDataEverywhere: () -> Unit = {},
+    /** With sync on: stops syncing, then restores the backup. */
+    val onDisconnectSyncAndImportBackup: suspend (String) -> BackupImport = { BackupImport.Invalid() },
 )
 
 /**
@@ -126,6 +134,8 @@ fun SettingsScreen(
     val platformHasAds = adFreePurchaseAvailable
     var renaming by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val syncLink by LocalAppContainer.current.sync.link.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
 
     if (renaming) {
         RenameDialog(
@@ -136,9 +146,14 @@ fun SettingsScreen(
     }
     if (confirmDelete) {
         DeleteDataDialog(
-            onConfirm = {
+            syncOn = syncLink != null,
+            onConfirm = { choice ->
                 confirmDelete = false
-                actions.onDeleteAllData()
+                when (choice) {
+                    DeleteChoice.THIS_DEVICE -> actions.onDeleteAllData()
+                    DeleteChoice.DISCONNECT_FIRST -> scope.launch { actions.onDisconnectSyncAndDeleteAllData() }
+                    DeleteChoice.EVERYWHERE -> actions.onDeleteAllDataEverywhere()
+                }
             },
             onDismiss = { confirmDelete = false },
         )
@@ -206,7 +221,9 @@ fun SettingsScreen(
                 SettingsSection.SYNC -> item(key = "sync") { SyncSetting() }
 
                 SettingsSection.BACKUP -> {
-                    item(key = "backup") { BackupSetting(actions.onExportBackup, actions.onImportBackup) }
+                    item(key = "backup") {
+                        BackupSetting(actions.onExportBackup, actions.onImportBackup, actions.onDisconnectSyncAndImportBackup)
+                    }
                     item(key = "clockify") { ClockifyImportSetting() }
                 }
 
@@ -284,9 +301,15 @@ private fun RenameDialog(current: String, onRename: (String) -> Boolean, onDismi
 
 /** Moves all data to another device: export here, import there. Import replaces the data on this device. */
 @Composable
-private fun BackupSetting(onExport: () -> String, onImport: (String) -> BackupImport) {
+private fun BackupSetting(
+    onExport: () -> String,
+    onImport: (String) -> BackupImport,
+    onDisconnectSyncAndImport: suspend (String) -> BackupImport,
+) {
     val sendFile = rememberFileSender()
     val container = LocalAppContainer.current
+    val syncLink by container.sync.link.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     val clock = container.clock
     var pendingBackup by remember { mutableStateOf<String?>(null) }
     // A single challenge picked here by mistake is offered as a challenge import instead.
@@ -312,18 +335,45 @@ private fun BackupSetting(onExport: () -> String, onImport: (String) -> BackupIm
     }
 
     pendingBackup?.let { backup ->
-        AlertDialog(
-            onDismissRequest = { pendingBackup = null },
-            title = { Text("Replace all data?") },
-            text = { Text("Everything on this device is replaced by the backup. This can't be undone.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    pendingBackup = null
-                    message = onImport(backup).message
-                }) { Text("Replace", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { pendingBackup = null }) { Text("Cancel") } },
-        )
+        if (syncLink == null) {
+            AlertDialog(
+                onDismissRequest = { pendingBackup = null },
+                title = { Text("Replace all data?") },
+                text = { Text("Everything on this device is replaced by the backup. This can't be undone.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        pendingBackup = null
+                        message = onImport(backup).message
+                    }) { Text("Replace", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = { TextButton(onClick = { pendingBackup = null }) { Text("Cancel") } },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { pendingBackup = null },
+                title = { Text("Replace all data?") },
+                text = {
+                    Text(
+                        "Everything on this device is replaced by the backup. This can't be undone.\n\n" +
+                            "Sync is on. Other devices will send their data back. Disconnect sync first, or restore and sync?\n\n" +
+                            "Restore and sync merges the backup with your other devices' data; the newer change of each entry wins.",
+                    )
+                },
+                confirmButton = {
+                    Column(horizontalAlignment = Alignment.End) {
+                        TextButton(onClick = {
+                            pendingBackup = null
+                            scope.launch { message = onDisconnectSyncAndImport(backup).message }
+                        }) { Text("Disconnect and restore", color = MaterialTheme.colorScheme.error) }
+                        TextButton(onClick = {
+                            pendingBackup = null
+                            message = onImport(backup).message
+                        }) { Text("Restore and sync", color = MaterialTheme.colorScheme.error) }
+                        TextButton(onClick = { pendingBackup = null }) { Text("Cancel") }
+                    }
+                },
+            )
+        }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -346,20 +396,50 @@ private fun BackupSetting(onExport: () -> String, onImport: (String) -> BackupIm
     }
 }
 
+/** How "Delete all my data" treats the other devices when sync is on. */
+private enum class DeleteChoice {
+    /** Sync is off: delete on this device. */
+    THIS_DEVICE,
+
+    /** Stop syncing first, then delete on this device; the other devices keep their data. */
+    DISCONNECT_FIRST,
+
+    /** Delete on every synced device. */
+    EVERYWHERE,
+}
+
 @Composable
-private fun DeleteDataDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun DeleteDataDialog(syncOn: Boolean, onConfirm: (DeleteChoice) -> Unit, onDismiss: () -> Unit) {
+    val error = MaterialTheme.colorScheme.error
+    val warning = "Your profile, your challenges and all your progress are removed from this device. " +
+        "This can't be undone."
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Delete all your data?") },
         text = {
             Text(
-                "Your profile, your challenges and all your progress are removed from this device. " +
-                    "This can't be undone.",
+                if (!syncOn) {
+                    warning
+                } else {
+                    "$warning\n\nSync is on. Other devices will send their data back. " +
+                        "Disconnect sync first, or delete the data everywhere?\n\n" +
+                        "Delete everywhere removes your challenges, times and notes on all synced devices. Profiles stay."
+                },
             )
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            if (!syncOn) {
+                TextButton(onClick = { onConfirm(DeleteChoice.THIS_DEVICE) }) { Text("Delete", color = error) }
+            } else {
+                Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = { onConfirm(DeleteChoice.DISCONNECT_FIRST) }) {
+                        Text("Disconnect and delete on this device", color = error)
+                    }
+                    TextButton(onClick = { onConfirm(DeleteChoice.EVERYWHERE) }) { Text("Delete everywhere", color = error) }
+                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                }
+            }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = if (syncOn) null else ({ TextButton(onClick = onDismiss) { Text("Cancel") } }),
     )
 }

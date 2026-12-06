@@ -4,6 +4,7 @@ import tech.hookin.challengor.data.LocalAccount
 import tech.hookin.challengor.data.LocalState
 import tech.hookin.challengor.data.SampleData
 import tech.hookin.challengor.data.TimedDay
+import tech.hookin.challengor.data.withMergedAccountsResolved
 import tech.hookin.challengor.data.withTimedAmounts
 import tech.hookin.challengor.model.RunningTimer
 import tech.hookin.challengor.model.TimeEntry
@@ -19,6 +20,8 @@ import tech.hookin.challengor.model.TimeEntry
  * - Sample challenges, their tasks and the sample accounts are always the local ones.
  * - Streak freezes: union by id. Running timers: per user, the side with the newer `timerUpdatedAt`.
  * - `adFreezesSince` is the earliest, `clockifyMergeAsked` is set if set anywhere, `currentUserId` is local.
+ * - Profiles merged into another one ([LocalAccount.mergedInto]) are resolved, and records still written
+ *   under such a profile (by a device that was offline during the merge) move to its target.
  * - Afterwards the timed and linked day results of changed time entries are worked out again.
  *
  * Returns [local] itself when nothing changed, so the store isn't rewritten.
@@ -47,7 +50,7 @@ fun mergeStates(local: LocalState, remotes: List<LocalState>): LocalState {
         adFreezesSince = (remotes.map { it.adFreezesSince } + local.adFreezesSince).filterNotNull().minOrNull(),
         calendarEvents = mergeRecords(local.calendarEvents, remotes.map { it.calendarEvents }, { it.id }, { it.updatedAt }),
         clockifyMergeAsked = local.clockifyMergeAsked || remotes.any { it.clockifyMergeAsked },
-    ).withDeviceLocalFieldsFrom(local).withRecountedTime(local)
+    ).withDeviceLocalFieldsFrom(local).withMergedAccountsResolved().withRecountedTime(local)
     return if (merged == local) local else merged
 }
 
@@ -68,7 +71,8 @@ fun stateFromRemotes(local: LocalState, remotes: List<LocalState>): LocalState {
     val users = merged.accounts.mapTo(HashSet()) { it.id }
     val currentUserId = local.currentUserId?.takeIf { it in users }
         ?: remotes.firstNotNullOfOrNull { remote -> remote.currentUserId?.takeIf { it in users } }
-    return merged.copy(currentUserId = currentUserId)
+    // A current user that was merged into another profile becomes that profile.
+    return merged.copy(currentUserId = currentUserId).withMergedAccountsResolved()
 }
 
 private fun isSampleId(id: String) = id.startsWith("sample-")

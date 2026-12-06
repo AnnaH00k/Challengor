@@ -34,6 +34,12 @@ data class LocalAccount(
     val imported: Boolean = false,
     /** Last change of the name or picture, so a later sync keeps the newer one. 0 = before schema 10. */
     val updatedAt: Long = 0L,
+    /**
+     * Set when this profile was merged into another one (the same person on two devices, see
+     * `withAccountMerged`): the id of the profile that holds its data now. Such an account is kept,
+     * so the merge syncs, but isn't shown or used anywhere; read accounts with `activeAccounts()`.
+     */
+    val mergedInto: String? = null,
 ) {
     fun toProfile(includeEmail: Boolean = false) = UserProfile(
         id = id,
@@ -98,8 +104,9 @@ data class LocalState(
          * 8: an entry of a project has no description apart from its task.
          * 9: billing: participations have a billable switch and hourly rates, entries their own billable switch.
          * 10: accounts have an `updatedAt`, timer changes are stamped in [timerUpdatedAt]; both default to 0/empty.
+         * 11: accounts can be merged into another one ([LocalAccount.mergedInto], `null` by default).
          */
-        const val SCHEMA_VERSION = 10
+        const val SCHEMA_VERSION = 11
     }
 }
 

@@ -124,7 +124,9 @@ internal data class SanitizedState(val state: LocalState, val skipped: Int)
  * - entries with unsafe ids or photo file names, and entries pointing at missing parents, are dropped;
  * - texts are cleaned and capped, at most [MAX_PHOTOS_PER_DAY] photos per day and one timer per user stay;
  * - change times can't be negative; timer change times are kept only for accounts from the file;
- * - [LocalState.currentUserId] must point at an account from the file.
+ * - [LocalState.currentUserId] must point at an account from the file;
+ * - [LocalAccount.mergedInto] must point at an account from the file, straight at the final one, without
+ *   cycles; records of merged accounts move to that account (see [withMergedAccountsResolved]).
  *
  * Returns `null` (with [reasons]) when the backup is too big to be a real one.
  */
@@ -168,6 +170,8 @@ internal fun sanitizeBackupState(
                 updatedAt = account.updatedAt.coerceAtLeast(0),
             )
         }
+        // A merge must point at an account from the file; chains are flattened and cycles broken.
+        .withMergeTargetsResolved()
     val accountIds = accounts.mapTo(HashSet()) { it.id }
 
     val challenges = state.challenges
@@ -279,7 +283,8 @@ internal fun sanitizeBackupState(
             streakFreezes = streakFreezes,
             calendarEvents = calendarEvents,
             currentUserId = state.currentUserId?.takeIf { it in accountIds },
-        ),
+        // Records still under a merged profile move to the profile it was merged into.
+        ).withMergedAccountsResolved(),
         skipped = skipped,
     )
 }

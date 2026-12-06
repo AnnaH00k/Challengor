@@ -20,6 +20,7 @@ classDiagram
         +ProfileImage? avatar
         +Boolean imported
         +Long updatedAt
+        +String? mergedInto
     }
     class LocalState {
         +List~LocalAccount~ accounts
@@ -324,7 +325,7 @@ classDiagram
 
 | Class | Kind | File | Fields |
 |---|---|---|---|
-| [LocalAccount](#localaccount) | data class | `composeApp/src/commonMain/…/data/LocalState.kt` | 10 |
+| [LocalAccount](#localaccount) | data class | `composeApp/src/commonMain/…/data/LocalState.kt` | 11 |
 | [LocalState](#localstate) | data class | `composeApp/src/commonMain/…/data/LocalState.kt` | 18 |
 | [TaskLink](#tasklink) | data class | `shared/src/commonMain/…/model/CalendarEvent.kt` | 2 |
 | [CalendarEvent](#calendarevent) | data class | `shared/src/commonMain/…/model/CalendarEvent.kt` | 13 |
@@ -378,10 +379,11 @@ An account stored on this device. Moves to the server once sync exists.
 | `avatar` | `ProfileImage?` | yes |
 | `imported` | `Boolean` | yes |
 | `updatedAt` | `Long` | yes |
+| `mergedInto` | `String?` | yes |
 
 ### LocalState
 
-`data class` in `composeApp/src/commonMain/kotlin/tech/hookin/challengor/data/LocalState.kt` (line 50).
+`data class` in `composeApp/src/commonMain/kotlin/tech/hookin/challengor/data/LocalState.kt` (line 56).
 
 Everything the app stores locally, saved as one JSON document.
 

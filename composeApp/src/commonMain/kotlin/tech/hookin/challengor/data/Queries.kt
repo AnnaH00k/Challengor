@@ -32,6 +32,9 @@ data class TopicCount(val topic: String, val count: Int)
 
 fun LocalState.account(userId: String): LocalAccount? = accounts.find { it.id == userId }
 
+/** Accounts that are profiles of their own: without the ones merged into another profile. */
+fun LocalState.activeAccounts(): List<LocalAccount> = accounts.filter { it.mergedInto == null }
+
 fun LocalState.challenge(id: String): Challenge? = index.challengesById[id]
 
 /** The challenge a participation belongs to, if it still exists. */

@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import tech.hookin.challengor.data.AppContainer
+import tech.hookin.challengor.data.activeAccounts
 import tech.hookin.challengor.data.progressOf
 import tech.hookin.challengor.ui.components.BackTopBar
 import tech.hookin.challengor.ui.components.ContentList
@@ -56,7 +57,7 @@ class AdminViewModel(container: AppContainer) : ViewModel() {
         val personalIds = state.challenges.filter { it.personal }.mapTo(HashSet()) { it.id }
         val allParticipations = state.participations.filter { it.challengeId !in personalIds }
         AdminUiState(
-            users = state.accounts.sortedBy { it.createdAt }.map { account ->
+            users = state.activeAccounts().sortedBy { it.createdAt }.map { account ->
                 val participations = allParticipations.filter { it.userId == account.id }
                 AdminUserRow(
                     name = account.name,

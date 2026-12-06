@@ -22,7 +22,10 @@ data class SyncSnapshot(
     val state: LocalState,
     /** [LocalState.schemaVersion] of the writing app; a newer one than ours is skipped. */
     val schemaVersion: Int = state.schemaVersion,
-    /** An `AppTheme` name, as in backups. Not applied on other devices for now. */
+    /**
+     * An `AppTheme` name, as in backups. Never applied on other devices: [SyncEngine] reads only [state]
+     * from other devices' files, so each device keeps its own theme. Don't apply it without asking the user.
+     */
     val theme: String,
     val customTheme: CustomThemeColors? = null,
 ) {

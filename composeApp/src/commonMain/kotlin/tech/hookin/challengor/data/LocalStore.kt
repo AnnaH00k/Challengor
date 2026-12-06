@@ -114,6 +114,7 @@ class LocalStore(
          * - 8: in projects an entry's description is its task (see [withDescriptionsAsTasks]), at [now].
          * - 9: no-op; billing only adds fields with defaults.
          * - 10: no-op; account `updatedAt` and `timerUpdatedAt` are new fields with defaults (0 / empty).
+         * - 11: no-op; account `mergedInto` is a new field that defaults to `null`.
          */
         fun migrate(state: LocalState, today: LocalDate, now: Long = 0L): LocalState {
             if (state.schemaVersion >= LocalState.SCHEMA_VERSION) return state
@@ -125,6 +126,7 @@ class LocalStore(
             if (upgraded.schemaVersion < 8) upgraded = upgraded.withDescriptionsAsTasks(now)
             // 9: billing only adds fields with defaults.
             // 10: account updatedAt and timerUpdatedAt start at 0 / empty; nothing to convert.
+            // 11: account mergedInto starts as null; nothing to convert.
             return upgraded.copy(schemaVersion = LocalState.SCHEMA_VERSION)
         }
 
