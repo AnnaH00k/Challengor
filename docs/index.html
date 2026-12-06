@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Challengor</title>
+    <title>Challengor – Daily Challenge &amp; Habit Tracker</title>
     <script>
         // Challenge links shared before the web app moved to app/ look like /Challengor/#/challenge/<id>.
         if (location.hash.indexOf("#/") === 0) location.replace("app/" + location.hash);
@@ -11,15 +11,57 @@
     </script>
     <meta name="description" content="Challengor helps you take on challenges and stick with them: daily check-ins, streaks, a calendar with time tracking, focus mode, work timelapses and a photo diary of your journey. Free on Android and iPhone.">
     <meta name="theme-color" content="#000702">
-    <meta property="og:title" content="Challengor – find and create your next challenge">
+    <meta property="og:title" content="Challengor – Daily Challenge &amp; Habit Tracker">
     <meta property="og:description" content="Daily check-ins, streaks, a calendar with time tracking, focus mode, work timelapses and a photo diary of your journey.">
     <meta property="og:image" content="https://challengor.app/img/01-today.jpg">
     <meta property="og:url" content="https://challengor.app/">
     <link rel="canonical" href="https://challengor.app/">
     <meta property="og:type" content="website">
     <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
+    <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png">
+    <link rel="icon" type="image/png" sizes="96x96" href="favicon-96.png">
     <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <!-- Structured data for Google: site name, logo and the app with its store links -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "@id": "https://challengor.app/#website",
+          "name": "Challengor",
+          "url": "https://challengor.app/"
+        },
+        {
+          "@type": "Organization",
+          "@id": "https://challengor.app/#org",
+          "name": "Challengor",
+          "url": "https://challengor.app/",
+          "logo": "https://challengor.app/icon-192.png",
+          "sameAs": [
+            "https://play.google.com/store/apps/details?id=tech.hookin.challengor",
+            "https://apps.apple.com/app/id6841293252"
+          ]
+        },
+        {
+          "@type": "MobileApplication",
+          "name": "Challengor",
+          "url": "https://challengor.app/",
+          "description": "Take on challenges and stick with them: daily check-ins, streaks, a calendar with time tracking, focus mode, work timelapses and a photo diary.",
+          "operatingSystem": "Android, iOS",
+          "applicationCategory": "LifestyleApplication",
+          "image": "https://challengor.app/img/01-today.jpg",
+          "installUrl": [
+            "https://play.google.com/store/apps/details?id=tech.hookin.challengor",
+            "https://apps.apple.com/app/id6841293252"
+          ],
+          "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+          "publisher": { "@id": "https://challengor.app/#org" }
+        }
+      ]
+    }
+    </script>
     <!-- Bump ?v= when site.css, landing.css or js/ change (here and on the imports inside js/*.js), so browsers fetch the new files instead of a cached copy. -->
     <link rel="stylesheet" href="site.css?v=20261204d">
     <link rel="stylesheet" href="landing.css?v=20261204d">
