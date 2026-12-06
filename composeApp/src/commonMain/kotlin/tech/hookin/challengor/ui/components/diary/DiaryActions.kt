@@ -12,8 +12,8 @@ import tech.hookin.challengor.data.challengeOfParticipation
 class DiaryActions(
     val participationId: String,
     val date: LocalDate,
-    /** `false` on the web: there the diary only takes notes. */
-    val photosSupported: Boolean,
+    /** New photos can be added; `false` on the web, which only shows photos synced from the apps. */
+    val canAddPhotos: Boolean,
     /** The creator allows a diary line per day. */
     val notesEnabled: Boolean = true,
     /** The creator allows progress photos per day. */
@@ -28,7 +28,7 @@ class DiaryActions(
 fun diaryActionsFor(container: AppContainer, scope: CoroutineScope, participationId: String, date: LocalDate) = DiaryActions(
     participationId = participationId,
     date = date,
-    photosSupported = container.diary.photosSupported,
+    canAddPhotos = container.diary.canAddPhotos,
     notesEnabled = container.store.current.challengeOfParticipation(participationId)?.notesEnabled ?: true,
     photosEnabled = container.store.current.challengeOfParticipation(participationId)?.photosEnabled ?: true,
     setNote = { container.diary.setNote(participationId, date, it) },

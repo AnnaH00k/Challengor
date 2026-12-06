@@ -97,7 +97,7 @@ fun DayDiaryRow(
             }
             if (!actions.photosEnabled) {
                 if (photos.isNotEmpty()) PhotoStrip(photos)
-            } else if (actions.photosSupported) {
+            } else if (actions.canAddPhotos) {
                 PhotoStrip(photos, onDelete = { actions.deletePhoto(it.id) }) {
                     if (photos.size < MAX_PHOTOS_PER_DAY) {
                         AddPhotoButton(onPicked = { bytes ->
@@ -106,6 +106,8 @@ fun DayDiaryRow(
                     }
                 }
             } else {
+                // The web: photos synced from the apps show, new ones are taken in the app.
+                if (photos.isNotEmpty()) PhotoStrip(photos, onDelete = { actions.deletePhoto(it.id) })
                 Hint("Photos are available in the app")
             }
             error?.let { Text(it.message, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.error) }

@@ -27,6 +27,10 @@ data class Timelapse(
     val createdAt: Long,
     val updatedAt: Long,
     val deleted: Boolean = false,
+    /** Where the exported video is in the sync folder (`media/<id>.mp4`); `null` = not uploaded. */
+    val remoteKey: String? = null,
+    /** The `videoFormat` of the uploaded video, so a device that downloads it can reuse it. */
+    val remoteVideoFormat: String? = null,
 )
 
 const val DEFAULT_TIMELAPSE_FPS = 8f

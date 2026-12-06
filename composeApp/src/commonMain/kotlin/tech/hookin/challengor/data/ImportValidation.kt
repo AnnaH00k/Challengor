@@ -20,6 +20,7 @@ import tech.hookin.challengor.model.Role
 import tech.hookin.challengor.model.MAX_TIMELAPSE_FRAMES
 import tech.hookin.challengor.model.Participation
 import tech.hookin.challengor.model.TaskTemplate
+import tech.hookin.challengor.data.sync.MediaKeys
 import tech.hookin.challengor.model.Timelapse
 import tech.hookin.challengor.model.WORK_LAPSE_START_INTERVAL_MS
 import tech.hookin.challengor.model.WorkTimelapse
@@ -166,7 +167,7 @@ internal fun sanitizeBackupState(
                 name = cleanText(account.name, ImportLimits.MAX_NAME_LENGTH).trim().ifEmpty { "Unknown" },
                 email = cleanText(account.email, 254).trim(),
                 role = roleFor(account.email),
-                avatar = account.avatar?.takeIf { it.isSafe() },
+                avatar = account.avatar?.takeIf { it.isSafe() }?.let { it.copy(remoteKey = MediaKeys.cleaned(it.remoteKey)) },
                 updatedAt = account.updatedAt.coerceAtLeast(0),
             )
         }
@@ -228,6 +229,7 @@ internal fun sanitizeBackupState(
     val validPhotos = state.photos
         .keep { isSafeId(it.id) && it.participationId in participationIds && it.filesAreSafe() }
         .distinctBy { it.id }
+        .map { if (it.remoteKey == null) it else it.copy(remoteKey = MediaKeys.cleaned(it.remoteKey)) }
     val photos = validPhotos
         .groupBy { it.participationId to it.date }
         .values
@@ -334,6 +336,8 @@ private fun sanitizeTimelapses(
                 fps = clampTimelapseFps(t.fps),
                 videoFile = t.videoFile?.takeIf { it == TimelapseRepository.videoFileName(t.id) && PhotoFileNames.isSafe(it) },
                 videoFormat = t.videoFormat?.let { cleanText(it, 20) },
+                remoteKey = MediaKeys.cleaned(t.remoteKey),
+                remoteVideoFormat = t.remoteVideoFormat?.let { cleanText(it, 20) },
                 attachedDate = t.attachedDate?.takeIf { it in window },
             )
         },
@@ -353,6 +357,8 @@ private fun WorkTimelapse.cleaned(): WorkTimelapse = copy(
     finished = true,
     videoFile = videoFile?.takeIf { it == WorkLapseRepository.videoFileName(id) },
     videoFormat = videoFormat?.let { cleanText(it, 20) },
+    remoteKey = MediaKeys.cleaned(remoteKey),
+    remoteVideoFormat = remoteVideoFormat?.let { cleanText(it, 20) },
 )
 
 /** A frame a day: far more than any real session ever reaches by doubling. */

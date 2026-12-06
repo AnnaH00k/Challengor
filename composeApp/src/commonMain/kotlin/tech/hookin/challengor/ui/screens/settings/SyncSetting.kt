@@ -172,6 +172,12 @@ private fun ContentChoice(mediaEnabled: Boolean, comingSoon: Boolean, onChange: 
                 Text(label, modifier = Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium)
             }
         }
+        Text(
+            "Photos and videos use more space in your cloud. Work recordings sync between phones only.",
+            modifier = Modifier.padding(start = 8.dp, top = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

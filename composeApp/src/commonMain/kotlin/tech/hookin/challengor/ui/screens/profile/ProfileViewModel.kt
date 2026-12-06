@@ -32,8 +32,8 @@ class ProfileViewModel(
     private val userId: String,
     viewerId: String,
 ) : ViewModel() {
-    /** Pictures are stored like progress photos, so not in the web version. */
-    val canChangePicture: Boolean get() = container.profilePictures.isSupported
+    /** New pictures are picked in the apps; the web only shows pictures synced from them. */
+    val canChangePicture: Boolean get() = container.profilePictures.canChange
 
     /** Saves the picked image (`null` if it couldn't be read); [onError] gets a message if that fails. */
     fun setPicture(bytes: ByteArray?, onError: (String) -> Unit) {

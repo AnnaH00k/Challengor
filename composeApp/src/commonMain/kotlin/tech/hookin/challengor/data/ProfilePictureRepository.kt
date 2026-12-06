@@ -14,11 +14,15 @@ class ProfilePictureRepository(
     private val photoStorage: PhotoStorage,
     private val clock: AppClock,
 ) {
+    /** Pictures can be shown here. */
     val isSupported: Boolean get() = photoStorage.isSupported
+
+    /** A new picture can be picked here; `false` on the web. */
+    val canChange: Boolean get() = photoStorage.canCapture
 
     /** Replaces [userId]'s picture with [bytes]. Returns `false` if the image couldn't be read or stored. */
     suspend fun setPicture(userId: String, bytes: ByteArray): Boolean {
-        if (!photoStorage.isSupported) return false
+        if (!photoStorage.canCapture) return false
         // Finishes even if the screen closes meanwhile, so no file is left without its record.
         return withContext(NonCancellable + Dispatchers.Default) {
             if (store.current.account(userId) == null) return@withContext false
@@ -50,7 +54,10 @@ class ProfilePictureRepository(
         return picture.localFile?.let { photoStorage.read(it) }
     }
 
-    /** Clears pictures whose file isn't on this device (e.g. after restoring a backup). */
+    /**
+     * Clears pictures whose file isn't on this device (e.g. after restoring a backup). The picture
+     * record and its `remoteKey` stay, so media sync can download the file again.
+     */
     suspend fun forgetMissingFiles() {
         if (!photoStorage.isSupported) return
         val missing = store.current.accounts.filter { account ->

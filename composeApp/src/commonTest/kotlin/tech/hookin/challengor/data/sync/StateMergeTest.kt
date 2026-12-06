@@ -88,7 +88,7 @@ class StateMergeTest {
                 account("u2", "Ben", 1, ProfileImage("pic2", "pic2.jpg", 1)),
             ),
             photos = listOf(photo("ph1", 2, "remote.jpg", width = 20), photo("ph2", 1, "ph2.jpg")),
-            timelapses = listOf(Timelapse("t1", "p1", listOf("ph1"), fps = 12f, videoFile = "remote.mp4", videoFormat = "1x1", createdAt = 0, updatedAt = 2)),
+            timelapses = listOf(Timelapse("t1", "p1", listOf("ph1"), videoFile = "remote.mp4", videoFormat = "1x1", createdAt = 0, updatedAt = 2, remoteKey = "media/t1.mp4")),
         )
         val merged = mergeStates(local, listOf(remote))
 
@@ -106,7 +106,7 @@ class StateMergeTest {
         assertNull(ph2.thumbnailFile)
 
         val lapse = merged.timelapses.single()
-        assertEquals(12f, lapse.fps)
+        assertEquals("media/t1.mp4", lapse.remoteKey)
         assertEquals("t1.mp4", lapse.videoFile)
         assertEquals("720x720", lapse.videoFormat)
     }

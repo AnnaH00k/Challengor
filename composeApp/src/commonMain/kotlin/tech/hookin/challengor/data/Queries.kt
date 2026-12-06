@@ -292,9 +292,13 @@ fun LocalState.notesOf(participationId: String): List<DayNote> =
 fun LocalState.noteOf(participationId: String, date: LocalDate): DayNote? =
     notes.find { it.participationId == participationId && it.date == date && !it.deleted }
 
-/** Photos of a participation that can be shown (not deleted, file on this device), oldest first. */
+/**
+ * Photos of a participation that can be shown (not deleted, a file on this device), oldest first.
+ * A photo whose preview media sync has brought but not yet the full image counts too.
+ */
 fun LocalState.photosOf(participationId: String): List<ProgressPhoto> =
-    photos.filter { it.participationId == participationId && !it.deleted && it.localFile != null }.sortedBy { it.createdAt }
+    photos.filter { it.participationId == participationId && !it.deleted && (it.localFile != null || it.thumbnailFile != null) }
+        .sortedBy { it.createdAt }
 
 fun LocalState.photosOf(participationId: String, date: LocalDate): List<ProgressPhoto> =
     photosOf(participationId).filter { it.date == date }

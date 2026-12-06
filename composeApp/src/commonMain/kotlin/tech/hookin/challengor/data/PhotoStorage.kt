@@ -13,10 +13,19 @@ data class StoredPhoto(
  * never absolute paths, since app folders can move (e.g. on iOS updates).
  */
 interface PhotoStorage {
-    /** `false` where photos can't be stored safely (the web version). */
+    /** Photo files can be kept and shown here (on the web only where the browser has private file storage). */
     val isSupported: Boolean
 
-    /** Compresses [bytes] (any common image format), saves it with a small preview and returns the names. */
+    /**
+     * New photos can be taken or picked here. `false` on the web: there photos only come in through
+     * media sync, since a browser may clear its storage at any time.
+     */
+    val canCapture: Boolean get() = isSupported
+
+    /**
+     * Compresses [bytes] (any common image format), saves it with a small preview and returns the names.
+     * `null` if the image can't be read or [canCapture] is `false`.
+     */
     suspend fun save(id: String, bytes: ByteArray): StoredPhoto?
 
     suspend fun read(file: String): ByteArray?
@@ -33,7 +42,7 @@ interface PhotoStorage {
     suspend fun write(file: String, bytes: ByteArray): Boolean = false
 }
 
-/** Platform photo storage: app files folder on phones and desktop, none on the web. */
+/** Platform photo storage: app files folder on phones and desktop, the browser's private files (OPFS) on the web. */
 expect fun providePhotoStorage(): PhotoStorage
 
 /** Used where photos aren't supported. */

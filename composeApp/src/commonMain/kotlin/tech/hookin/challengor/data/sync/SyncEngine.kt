@@ -106,6 +106,11 @@ class SyncContext(
     val mediaEnabled: Boolean,
     val store: LocalStore,
     val clock: AppClock,
+    /**
+     * The newest file of every other device in the folder was read and merged in this sync (none was
+     * broken, too new or unreadable), so [store] knows every record any device has synced.
+     */
+    val allDevicesRead: Boolean = false,
     /** Shows progress in the status line, e.g. "Uploading photos 3/40"; `null` clears it. */
     val reportProgress: (String?) -> Unit,
 )
@@ -179,6 +184,10 @@ class SyncEngine(
     private val seenVersions = HashMap<String, String>()
     private val remotes = HashMap<String, RemoteDevice>()
     private val tooNew = HashMap<String, SyncDeviceInfo>()
+    /** Devices whose newest file couldn't be used. */
+    private val broken = HashSet<String>()
+    /** Set by [pull]: every other device's newest data is in [remotes]. */
+    private var allDevicesRead = false
     @Volatile
     private var pushedState: LocalState? = null
     private var pushedName: String? = null
@@ -360,7 +369,7 @@ class SyncEngine(
             val ownFileThere = pull(backend, merge = true)
             push(backend, ownFileThere)
             if (extensions.isNotEmpty()) {
-                val context = SyncContext(backend, link, deviceId, _mediaEnabled.value, store, clock) { detail ->
+                val context = SyncContext(backend, link, deviceId, _mediaEnabled.value, store, clock, allDevicesRead) { detail ->
                     _status.value = SyncStatus.Syncing(detail)
                 }
                 extensions.forEach { it.afterSync(context) }
@@ -432,6 +441,7 @@ class SyncEngine(
         seenVersions.keys.retainAll(names)
         remotes.keys.retainAll { it + SyncPaths.SNAPSHOT_SUFFIX in names }
         tooNew.keys.retainAll { it + SyncPaths.SNAPSHOT_SUFFIX in names }
+        broken.retainAll { it + SyncPaths.SNAPSHOT_SUFFIX in names }
         var changed = false
         for (entry in entries) {
             val id = entry.deviceId()
@@ -443,6 +453,7 @@ class SyncEngine(
                 is SnapshotRead.Usable -> {
                     remotes[id] = read.device
                     tooNew.remove(id)
+                    broken.remove(id)
                     changed = true
                 }
                 is SnapshotRead.TooNew -> {
@@ -450,13 +461,15 @@ class SyncEngine(
                     tooNew[id] = read.info
                 }
                 // A broken file is skipped; that device's last good data stays in use.
-                SnapshotRead.Broken -> Unit
+                SnapshotRead.Broken -> broken += id
             }
         }
         if (merge && mergeAll) {
             mergeAll = false
             changed = true
         }
+        allDevicesRead = tooNew.isEmpty() && broken.isEmpty() &&
+            entries.all { it.deviceId() == deviceId || it.deviceId() in remotes }
         if (merge && changed) {
             val states = remotes.values.sortedBy { it.info.deviceId }.map { it.state }
             val base = store.current
@@ -527,6 +540,8 @@ class SyncEngine(
         seenVersions.clear()
         remotes.clear()
         tooNew.clear()
+        broken.clear()
+        allDevicesRead = false
         pushedState = null
         pushedName = null
         ownWrittenAt = 0L

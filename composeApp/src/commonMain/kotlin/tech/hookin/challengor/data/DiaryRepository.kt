@@ -28,7 +28,11 @@ class DiaryRepository(
     private val photoStorage: PhotoStorage,
     private val clock: AppClock,
 ) {
+    /** Photos can be shown here (they may come from another device through media sync). */
     val photosSupported: Boolean get() = photoStorage.isSupported
+
+    /** New photos can be added here; `false` on the web. */
+    val canAddPhotos: Boolean get() = photoStorage.canCapture
 
     /**
      * Saves the day's note, cut to [MAX_NOTE_LENGTH]. A blank text soft-deletes the note.
@@ -49,12 +53,17 @@ class DiaryRepository(
 
     /** Compresses and stores [bytes] as a photo of the day. */
     suspend fun addPhoto(participationId: String, date: LocalDate, bytes: ByteArray): AddPhotoResult {
-        if (!photoStorage.isSupported) return AddPhotoResult.Failed(PhotoError.NOT_SUPPORTED)
+        if (!photoStorage.canCapture) return AddPhotoResult.Failed(PhotoError.NOT_SUPPORTED)
         if (!canEdit(participationId, date)) return AddPhotoResult.Failed(PhotoError.DAY_LOCKED)
         if (store.current.challengeOfParticipation(participationId)?.photosEnabled == false) {
             return AddPhotoResult.Failed(PhotoError.NOT_ALLOWED)
         }
-        if (store.current.photosOf(participationId, date).size >= MAX_PHOTOS_PER_DAY) {
+        // Photos that media sync is still downloading count too, so the day never ends up over the limit.
+        val taken = store.current.photos.count {
+            it.participationId == participationId && it.date == date && !it.deleted &&
+                (it.localFile != null || it.thumbnailFile != null || it.remoteKey != null)
+        }
+        if (taken >= MAX_PHOTOS_PER_DAY) {
             return AddPhotoResult.Failed(PhotoError.DAY_FULL)
         }
 
@@ -92,21 +101,25 @@ class DiaryRepository(
         return true
     }
 
-    /** The image bytes of a photo, the small preview if [thumbnail]. `null` if the file is gone. */
+    /**
+     * The image bytes of a photo, the small preview if [thumbnail]. While media sync has only brought
+     * the preview so far, that is shown full size too. `null` if the file is gone.
+     */
     suspend fun imageOf(photo: ProgressPhoto, thumbnail: Boolean = false): ByteArray? {
-        val file = (if (thumbnail) photo.thumbnailFile ?: photo.localFile else photo.localFile) ?: return null
+        val file = (if (thumbnail) photo.thumbnailFile ?: photo.localFile else photo.localFile ?: photo.thumbnailFile) ?: return null
         return photoStorage.read(file)
     }
 
     /**
      * Marks photos whose files aren't on this device (e.g. after restoring a backup, which holds no
      * image files) as not stored locally, so they stop showing as empty tiles and counting towards limits.
-     * They keep their metadata, so a later server sync can still fill them in.
+     * They keep their metadata and `remoteKey`, so media sync downloads them again (it fetches every
+     * photo with a `remoteKey` and no file name here).
      */
     suspend fun forgetMissingFiles() {
         if (!photoStorage.isSupported) return
         val missing = store.current.photos
-            .filter { photo -> !photo.deleted && photo.localFile?.let { !photoStorage.exists(it) } == true }
+            .filter { photo -> !photo.deleted && (photo.localFile ?: photo.thumbnailFile)?.let { !photoStorage.exists(it) } == true }
             .mapTo(HashSet()) { it.id }
         if (missing.isEmpty()) return
         store.update { state ->

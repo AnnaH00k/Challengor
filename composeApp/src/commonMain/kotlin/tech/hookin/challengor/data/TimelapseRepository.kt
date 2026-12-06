@@ -30,6 +30,8 @@ class TimelapseRepository(
     private val photoStorage: PhotoStorage,
     private val encoder: VideoEncoder,
     private val clock: AppClock,
+    /** Media sync is on, so photos with a `remoteKey` but no file here are still coming. */
+    private val mediaSyncOn: () -> Boolean = { false },
 ) {
     /** Videos can be made here; elsewhere timelapses can only be played in the app. */
     val exportSupported: Boolean get() = encoder.isSupported && photoStorage.isSupported
@@ -71,7 +73,11 @@ class TimelapseRepository(
         val newFps = clampTimelapseFps(fps)
         if (newIds == existing.photoIds && newFps == existing.fps) return SaveTimelapseResult.Saved(existing)
 
-        val updated = existing.copy(photoIds = newIds, fps = newFps, videoFile = null, videoFormat = null, updatedAt = clock.nowMillis())
+        // The uploaded video no longer matches either; media sync uploads the next export again.
+        val updated = existing.copy(
+            photoIds = newIds, fps = newFps, videoFile = null, videoFormat = null,
+            remoteKey = null, remoteVideoFormat = null, updatedAt = clock.nowMillis(),
+        )
         replace(updated)
         deleteVideoOf(existing)
         return SaveTimelapseResult.Saved(updated)
@@ -147,14 +153,16 @@ class TimelapseRepository(
 
     /**
      * Forgets videos whose file is gone (backups hold no files) and deletes videos that still show
-     * photos deleted since, so a deleted photo never survives inside a video.
+     * photos deleted since, so a deleted photo never survives inside a video. Photos that media sync
+     * is still downloading don't count as gone.
      */
     suspend fun cleanUpVideos() {
         if (!photoStorage.isSupported) return
         val state = store.current
+        val mediaComing = mediaSyncOn()
         val stale = state.timelapses.filter { t ->
             val file = t.videoFile ?: return@filter false
-            t.deleted || !photoStorage.exists(file) || state.framesOf(t).size != t.photoIds.size
+            t.deleted || !photoStorage.exists(file) || state.hasLostFrames(t, mediaComing)
         }
         if (stale.isEmpty()) return
         stale.forEach { deleteVideoOf(it) }
@@ -198,6 +206,18 @@ class TimelapseRepository(
     }
 
     private fun failed(error: TimelapseError) = SaveTimelapseResult.Failed(error)
+
+    /** Some frame of [t] is gone for good: deleted, or without a file here that media sync would bring. */
+    private fun LocalState.hasLostFrames(t: Timelapse, mediaComing: Boolean): Boolean {
+        if (framesOf(t).size == t.photoIds.size) return false
+        if (!mediaComing) return true
+        val byId = photos.associateBy { it.id }
+        return t.photoIds.any { id ->
+            val photo = byId[id]
+            photo == null || photo.deleted || photo.participationId != t.participationId ||
+                (photo.localFile == null && photo.thumbnailFile == null && photo.remoteKey == null)
+        }
+    }
 
     companion object {
         fun videoFileName(timelapseId: String) = "$timelapseId.mp4"

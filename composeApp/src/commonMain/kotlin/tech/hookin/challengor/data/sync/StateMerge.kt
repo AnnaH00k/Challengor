@@ -155,7 +155,9 @@ private fun mergeTimers(local: LocalState, remotes: List<LocalState>): Pair<List
 /**
  * This state with the device-local fields of [local]: file names of photos, profile pictures and
  * exported videos. A record that isn't in [local] gets none (media sync fills them in later); a
- * profile picture that changed keeps no file either. Bundled pictures ship with the app and stay.
+ * profile picture that changed keeps no file either, nor does a timelapse whose frames or speed
+ * changed. Bundled pictures ship with the app and stay. `remoteKey`s are synced data and travel
+ * with their record.
  */
 internal fun LocalState.withDeviceLocalFieldsFrom(local: LocalState): LocalState {
     val localAccounts = local.accounts.associateBy { it.id }
@@ -179,7 +181,8 @@ internal fun LocalState.withDeviceLocalFieldsFrom(local: LocalState): LocalState
             }
         },
         timelapses = timelapses.mapIfChanged { lapse ->
-            val own = localTimelapses[lapse.id]
+            // A video made from other frames or at another speed no longer matches the timelapse.
+            val own = localTimelapses[lapse.id]?.takeIf { it.photoIds == lapse.photoIds && it.fps == lapse.fps }
             when {
                 lapse === own -> lapse
                 lapse.videoFile == own?.videoFile && lapse.videoFormat == own?.videoFormat -> lapse

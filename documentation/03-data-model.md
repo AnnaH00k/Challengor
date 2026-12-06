@@ -252,6 +252,7 @@ classDiagram
         photoIds: List~String~
         fps: Float
         videoFile, videoFormat: String?
+        remoteKey, remoteVideoFormat: String?
         attachedDate: LocalDate?
         deleted: Boolean
     }
@@ -262,6 +263,7 @@ classDiagram
         captureIntervalMs, recordedMs: Long
         finished: Boolean
         videoFile, videoFormat: String?
+        remoteKey, remoteVideoFormat: String?
         deleted: Boolean
     }
     class StreakFreeze {
@@ -458,7 +460,7 @@ another one's file.
 <sync root>/
   sync.json                 {"format":"challengor-sync","version":1}, written by the first device if missing
   devices/<deviceId>.json   SyncSnapshot of one device
-  media/<name>              photo and video files (later, media sync)
+  media/<name>              photo and video files (media sync, see below)
 ```
 
 `SyncSnapshot` (`SyncSnapshot.kt`): `format = "challengor-sync-device"`, `version = 1`, `deviceId`, `deviceName`,
@@ -531,6 +533,36 @@ asks "Is <name> you?" over the whole app (`ProfileMergePrompt`):
 30 s (folder) / 60 s (cloud), reading only files whose `RemoteEntry.version` changed; one `store.update` only if the
 merge changed something. Errors (`SyncException`: `Offline`, `NoPermission`, `AuthExpired`, `NotFound`, `Other`) only
 change the status; waits get longer after errors (up to 10 minutes).
+
+**Photos and videos** (`MediaSync.kt`, a `SyncExtension` with `handlesMedia = true`). Runs after each sync, only when
+"Text + photos & videos" is on (`sync_media`); text is always pulled and pushed first, so it never waits for files.
+
+- Files: `media/<photoId>.jpg` and `media/<photoId>-thumb.jpg` (progress photos), `media/<file>` (profile pictures,
+  not the bundled sample ones), `media/<timelapseId>.mp4` (collage videos) and `media/<workLapseId>.mp4` (finished
+  work recordings only, never frames).
+- `remoteKey` (`ProgressPhoto`, `ProfileImage`, `Timelapse`, `WorkTimelapse`) = `media/<name>`: the file is in the
+  sync folder. It is synced data. Set once after the upload, **with** an `updatedAt` bump, so other devices learn about
+  it. `remoteVideoFormat` carries the video's `videoFormat`, so a device that downloads the video can reuse it for
+  export. Both are new fields with defaults (no schema change); imports keep only safe `media/` keys.
+- Upload: a file that is here but not in `media/`. A collage whose frames or speed change loses its `remoteKey` (and
+  its video, also on the other devices: `withDeviceLocalFieldsFrom` keeps a local video only for the same frames and
+  speed); its next export goes up again.
+- Download: a record with a `remoteKey` and no file here. `PhotoStorage.write` / `WorkLapseStorage.writeVideo`, then
+  only the device-local file fields are set, **without** an `updatedAt` bump. Previews first, then full photos and
+  profile pictures, videos last. A photo with only its preview so far already shows (`photosOf`, `imageOf`). Collage
+  videos are only downloaded where videos can be exported; work recordings only where they can be played (phones).
+- Delete: a soft-deleted record's remote files are deleted (already missing is fine) and its `remoteKey` cleared.
+  Files no record points to are deleted only after one day (first seen time in `Settings` `sync_media_orphans`) and
+  only when every device's file was read in this sync (`SyncContext.allDevicesRead`).
+- Limits (`MediaSyncLimits`): 200 MB per file (bigger ones are skipped), about 50 MB or 30 files or 60 s per run; the
+  rest follows in the next syncs. Progress goes to the status line ("Uploading photos 3/40"). A single failure is
+  counted and skipped; a lost connection or login stops the media run but the text was already synced.
+- `forgetMissingFiles` (diary, profile pictures) and `cleanUpVideos` only clear device-local file names; records and
+  their `remoteKey` stay, so media sync downloads the files again. Photos still to come count towards the day's limit
+  and don't make a collage video stale.
+- Web: `PhotoStorage.web.kt` keeps files in the browser's private storage (OPFS, folder `photos`). `canCapture` is
+  `false` there: synced photos, profile pictures and collages show, but new ones are added in the apps. Work recordings
+  aren't stored on the web or desktop.
 
 **Plug-in points**: `SyncProvider` + `SyncConnector` per platform (`provideSyncProviders()` /
 `rememberSyncConnectors()` in `SyncProviders.<platform>.kt`), and `SyncExtension`s in the `AppContainer` constructor

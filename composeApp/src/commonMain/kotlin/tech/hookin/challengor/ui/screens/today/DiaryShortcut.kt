@@ -83,7 +83,7 @@ internal fun DiaryShortcut(state: TodayUiState, viewModel: TodayViewModel) {
         val diary = viewModel.diaryActions(item.participation.id, item.date)
         when (wanted.kind) {
             DiaryRequest.Kind.NOTE -> if (diary.notesEnabled) noteFor = item to diary
-            DiaryRequest.Kind.PHOTO -> if (diary.photosEnabled && diary.photosSupported) {
+            DiaryRequest.Kind.PHOTO -> if (diary.photosEnabled && diary.canAddPhotos) {
                 photoFor = diary
                 (picker.takePhoto ?: picker.chooseFromGallery).invoke()
             }

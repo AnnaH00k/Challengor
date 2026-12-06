@@ -15,6 +15,7 @@ import tech.hookin.challengor.data.billing.BillingClient
 import tech.hookin.challengor.data.billing.NoBilling
 import tech.hookin.challengor.data.billing.provideBillingClient
 import tech.hookin.challengor.data.sync.ProfileMergeRepository
+import tech.hookin.challengor.data.sync.MediaSync
 import tech.hookin.challengor.data.sync.SyncEngine
 import tech.hookin.challengor.data.sync.SyncExtension
 import tech.hookin.challengor.data.sync.SyncProvider
@@ -35,7 +36,8 @@ import kotlin.time.measureTime
 /**
  * Builds the app's long-lived objects once. Hand-written instead of a DI library.
  * [seedSamples] adds the built-in [SampleData] challenges on start; tests turn it off.
- * [syncProviders] and [syncExtensions] plug storages and extras (e.g. media) into [sync]; tests pass fakes.
+ * [syncProviders] and [syncExtensions] plug storages and extras into [sync]; tests pass fakes. By default
+ * [MediaSync] is the one extension ("Text + photos & videos").
  */
 class AppContainer(
     private val settings: Settings = provideSettings(),
@@ -48,7 +50,9 @@ class AppContainer(
     billing: BillingClient = NoBilling(),
     workLapseStorage: WorkLapseStorage = provideWorkLapseStorage(),
     syncProviders: List<SyncProvider> = provideSyncProviders(),
-    syncExtensions: List<SyncExtension> = emptyList(),
+    syncExtensions: List<SyncExtension> = listOf(
+        MediaSync(settings, photoStorage, workLapseStorage, downloadTimelapseVideos = videoEncoder.isSupported),
+    ),
 ) {
     val store = LocalStore(settings, LegacyMigration(passwordHasher, clock, AuthRepository::roleFor), clock::nowMillis, clock::today)
     val auth = AuthRepository(store, passwordHasher, clock)
@@ -61,7 +65,7 @@ class AppContainer(
     val clockify = ClockifyImporter(store, clock)
     val diary = DiaryRepository(store, photoStorage, clock)
     val profilePictures = ProfilePictureRepository(store, photoStorage, clock)
-    val timelapses = TimelapseRepository(store, photoStorage, videoEncoder, clock)
+    val timelapses = TimelapseRepository(store, photoStorage, videoEncoder, clock) { mediaSyncOn }
     val notifications = NotificationCenter(store, preferences, challenges, clock, notificationScheduler)
     val focusPreferences = FocusPreferences(settings)
     val entitlements = EntitlementRepository(billing, preferences, clock)
@@ -73,6 +77,9 @@ class AppContainer(
 
     /** "Is <name> you?": offers to merge this device's profile with another device's one. */
     val profileMerge = ProfileMergeRepository(store, settings, sync, clock)
+
+    /** "Text + photos & videos" is on and connected: files missing here may still come from other devices. */
+    private val mediaSyncOn: Boolean get() = sync.link.value != null && sync.mediaEnabled.value && sync.hasMediaSync
 
     /** Films work timelapses; created on first use, since it may touch the camera APIs. */
     val workLapseRecorder: WorkLapseRecorder by lazy { provideWorkLapseRecorder(workLapseCapture) }

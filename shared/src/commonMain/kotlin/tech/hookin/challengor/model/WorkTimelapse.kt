@@ -37,6 +37,10 @@ data class WorkTimelapse(
     val videoFormat: String? = null,
     val updatedAt: Long = startedAt,
     val deleted: Boolean = false,
+    /** Where the video is in the sync folder (`media/<id>.mp4`); `null` = not uploaded. */
+    val remoteKey: String? = null,
+    /** The `videoFormat` of the uploaded video, so a device that downloads it can reuse it. */
+    val remoteVideoFormat: String? = null,
 )
 
 /** A frame a second at the start; see `WorkLapseFrames` for how it grows. */

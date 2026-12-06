@@ -152,7 +152,8 @@ emulator for the website, the iPad and iPhone shots in the simulators.
   billing (billable switch, hourly rates and their history), export as a file.
 - **Leads to**: `EditChallengeRoute` (creator), `UserRoute` (creator), `TimeStatsRoute` (this challenge),
   `ShareRoute` (day or journey), `TimelapseRoute`, `WorkLapseRoute`, `FocusRoute` (timed tasks).
-- **Platforms**: photos and timelapses not on the web; work timelapses on Android and iOS only.
+- **Platforms**: on the web, photos and timelapses only show when they come in through media sync (no new ones);
+  work timelapses on Android and iOS only.
 - **Screenshots**: journey –
   [web](../store-screenshots/web/premium/02-challenge-journey.png) ·
   [Android](../store-screenshots/android/premium/02-challenge-journey.png) ·
@@ -218,7 +219,7 @@ emulator for the website, the iPad and iPhone shots in the simulators.
   (`timelapses`, `entitlements`).
 - **Shows**: makes a timelapse from the journey's photos: pick the frames, set the speed while watching the preview,
   save it, show it on a diary day, share it as a video.
-- **Platforms**: Android, iOS, desktop (no photos on the web); video export on Android and iOS only.
+- **Platforms**: Android, iOS, desktop; on the web only with photos from media sync; video export on Android and iOS only.
 
 ## ShareRoute
 
@@ -276,7 +277,8 @@ emulator for the website, the iPad and iPhone shots in the simulators.
 - **Connected**: where it syncs to, the status line ("Synced 12:04", "Offline…", "Update the app to sync with …"),
   **Sync now** (on the web it first asks the browser for folder access again if it was lost after a reload), **Disconnect** (asks; optional "Also delete this device's file"; local data always stays),
   the content choice **Text only** / **Text + photos & videos** (stored as `sync_media`; labelled "coming soon" until
-  a media `SyncExtension` exists), **This device's name** (text field + Save; trimmed, at most 40 characters, blank =
+  a media `SyncExtension` exists; `MediaSync` is plugged in by default) with the line "Photos and videos use more space
+  in your cloud. Work recordings sync between phones only.", **This device's name** (text field + Save; trimmed, at most 40 characters, blank =
   the platform default) and the device list (name, platform, last written).
 - **"Is <name> you?"** (`ProfileMergePrompt.kt`, shown over the whole app while logged in and synced): another device
   uses a different profile. **Merge into one profile** (if both profiles hold data, the user picks which one stays,
@@ -286,6 +288,10 @@ emulator for the website, the iPad and iPhone shots in the simulators.
   their data back: **Disconnect and delete on this device** / **Delete everywhere** (profiles stay), and
   **Disconnect and restore** / **Restore and sync** (the backup is merged with the other devices' data; newer wins).
 - One info line: synced files contain all data, including password hashes, in the chosen folder or cloud.
+- With **Text + photos & videos**, the status line shows file progress ("Uploading photos 3/40", "Downloading
+  previews 1/12"). Photos, profile pictures and collage videos then also show on the web (stored in the browser's
+  private files); adding new ones there stays off ("Photos are available in the app"). Details:
+  [3.6 Sync](03-data-model.md#36-sync-between-devices).
 
 ## SupportRoute
 
